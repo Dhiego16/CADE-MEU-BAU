@@ -5,6 +5,7 @@ import { recordStopObservations, refreshGlobalInsights } from '../utils/predicti
 import { recordUsage, normalizeLine, normalizeStop } from '../utils/usage';
 import { trackEvent, consumeSearchSource } from '../utils/analytics';
 import { saveLastResult, loadLastResult } from '../utils/lastResult';
+import { mapPontoResponse } from '../utils/mapPontoResponse';
 
 export function useBusSearch() {
   const [busLines, setBusLines] = useState<BusLine[]>([]);
@@ -68,34 +69,37 @@ export function useBusSearch() {
 
       const data = await res.json();
 
-      if (data?.horarios && Array.isArray(data.horarios)) {
-        if (data.horarios.length === 0) return { lines: [], error: lFilter ? 'no_lines' : 'not_found' };
-        const parsedLines: BusLine[] = data.horarios.map((item: Record<string, unknown>, index: number) => {
-            const rawLinha = String(item.linha ?? '').trim();
-            const formattedLinha = rawLinha.length === 1 ? `NS${rawLinha}` : rawLinha;
-            return {
-              id: `api-${sId}-${item.linha}-${index}`,
-              number: formattedLinha,
-              name: formattedLinha,
-              origin: '',
-              destination: String(item.destino ?? 'Destino não informado'),
-              schedules: [],
-              frequencyMinutes: 0,
-              status: 'Normal' as const,
-              nextArrival: normalizeTime(item.proximo ?? item.previsao),
-              subsequentArrival: normalizeTime(item.seguinte),
-              stopSource: sId.padStart(5, '0'),
-            };
-          });
-        // Alimenta o histórico de previsão (aprende com cada leitura)
-        try {
-          recordStopObservations(sId.padStart(5, '0'), parsedLines);
-          void refreshGlobalInsights(parsedLines.map(l => `${l.stopSource}::${l.number}`));
-        } catch { /* nunca quebra a busca */ }
-        saveLastResult(sId, lFilter, parsedLines);
-        return { lines: parsedLines };
+      // Classifica a resposta: vazio pode ser "sem ônibus agora" ou "fonte mudou o formato".
+      // A RMTC devolve a mesma tabela vazia para ponto inexistente e para ponto sem ônibus
+      // no momento, então vazio nunca vira "ponto não encontrado" aqui.
+      const outcome = mapPontoResponse(data, lFilter);
+      if (outcome.error) {
+        return { lines: [], error: outcome.error, layoutUnknown: outcome.layoutUnknown };
       }
-      return { lines: [], error: 'not_found' };
+      const parsedLines: BusLine[] = (data.horarios as Array<Record<string, unknown>>).map((item: Record<string, unknown>, index: number) => {
+          const rawLinha = String(item.linha ?? '').trim();
+          const formattedLinha = rawLinha.length === 1 ? `NS${rawLinha}` : rawLinha;
+          return {
+            id: `api-${sId}-${item.linha}-${index}`,
+            number: formattedLinha,
+            name: formattedLinha,
+            origin: '',
+            destination: String(item.destino ?? 'Destino não informado'),
+            schedules: [],
+            frequencyMinutes: 0,
+            status: 'Normal' as const,
+            nextArrival: normalizeTime(item.proximo ?? item.previsao),
+            subsequentArrival: normalizeTime(item.seguinte),
+            stopSource: sId.padStart(5, '0'),
+          };
+        });
+      // Alimenta o histórico de previsão (aprende com cada leitura)
+      try {
+        recordStopObservations(sId.padStart(5, '0'), parsedLines);
+        void refreshGlobalInsights(parsedLines.map(l => `${l.stopSource}::${l.number}`));
+      } catch { /* nunca quebra a busca */ }
+      saveLastResult(sId, lFilter, parsedLines);
+      return { lines: parsedLines };
     } catch {
       return offlineResult();
     }
@@ -179,6 +183,8 @@ export function useBusSearch() {
       if (error === 'offline') { setStaleData(true); setErrorMsg('offline'); }
       else if (error === 'not_found') setErrorMsg('not_found');
       else if (error === 'no_lines') setErrorMsg('no_lines');
+      else if (error === 'no_buses') setErrorMsg('no_buses');
+      else if (error === 'layout_unknown') setErrorMsg('layout_unknown');
       else if (error === 'invalid_stop') setErrorMsg('invalid_stop');
 
       if (lines.length > 0 && !error) {
