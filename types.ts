@@ -17,11 +17,6 @@ export interface BusLine {
   stopSource?: string;
 }
 
-export interface ChatMessage {
-  role: 'user' | 'model';
-  text: string;
-}
-
 export interface ApiSettings {
   baseUrl: string;
   endpointTemplate: string;
