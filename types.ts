@@ -84,11 +84,13 @@ export interface LeafletMap {
   remove: () => void;
 }
 
-export type SearchError = 'offline' | 'not_found' | 'no_lines' | 'invalid_stop' | 'inactive_stop';
+export type SearchError = 'offline' | 'not_found' | 'no_lines' | 'invalid_stop' | 'inactive_stop' | 'no_buses' | 'layout_unknown';
 
 export interface SearchResult {
   lines: BusLine[];
   error?: SearchError;
+  /** A fonte dos horários mudou o formato (aviso 'layout_desconhecido' do backend). */
+  layoutUnknown?: boolean;
   /** Quando as linhas vieram do cache do aparelho (sem rede): momento (ms) da leitura original. */
   cachedAt?: number;
 }
