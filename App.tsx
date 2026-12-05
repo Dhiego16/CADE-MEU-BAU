@@ -38,6 +38,9 @@ import SitPassTab from './components/tabs/SitPassTab';
 import MapTab from './components/tabs/MapTab';
 
 import { trackEvent, markSearchSource } from './utils/analytics';
+import { gaPageView, gaEvent, getConsent, setConsent, type ConsentChoice } from './utils/ga4';
+import ConsentBanner from './components/ConsentBanner';
+import PrivacyPolicy from './components/PrivacyPolicy';
 import { Suggestion, suggestNow, recordUsage, normalizeStop } from './utils/usage';
 
 import PONTOS_DATA from './pontos.json';
@@ -63,6 +66,17 @@ const App: React.FC = () => {
   })());
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTabParam.current ?? 'search');
   const [isSplash, setIsSplash] = useState(true);
+
+  // ── Consentimento LGPD (GA4) ──────────────────────────────────────────────
+  // null = ainda não escolheu (mostra o banner). A escolha fica em localStorage.
+  const [consent, setConsentState] = useState<ConsentChoice | null>(() => getConsent());
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const chooseConsent = useCallback((choice: ConsentChoice) => {
+    setConsent(choice);
+    setConsentState(choice);
+    setShowPrivacy(false);
+    if (choice === 'aceito') gaPageView(activeTab);
+  }, [activeTab]);
   const [lightTheme, setLightTheme] = useState(() => {
     try { return localStorage.getItem('cade_meu_bau_theme') === 'light'; } catch { return false; }
   });
@@ -151,6 +165,7 @@ const App: React.FC = () => {
     const sId = line.stopSource ?? stopId;
     const wasFav = favorites.some(f => f.stopId === sId && f.lineNumber === line.number);
     trackEvent(wasFav ? 'favorite_remove' : 'favorite_add', { line: line.number, stop: sId });
+    gaEvent(wasFav ? 'favorite_remove' : 'favorite_add', { line: line.number });
     favoritesHook.toggleFavorite(line, setFavoriteBusLines);
   }, [favoritesHook, setFavoriteBusLines, favorites, stopId]);
 
@@ -175,6 +190,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (activeTab === 'search' || activeTab === 'favs') setSuggestion(suggestNow());
     trackEvent('tab_view', { tab: activeTab });
+    gaPageView(activeTab);
   }, [activeTab]);
 
   // ── Trip Mode ──────────────────────────────────────────────────────────────
@@ -207,11 +223,13 @@ const App: React.FC = () => {
     onShowAlertModal: notifications.setShowAlertModal,
     onShare: (sId: string, lineNumber: string) => {
       trackEvent('share', { kind: 'line', line: lineNumber, stop: sId });
+      gaEvent('share', { content_type: 'line', item_id: lineNumber });
       return shareLine(sId, lineNumber);
     },
     onStartTrip: (line: BusLine) => {
       const sId = line.stopSource ?? stopId;
       trackEvent('trip_start', { line: line.number, stop: sId });
+      gaEvent('trip_start', { line: line.number });
       recordUsage(sId, line.number);
       const coords = getStopCoords(sId);
       tripMode.startTrip(line, sId, coords.nome, coords.lat, coords.lng);
@@ -248,6 +266,7 @@ const App: React.FC = () => {
 
   const shareStop = useCallback(async (pontoId: string, nomePonto: string) => {
     trackEvent('share', { kind: 'stop', stop: pontoId });
+    gaEvent('share', { content_type: 'stop', item_id: pontoId });
     const url = `${window.location.origin}?ponto=${pontoId}`;
     try {
       if (navigator.share) {
@@ -636,6 +655,7 @@ const App: React.FC = () => {
         isFavoritesLoading={isFavoritesLoading}
         countdown={countdown}
         onToggleTheme={toggleTheme}
+        onShowPrivacy={() => setShowPrivacy(true)}
       />
 
       {/* ── Pull-to-refresh indicator ───────────────────────────────────────── */}
@@ -805,6 +825,27 @@ const App: React.FC = () => {
         lightTheme={lightTheme}
         onTabChange={(tab) => { setActiveTab(tab); setDestFilter(''); }}
       />
+
+      {/* ── Consentimento LGPD + Política de Privacidade ────────────────────── */}
+      {consent === null && (
+        <ConsentBanner
+          theme={theme}
+          lightTheme={lightTheme}
+          onAccept={() => chooseConsent('aceito')}
+          onRefuse={() => chooseConsent('recusado')}
+          onShowPrivacy={() => setShowPrivacy(true)}
+        />
+      )}
+      {showPrivacy && (
+        <PrivacyPolicy
+          theme={theme}
+          lightTheme={lightTheme}
+          consent={consent}
+          onAccept={() => chooseConsent('aceito')}
+          onRefuse={() => chooseConsent('recusado')}
+          onClose={() => setShowPrivacy(false)}
+        />
+      )}
     </div>
   );
 };

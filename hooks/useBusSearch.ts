@@ -4,6 +4,7 @@ import { normalizeTime, REFRESH_INTERVAL, MAX_HISTORY, BASE_URL } from '../utils
 import { recordStopObservations, refreshGlobalInsights } from '../utils/predictionHistory';
 import { recordUsage, normalizeLine, normalizeStop } from '../utils/usage';
 import { trackEvent, consumeSearchSource } from '../utils/analytics';
+import { gaEvent } from '../utils/ga4';
 import { saveLastResult, loadLastResult } from '../utils/lastResult';
 import { mapPontoResponse } from '../utils/mapPontoResponse';
 
@@ -199,6 +200,7 @@ export function useBusSearch() {
             line: normalizeLine(lineUsed) ?? undefined,
             src: searchSource,
           });
+          gaEvent('search', { search_term: idToSearch });
         }
 
         // ── Fetches de realtime com AbortController compartilhado ───────────

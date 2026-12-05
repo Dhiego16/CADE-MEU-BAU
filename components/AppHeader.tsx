@@ -13,6 +13,7 @@ interface AppHeaderProps {
   isFavoritesLoading: boolean;
   countdown: number;
   onToggleTheme: () => void;
+  onShowPrivacy: () => void;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
@@ -26,6 +27,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   isFavoritesLoading,
   countdown,
   onToggleTheme,
+  onShowPrivacy,
 }) => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showOfflineBanner, setShowOfflineBanner] = useState(false);
@@ -95,6 +97,15 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             aria-label="Alternar tema"
           >
             {lightTheme ? '🌙' : '☀️'}
+          </button>
+
+          {/* Botão flutuante: privacidade e cookies (LGPD) */}
+          <button
+            onClick={() => { onShowPrivacy(); haptic(30); }}
+            className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full text-lg transition-transform active:scale-90 ${textColor}`}
+            aria-label="Privacidade e cookies"
+          >
+            🔒
           </button>
         </div>
       </div>
