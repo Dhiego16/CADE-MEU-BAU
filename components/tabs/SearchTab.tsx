@@ -131,6 +131,8 @@ const SearchTab: React.FC<SearchTabProps> = ({
   const errors: Record<string, { icon: string; title: string; desc: string; color: string }> = {
     offline:      { icon: '/informacao.png', title: 'Sem conexão',         desc: 'Verifique sua internet e tente novamente.',               color: 'border-slate-500/30 text-slate-400 bg-slate-500/10' },
     not_found:    { icon: '📍',             title: 'Ponto não encontrado', desc: `O ponto "${stopId}" não existe ou está inativo.`,         color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
+    no_buses:     { icon: '🕐',             title: 'Sem ônibus agora',     desc: `Nenhum ônibus previsto para o ponto "${stopId}" neste momento — pode ser fora do horário de operação. Tente novamente mais tarde.`, color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
+    layout_unknown: { icon: '/alerta.png',   title: 'Horários desatualizados', desc: 'A fonte dos horários mudou o formato e não conseguimos ler as previsões agora. Tente novamente em alguns minutos.', color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
     no_lines:     { icon: '/onibus_realtime.png', title: 'Linha não opera aqui', desc: `A linha "${lineFilter}" não para neste ponto agora.`, color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
     invalid_stop: { icon: '/alerta.png',    title: 'Número inválido',      desc: 'Digite um número de ponto válido. Ex: 31700',             color: 'border-red-500/30 text-red-400 bg-red-500/10' },
   };
