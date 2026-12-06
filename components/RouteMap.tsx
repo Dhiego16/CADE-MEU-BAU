@@ -177,8 +177,9 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
         className="flex items-center gap-2 px-4 py-2.5"
         style={{ background: lightTheme ? 'rgba(37,99,235,0.1)' : 'rgba(29,78,216,0.35)' }}
       >
-        <span className="font-black text-[10px] uppercase tracking-widest text-blue-400">
-          🗺️ Trajeto no mapa
+        <span className="flex items-center gap-1.5 font-black text-[10px] uppercase tracking-widest text-blue-400">
+          <img src="/mapa.png" alt="" className="h-[13px] w-[13px] shrink-0 object-contain" />
+          Trajeto no mapa
         </span>
         <span className={`text-[9px] font-bold ${theme.subtext} ml-auto`}>
           toque nos números para ver o ponto

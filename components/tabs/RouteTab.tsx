@@ -254,10 +254,11 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
                 )}
               </div>
 
-              <p className="mt-3 text-[11px] font-black uppercase tracking-widest text-yellow-400">
+              <p className="mt-3 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-yellow-400">
+                <img src="/mapa.png" alt="" className="h-[14px] w-[14px] shrink-0 object-contain" />
                 {i === selecionada
                   ? '✓ Selecionada — toque para ver no mapa →'
-                  : '🗺️ Ver a rota no mapa →'}
+                  : 'Ver a rota no mapa →'}
               </p>
             </div>
           ))}
