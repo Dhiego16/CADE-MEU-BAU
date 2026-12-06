@@ -9,6 +9,10 @@ export interface RouteMapProps {
   userLoc: { lat: number; lng: number } | null;
   theme: ThemeTokens;
   lightTheme: boolean;
+  /** Altura do mapa (padrão 240). Aceita número (px) ou string CSS (ex.: '100%'). */
+  height?: number | string;
+  /** Quando false, esconde o cabeçalho e a legenda internos (para uso em tela cheia). */
+  showChrome?: boolean;
 }
 
 const COR_PAPEL: Record<PontoTrajeto['papel'], string> = {
@@ -29,7 +33,7 @@ function nomeLimpo(p: PontoTrajeto): string {
   return p.nome.replace(/\s*\(\d+\)$/, '');
 }
 
-const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme }) => {
+const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, height = 240, showChrome = true }) => {
   const mapDivRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<LeafletMap | null>(null);
   const camadasRef = useRef<Array<LeafletMarker | { remove: () => void }>>([]);
@@ -132,8 +136,34 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme }
     if (!mapReady || !leafletMapRef.current) return;
     const L = (window as unknown as { L?: LeafletLib }).L;
     if (!L) return;
+    // Recalcula o tamanho do contêiner (importante quando o mapa acaba
+    // de aparecer numa tela cheia, após a animação de layout).
+    leafletMapRef.current.invalidateSize();
     desenhar(leafletMapRef.current, L);
   }, [mapReady, opcao, userLoc]); // eslint-disable-line
+
+  const areaMapa = (
+    <div style={{ position: 'relative', height, width: '100%' }}>
+      <div ref={mapDivRef} style={{ height: '100%', width: '100%' }} />
+      {!mapReady && (
+        <div
+          className="absolute inset-0 flex items-center justify-center gap-2"
+          style={{ background: lightTheme ? '#eff6ff' : '#0f172a' }}
+        >
+          <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+          <span className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext}`}>
+            Carregando...
+          </span>
+        </div>
+      )}
+    </div>
+  );
+
+  // Modo tela cheia: só o mapa, sem moldura interna (o cabeçalho com
+  // Voltar e a legenda ficam na tela que envolve o componente).
+  if (!showChrome) {
+    return <div className="h-full w-full overflow-hidden">{areaMapa}</div>;
+  }
 
   return (
     <div
@@ -155,20 +185,7 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme }
         </span>
       </div>
 
-      <div style={{ position: 'relative' }}>
-        <div ref={mapDivRef} style={{ height: 240, width: '100%' }} />
-        {!mapReady && (
-          <div
-            className="absolute inset-0 flex items-center justify-center gap-2"
-            style={{ background: lightTheme ? '#eff6ff' : '#0f172a' }}
-          >
-            <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
-            <span className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext}`}>
-              Carregando...
-            </span>
-          </div>
-        )}
-      </div>
+      {areaMapa}
 
       <p className={`px-4 py-2.5 text-[10px] font-bold ${theme.subtext} leading-relaxed`}>
         Traço em linha reta entre os pontos — o app não tem o desenho exato das ruas

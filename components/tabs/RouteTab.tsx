@@ -39,9 +39,28 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
   const planner = useRoutePlanner();
   const { origem, destino, opcoes, isLoading, erro, locStatus } = planner;
   const podeBuscar = Boolean(planner.origemId && planner.destinoId) && !isLoading;
-  // Opção selecionada (a do mapa). Volta para a melhor opção a cada nova busca.
+  // Opção selecionada. Volta para a melhor opção a cada nova busca.
   const [selecionada, setSelecionada] = useState(0);
-  useEffect(() => { setSelecionada(0); }, [opcoes]);
+  // Mapa em tela cheia da opção selecionada.
+  const [mapaAberto, setMapaAberto] = useState(false);
+  useEffect(() => { setSelecionada(0); setMapaAberto(false); }, [opcoes]);
+
+  // Esc fecha o mapa em tela cheia.
+  useEffect(() => {
+    if (!mapaAberto) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMapaAberto(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mapaAberto]);
+
+  const abrirMapa = (i: number) => {
+    setSelecionada(i);
+    setMapaAberto(true);
+  };
+
+  const opcaoNoMapa = opcoes && opcoes.length > 0
+    ? (opcoes[selecionada] ?? opcoes[0])
+    : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -169,19 +188,17 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
 
       {opcoes && opcoes.length > 0 && (
         <div className="flex flex-col gap-3">
-          <RouteMap
-            opcao={opcoes[selecionada]}
-            userLoc={planner.userLoc}
-            theme={theme}
-            lightTheme={lightTheme}
-          />
+          <p className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext} text-center`}>
+            Toque numa opção para ver a rota no mapa
+          </p>
           {opcoes.map((opcao: OpcaoRotaViva, i: number) => (
             <div
               key={`${opcao.linhas.join('-')}-${i}`}
-              onClick={() => setSelecionada(i)}
+              onClick={() => abrirMapa(i)}
               role="button"
               tabIndex={0}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setSelecionada(i); }}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') abrirMapa(i); }}
+              aria-label={`Ver no mapa: linhas ${opcao.linhas.map(formatarLinha).join(' e ')}, cerca de ${opcao.totalMin} minutos`}
               className={`${theme.card} border rounded-2xl px-4 py-4 cursor-pointer ${
                 i === selecionada ? 'ring-2 ring-yellow-400' : ''
               }`}
@@ -233,6 +250,10 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
                   </p>
                 )}
               </div>
+
+              <p className="mt-3 text-[11px] font-black uppercase tracking-widest text-yellow-400">
+                🗺️ Ver a rota no mapa →
+              </p>
             </div>
           ))}
         </div>
@@ -252,6 +273,77 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
         >
           Limpar e planejar outra rota
         </button>
+      )}
+
+      {/* Mapa em tela cheia da opção selecionada */}
+      {mapaAberto && opcaoNoMapa && (
+        <div
+          className="fixed inset-0 z-[60] flex flex-col"
+          style={{ background: lightTheme ? '#f8fafc' : '#020617' }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mapa da rota selecionada"
+        >
+          {/* Cabeçalho com Voltar */}
+          <div
+            className="flex items-center gap-3 px-4 pb-3 shrink-0"
+            style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}
+          >
+            <button
+              onClick={() => setMapaAberto(false)}
+              className="bg-yellow-400 text-black font-black text-sm px-4 py-3 rounded-2xl shadow-[0_10px_30px_rgba(251,191,36,0.3)] btn-active shrink-0"
+              aria-label="Voltar para a lista de opções"
+            >
+              ← Voltar
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className={`font-black text-[13px] truncate ${theme.text}`}>
+                {opcaoNoMapa.linhas.map(formatarLinha).join(' + ')} · ~{opcaoNoMapa.totalMin} min
+              </p>
+              <p className={`text-[10px] font-bold truncate ${theme.subtext}`}>
+                {nomePonto(opcaoNoMapa.embarque.id)}
+                {opcaoNoMapa.baldeacao ? ` → troca em ${nomePonto(opcaoNoMapa.baldeacao.id)}` : ''}
+                {` → ${nomePonto(opcaoNoMapa.desembarque.id)}`}
+              </p>
+            </div>
+            <button
+              onClick={() => setMapaAberto(false)}
+              className="text-slate-500 text-2xl leading-none px-2 shrink-0"
+              aria-label="Fechar mapa"
+            >
+              ×
+            </button>
+          </div>
+
+          {/* Mapa (ocupa o resto da tela; cobre a barra inferior) */}
+          <div className="flex-1 min-h-0">
+            <RouteMap
+              opcao={opcaoNoMapa}
+              userLoc={planner.userLoc}
+              theme={theme}
+              lightTheme={lightTheme}
+              height="100%"
+              showChrome={false}
+            />
+          </div>
+
+          {/* Rodapé com a legenda honesta e o botão de voltar */}
+          <div
+            className="shrink-0 px-4 pt-3"
+            style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
+          >
+            <p className={`text-[10px] font-bold ${theme.subtext} leading-relaxed text-center`}>
+              Traço em linha reta entre os pontos — o app não tem o desenho exato das ruas
+              por onde o ônibus passa. O trecho azul tracejado é a pé.
+            </p>
+            <button
+              onClick={() => setMapaAberto(false)}
+              className="mt-3 w-full bg-yellow-400 text-black py-4 rounded-2xl font-black uppercase text-sm tracking-[0.2em] shadow-[0_10px_30px_rgba(251,191,36,0.3)] btn-active"
+            >
+              Voltar para a lista
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
