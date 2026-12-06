@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ThemeTokens } from '../../types';
 import StopSearchAutocomplete from '../StopSearchAutocomplete';
 import RouteMap from '../RouteMap';
@@ -199,6 +200,8 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
               tabIndex={0}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') abrirMapa(i); }}
               aria-label={`Ver no mapa: linhas ${opcao.linhas.map(formatarLinha).join(' e ')}, cerca de ${opcao.totalMin} minutos`}
+              aria-current={i === selecionada ? true : undefined}
+              style={i === selecionada ? { background: 'rgba(251,191,36,0.10)' } : undefined}
               className={`${theme.card} border rounded-2xl px-4 py-4 cursor-pointer ${
                 i === selecionada ? 'ring-2 ring-yellow-400' : ''
               }`}
@@ -252,7 +255,9 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
               </div>
 
               <p className="mt-3 text-[11px] font-black uppercase tracking-widest text-yellow-400">
-                🗺️ Ver a rota no mapa →
+                {i === selecionada
+                  ? '✓ Selecionada — toque para ver no mapa →'
+                  : '🗺️ Ver a rota no mapa →'}
               </p>
             </div>
           ))}
@@ -275,23 +280,28 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
         </button>
       )}
 
-      {/* Mapa em tela cheia da opção selecionada */}
-      {mapaAberto && opcaoNoMapa && (
+      {/* Mapa em tela cheia da opção selecionada.
+          Renderizado via portal no document.body (fora do contêiner de rolagem
+          do app): dentro da lista, o `fixed` ficava preso ao scroll no iOS e
+          o z-index perdia para o cabeçalho e a navegação inferior (z-50).
+          Com o portal e z-[200] o overlay cobre o cabeçalho, a barra inferior
+          e os painéis do Leaflet — os três botões de fechar ficam tocáveis. */}
+      {mapaAberto && opcaoNoMapa && createPortal(
         <div
-          className="fixed inset-0 z-[60] flex flex-col"
+          className="fixed inset-0 z-[200] flex flex-col"
           style={{ background: lightTheme ? '#f8fafc' : '#020617' }}
           role="dialog"
           aria-modal="true"
           aria-label="Mapa da rota selecionada"
         >
-          {/* Cabeçalho com Voltar */}
+          {/* Cabeçalho com Voltar (acima do mapa) */}
           <div
-            className="flex items-center gap-3 px-4 pb-3 shrink-0"
+            className="relative z-10 flex items-center gap-3 px-4 pb-3 shrink-0"
             style={{ paddingTop: 'max(1rem, env(safe-area-inset-top))' }}
           >
             <button
               onClick={() => setMapaAberto(false)}
-              className="bg-yellow-400 text-black font-black text-sm px-4 py-3 rounded-2xl shadow-[0_10px_30px_rgba(251,191,36,0.3)] btn-active shrink-0"
+              className="bg-yellow-400 text-black font-black text-base px-5 py-3.5 min-h-12 rounded-2xl shadow-[0_10px_30px_rgba(251,191,36,0.3)] btn-active shrink-0"
               aria-label="Voltar para a lista de opções"
             >
               ← Voltar
@@ -315,8 +325,10 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
             </button>
           </div>
 
-          {/* Mapa (ocupa o resto da tela; cobre a barra inferior) */}
-          <div className="flex-1 min-h-0">
+          {/* Mapa (ocupa o resto da tela). O `relative z-0` cria um contexto
+              de empilhamento próprio: os painéis do Leaflet (z 200–1000)
+              ficam contidos aqui, abaixo do cabeçalho e do rodapé (z-10). */}
+          <div className="flex-1 min-h-0 relative z-0">
             <RouteMap
               opcao={opcaoNoMapa}
               userLoc={planner.userLoc}
@@ -327,9 +339,9 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
             />
           </div>
 
-          {/* Rodapé com a legenda honesta e o botão de voltar */}
+          {/* Rodapé com a legenda honesta e o botão de voltar (acima do mapa) */}
           <div
-            className="shrink-0 px-4 pt-3"
+            className="relative z-10 shrink-0 px-4 pt-3"
             style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
           >
             <p className={`text-[10px] font-bold ${theme.subtext} leading-relaxed text-center`}>
@@ -343,7 +355,8 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
               Voltar para a lista
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
