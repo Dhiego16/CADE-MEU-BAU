@@ -11,6 +11,7 @@ import {
   parseMinutos,
   planejarRota,
   pontoMaisProximo,
+  trajetoMapa,
 } from '../utils/planejador.ts';
 
 // Grafo sintético pequeno (A -100-> B -200-> C; D isolado).
@@ -133,4 +134,44 @@ test('grafo real: levantamento presente, com linhas e o ponto 31700', () => {
   assert.ok(GRAFO_INFO.pontosComLinhas > 200, `pontos: ${GRAFO_INFO.pontosComLinhas}`);
   assert.ok(getPonto('31700'), 'ponto 31700 existe no pontos.json');
   assert.ok(linhasNoPonto('31700').length > 0, '31700 tem linhas no grafo');
+});
+
+test('trajetoMapa: direta tem embarque e desembarque e uma perna de ônibus', () => {
+  const [direta] = planejarRota('A', 'B', base);
+  const { pontos, pernas } = trajetoMapa(direta);
+  assert.deepEqual(pontos.map((p) => p.papel), ['embarque', 'desembarque']);
+  assert.deepEqual(pontos.map((p) => p.id), ['A', 'B']);
+  assert.equal(pernas.length, 1);
+  assert.equal(pernas[0].tipo, 'onibus');
+  assert.deepEqual(pernas[0].de, [PONTOS_TESTE.get('A').lat, PONTOS_TESTE.get('A').lng]);
+  assert.deepEqual(pernas[0].para, [PONTOS_TESTE.get('B').lat, PONTOS_TESTE.get('B').lng]);
+});
+
+test('trajetoMapa: baldeação tem os 3 pontos e duas pernas de ônibus', () => {
+  const [rota] = planejarRota('A', 'C', base);
+  const { pontos, pernas } = trajetoMapa(rota);
+  assert.deepEqual(pontos.map((p) => p.papel), ['embarque', 'baldeacao', 'desembarque']);
+  assert.deepEqual(pontos.map((p) => p.id), ['A', 'B', 'C']);
+  assert.equal(pernas.length, 2);
+  assert.ok(pernas.every((p) => p.tipo === 'onibus'));
+  assert.deepEqual(pernas[0].para, pernas[1].de, 'a 2ª perna começa onde a 1ª termina');
+});
+
+test('trajetoMapa: com usuário e caminhada, inclui "você" e a perna a pé primeiro', () => {
+  const usuario = { lat: -16.69, lng: -49.1 };
+  const [rota] = planejarRota('A', 'B', { ...base, usuario });
+  assert.ok(rota.caminhadaMin > 0);
+  const { pontos, pernas } = trajetoMapa(rota, usuario);
+  assert.equal(pontos[0].papel, 'voce');
+  assert.equal(pontos[0].id, null);
+  assert.equal(pernas[0].tipo, 'ape');
+  assert.deepEqual(pernas[0].de, [usuario.lat, usuario.lng]);
+  assert.deepEqual(pernas[0].para, [PONTOS_TESTE.get('A').lat, PONTOS_TESTE.get('A').lng]);
+});
+
+test('trajetoMapa: sem caminhada, não inclui "você" mesmo com usuário', () => {
+  const [rota] = planejarRota('A', 'B', base);
+  assert.equal(rota.caminhadaMin, 0);
+  const { pontos } = trajetoMapa(rota, { lat: -16.7, lng: -49.1 });
+  assert.ok(!pontos.some((p) => p.papel === 'voce'));
 });

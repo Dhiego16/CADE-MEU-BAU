@@ -124,6 +124,7 @@ export interface LeafletLib {
   tileLayer: (url: string, opts: object) => { addTo: (map: LeafletMap) => void };
   control: { zoom: (opts: object) => { addTo: (map: LeafletMap) => void } };
   divIcon: (opts: object) => object;
+  polyline: (coords: [number, number][], opts: object) => { addTo: (map: LeafletMap) => unknown; remove: () => void };
 }
 
 export interface ThemeTokens {

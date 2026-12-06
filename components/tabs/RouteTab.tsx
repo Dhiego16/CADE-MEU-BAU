@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../../types';
 import StopSearchAutocomplete from '../StopSearchAutocomplete';
+import RouteMap from '../RouteMap';
 import { useRoutePlanner, type OpcaoRotaViva } from '../../hooks/useRoutePlanner';
 import { GRAFO_INFO, formatarLinha, getPonto } from '../../utils/planejador';
 
@@ -38,6 +39,9 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
   const planner = useRoutePlanner();
   const { origem, destino, opcoes, isLoading, erro, locStatus } = planner;
   const podeBuscar = Boolean(planner.origemId && planner.destinoId) && !isLoading;
+  // Opção selecionada (a do mapa). Volta para a melhor opção a cada nova busca.
+  const [selecionada, setSelecionada] = useState(0);
+  useEffect(() => { setSelecionada(0); }, [opcoes]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -165,8 +169,23 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
 
       {opcoes && opcoes.length > 0 && (
         <div className="flex flex-col gap-3">
+          <RouteMap
+            opcao={opcoes[selecionada]}
+            userLoc={planner.userLoc}
+            theme={theme}
+            lightTheme={lightTheme}
+          />
           {opcoes.map((opcao: OpcaoRotaViva, i: number) => (
-            <div key={`${opcao.linhas.join('-')}-${i}`} className={`${theme.card} border rounded-2xl px-4 py-4`}>
+            <div
+              key={`${opcao.linhas.join('-')}-${i}`}
+              onClick={() => setSelecionada(i)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setSelecionada(i); }}
+              className={`${theme.card} border rounded-2xl px-4 py-4 cursor-pointer ${
+                i === selecionada ? 'ring-2 ring-yellow-400' : ''
+              }`}
+            >
               <div className="flex items-center gap-2 flex-wrap">
                 {opcao.linhas.map((linha) => (
                   <span

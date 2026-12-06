@@ -125,6 +125,86 @@ export function formatarLinha(linha: string): string {
   return raw.length === 1 ? `NS${raw}` : raw;
 }
 
+export interface PontoTrajeto {
+  papel: 'voce' | 'embarque' | 'baldeacao' | 'desembarque';
+  /** null para "você" (posição do usuário, sem código de ponto). */
+  id: string | null;
+  lat: number;
+  lng: number;
+  nome: string;
+}
+
+export interface PernaTrajeto {
+  tipo: 'ape' | 'onibus';
+  de: [number, number]; // [lat, lng]
+  para: [number, number]; // [lat, lng]
+}
+
+/**
+ * Pontos e pernas para desenhar a opção no mapa, na ordem do trajeto.
+ * O traço do ônibus é reto entre os pontos: o app não tem a geometria
+ * real das ruas por onde a linha passa (ver nota na tela do mapa).
+ * O ponto "você" só entra quando há usuário e caminhada até o embarque.
+ */
+export function trajetoMapa(
+  opcao: OpcaoRota,
+  usuario?: { lat: number; lng: number } | null,
+): { pontos: PontoTrajeto[]; pernas: PernaTrajeto[] } {
+  const pontos: PontoTrajeto[] = [];
+  const pernas: PernaTrajeto[] = [];
+
+  if (usuario && opcao.caminhadaMin > 0) {
+    pontos.push({ papel: 'voce', id: null, lat: usuario.lat, lng: usuario.lng, nome: 'Você está aqui' });
+    pernas.push({
+      tipo: 'ape',
+      de: [usuario.lat, usuario.lng],
+      para: [opcao.embarque.lat, opcao.embarque.lng],
+    });
+  }
+
+  pontos.push({
+    papel: 'embarque',
+    id: opcao.embarque.id,
+    lat: opcao.embarque.lat,
+    lng: opcao.embarque.lng,
+    nome: opcao.embarque.nome,
+  });
+  if (opcao.baldeacao) {
+    pontos.push({
+      papel: 'baldeacao',
+      id: opcao.baldeacao.id,
+      lat: opcao.baldeacao.lat,
+      lng: opcao.baldeacao.lng,
+      nome: opcao.baldeacao.nome,
+    });
+    pernas.push({
+      tipo: 'onibus',
+      de: [opcao.embarque.lat, opcao.embarque.lng],
+      para: [opcao.baldeacao.lat, opcao.baldeacao.lng],
+    });
+    pernas.push({
+      tipo: 'onibus',
+      de: [opcao.baldeacao.lat, opcao.baldeacao.lng],
+      para: [opcao.desembarque.lat, opcao.desembarque.lng],
+    });
+  } else {
+    pernas.push({
+      tipo: 'onibus',
+      de: [opcao.embarque.lat, opcao.embarque.lng],
+      para: [opcao.desembarque.lat, opcao.desembarque.lng],
+    });
+  }
+  pontos.push({
+    papel: 'desembarque',
+    id: opcao.desembarque.id,
+    lat: opcao.desembarque.lat,
+    lng: opcao.desembarque.lng,
+    nome: opcao.desembarque.nome,
+  });
+
+  return { pontos, pernas };
+}
+
 export function linhasNoPonto(pontoId: string, grafo: GrafoLinhas = GRAFO): LinhaNoPonto[] {
   return grafo.porPonto[pontoId] ?? [];
 }

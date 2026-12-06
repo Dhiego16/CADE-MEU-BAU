@@ -1,0 +1,181 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ThemeTokens, LeafletLib, LeafletMap, LeafletMarker } from '../types';
+import { loadLeaflet } from '../utils/leaflet';
+import { trajetoMapa, type OpcaoRota, type PontoTrajeto } from '../utils/planejador';
+
+export interface RouteMapProps {
+  opcao: OpcaoRota;
+  /** Posição do usuário (só quando a origem veio de "usar minha localização"). */
+  userLoc: { lat: number; lng: number } | null;
+  theme: ThemeTokens;
+  lightTheme: boolean;
+}
+
+const COR_PAPEL: Record<PontoTrajeto['papel'], string> = {
+  voce: '#3b82f6',
+  embarque: '#22c55e',
+  baldeacao: '#fbbf24',
+  desembarque: '#ef4444',
+};
+
+const ROTULO_PAPEL: Record<PontoTrajeto['papel'], string> = {
+  voce: 'Você está aqui',
+  embarque: 'Embarque',
+  baldeacao: 'Baldeação',
+  desembarque: 'Desembarque',
+};
+
+function nomeLimpo(p: PontoTrajeto): string {
+  return p.nome.replace(/\s*\(\d+\)$/, '');
+}
+
+const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme }) => {
+  const mapDivRef = useRef<HTMLDivElement>(null);
+  const leafletMapRef = useRef<LeafletMap | null>(null);
+  const camadasRef = useRef<Array<LeafletMarker | { remove: () => void }>>([]);
+  const isMountedRef = useRef(true);
+
+  const [mapReady, setMapReady] = useState(false);
+
+  const limparCamadas = () => {
+    camadasRef.current.forEach((c) => c.remove());
+    camadasRef.current = [];
+  };
+
+  // Desenha (ou redesenha) o trajeto da opção selecionada.
+  const desenhar = (map: LeafletMap, L: LeafletLib) => {
+    limparCamadas();
+    const { pontos, pernas } = trajetoMapa(opcao, userLoc);
+
+    // Trechos: ônibus em amarelo cheio, a pé em azul tracejado.
+    for (const perna of pernas) {
+      const linha = L.polyline([perna.de, perna.para], perna.tipo === 'ape'
+        ? { color: '#3b82f6', weight: 3, opacity: 0.85, dashArray: '6, 6' }
+        : { color: '#fbbf24', weight: 4, opacity: 0.9 });
+      linha.addTo(map);
+      camadasRef.current.push(linha);
+    }
+
+    // Marcadores numerados na ordem do trajeto (só os pontos de ônibus).
+    let numero = 0;
+    for (const ponto of pontos) {
+      if (ponto.papel === 'voce') {
+        const userIcon = L.divIcon({
+          html: `<div style="width:20px;height:20px;background:#3b82f6;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 3px rgba(59,130,246,0.4);"></div>`,
+          className: '', iconSize: [20, 20], iconAnchor: [10, 10],
+        });
+        const marcador = L.marker([ponto.lat, ponto.lng], { icon: userIcon, zIndexOffset: 900 })
+          .addTo(map)
+          .bindPopup('<b>Você está aqui</b>');
+        camadasRef.current.push(marcador);
+        continue;
+      }
+      numero += 1;
+      const cor = COR_PAPEL[ponto.papel];
+      const icone = L.divIcon({
+        html: `<div style="width:28px;height:28px;background:${cor};border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#000;font-weight:900;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,0.4);">${numero}</div>`,
+        className: '', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14],
+      });
+      const rotulo = ROTULO_PAPEL[ponto.papel];
+      const marcador = L.marker([ponto.lat, ponto.lng], { icon: icone, zIndexOffset: 800 })
+        .addTo(map)
+        .bindPopup(`<b>${rotulo}</b><br>${nomeLimpo(ponto)}${ponto.id ? `<br>Ponto nº ${ponto.id}` : ''}`);
+      camadasRef.current.push(marcador);
+    }
+
+    // Enquadra todos os pontos do trajeto.
+    const lats = pontos.map((p) => p.lat);
+    const lngs = pontos.map((p) => p.lng);
+    if (pontos.length === 1) {
+      map.setView([pontos[0].lat, pontos[0].lng], 15, { animate: true });
+    } else {
+      map.fitBounds(
+        [
+          [Math.min(...lats), Math.min(...lngs)],
+          [Math.max(...lats), Math.max(...lngs)],
+        ],
+        { padding: [40, 40], animate: true, maxZoom: 16 },
+      );
+    }
+  };
+
+  // Inicializa o mapa uma única vez ao montar.
+  useEffect(() => {
+    isMountedRef.current = true;
+
+    loadLeaflet().then(() => {
+      if (!isMountedRef.current || !mapDivRef.current || leafletMapRef.current) return;
+      const L = (window as unknown as { L: LeafletLib }).L;
+
+      const map = L.map(mapDivRef.current, {
+        center: [opcao.embarque.lat, opcao.embarque.lng],
+        zoom: 14,
+        zoomControl: false,
+        attributionControl: false,
+      } as object);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+
+      leafletMapRef.current = map;
+      if (isMountedRef.current) setMapReady(true);
+    }).catch(() => {});
+
+    return () => {
+      isMountedRef.current = false;
+      limparCamadas();
+      if (leafletMapRef.current) { leafletMapRef.current.remove(); leafletMapRef.current = null; }
+    };
+  }, []); // eslint-disable-line
+
+  // Redesenha quando a opção selecionada (ou a localização) muda.
+  useEffect(() => {
+    if (!mapReady || !leafletMapRef.current) return;
+    const L = (window as unknown as { L?: LeafletLib }).L;
+    if (!L) return;
+    desenhar(leafletMapRef.current, L);
+  }, [mapReady, opcao, userLoc]); // eslint-disable-line
+
+  return (
+    <div
+      className="rounded-[1.5rem] overflow-hidden border"
+      style={{
+        borderColor: lightTheme ? 'rgba(37,99,235,0.25)' : 'rgba(96,165,250,0.2)',
+        background: lightTheme ? 'rgba(239,246,255,1)' : 'rgba(15,23,42,0.9)',
+      }}
+    >
+      <div
+        className="flex items-center gap-2 px-4 py-2.5"
+        style={{ background: lightTheme ? 'rgba(37,99,235,0.1)' : 'rgba(29,78,216,0.35)' }}
+      >
+        <span className="font-black text-[10px] uppercase tracking-widest text-blue-400">
+          🗺️ Trajeto no mapa
+        </span>
+        <span className={`text-[9px] font-bold ${theme.subtext} ml-auto`}>
+          toque nos números para ver o ponto
+        </span>
+      </div>
+
+      <div style={{ position: 'relative' }}>
+        <div ref={mapDivRef} style={{ height: 240, width: '100%' }} />
+        {!mapReady && (
+          <div
+            className="absolute inset-0 flex items-center justify-center gap-2"
+            style={{ background: lightTheme ? '#eff6ff' : '#0f172a' }}
+          >
+            <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
+            <span className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext}`}>
+              Carregando...
+            </span>
+          </div>
+        )}
+      </div>
+
+      <p className={`px-4 py-2.5 text-[10px] font-bold ${theme.subtext} leading-relaxed`}>
+        Traço em linha reta entre os pontos — o app não tem o desenho exato das ruas
+        por onde o ônibus passa. O trecho azul tracejado é a pé.
+      </p>
+    </div>
+  );
+};
+
+export default RouteMap;
