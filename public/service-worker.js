@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const CACHE_NAME = `cade-meu-bau-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -123,13 +123,37 @@ self.addEventListener('push', (event) => {
       // Se app estiver aberto e visível, não mostra push (ele já notificou)
       if (appAberto) return;
 
-      return self.registration.showNotification('🚍 Baú chegando!', {
-        body: 'Seu ônibus está chegando! Abra o app para ver.',
+      // Mensagem genérica — usada quando não há payload (ou ele falha)
+      let title = '🚍 Baú chegando!';
+      let body = 'Seu ônibus está chegando! Abra o app para ver.';
+      let url = '/';
+
+      // O Worker manda os dados do ônibus no payload (JSON {title, body, url});
+      // se vier texto puro, usa o texto como corpo da notificação.
+      try {
+        if (event.data) {
+          const text = event.data.text();
+          if (text) {
+            try {
+              const data = JSON.parse(text);
+              if (data.body) body = data.body;
+              if (data.title) title = data.title;
+              if (data.url) url = data.url;
+            } catch {
+              body = text;
+            }
+          }
+        }
+      } catch { /* mantém a mensagem genérica */ }
+
+      return self.registration.showNotification(title, {
+        body,
         icon: '/icons/icon-192x192.png',
         badge: '/icons/icon-72x72.png',
         vibrate: [200, 100, 200],
         tag: 'cade-meu-bau-alert',
         renotify: true,
+        data: { url },
       });
     })
   );

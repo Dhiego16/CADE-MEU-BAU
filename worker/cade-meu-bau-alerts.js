@@ -1,0 +1,315 @@
+// cade-meu-bau-alerts — Worker de alertas de ônibus do Cadê Meu Baú.
+//
+// Versionado no repo; o deploy é via API da Cloudflare:
+//   PUT /accounts/{accountId}/workers/scripts/cade-meu-bau-alerts
+//   (multipart: metadata + worker.js, redeclarando os bindings
+//   ALERTS_KV, VAPID_PRIVATE_KEY e VAPID_PUBLIC_KEY — os valores dos
+//   segredos persistem entre deploys quando o binding é redeclarado).
+//
+// Fluxo: o app registra o alerta (POST /alerts) com a inscrição Web Push;
+// a cada minuto (cron) o Worker consulta /api/ponto e, quando o ônibus
+// chega ao limiar, manda o push com os dados do ônibus (payload
+// criptografado aes128gcm, RFC 8291) e apaga o alerta. O alerta dura 6h;
+// depois disso expira sozinho no KV.
+
+const ALERT_TTL_SECONDS = 21600; // 6h
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+    },
+  });
+}
+
+function concatBytes(...parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+
+function textBytes(str) {
+  return new TextEncoder().encode(str);
+}
+
+async function hmacSha256(keyBytes, data) {
+  const key = await crypto.subtle.importKey(
+    'raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']
+  );
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, data));
+}
+
+// HKDF-Expand de um único bloco (L <= 32): T(1) = HMAC(PRK, info || 0x01)
+async function hkdfExpand(prk, info, length) {
+  const t = await hmacSha256(prk, concatBytes(info, new Uint8Array([1])));
+  return t.slice(0, length);
+}
+
+// Cifra o payload para a inscrição Web Push (RFC 8291 / RFC 8188, aes128gcm).
+// Retorna { body, headers } ou null quando a inscrição não tem as chaves
+// (nesse caso o chamador manda o push sem payload e o service worker
+// mostra a mensagem genérica). opts.asKeyPair / opts.salt existem só
+// para os testes (vetores da RFC 8291, Apêndice A).
+export async function encryptWebPush(subscription, plaintext, opts = {}) {
+  const p256dh = subscription?.keys?.p256dh;
+  const auth = subscription?.keys?.auth;
+  if (!p256dh || !auth) return null;
+
+  const uaPublic = b64decode(p256dh);
+  const authSecret = b64decode(auth);
+  if (uaPublic.length !== 65 || authSecret.length !== 16) return null;
+
+  const asKeyPair = opts.asKeyPair ?? await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']
+  );
+  const asPublic = new Uint8Array(
+    await crypto.subtle.exportKey('raw', asKeyPair.publicKey)
+  );
+  const uaPublicKey = await crypto.subtle.importKey(
+    'raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []
+  );
+  const ecdhSecret = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: 'ECDH', public: uaPublicKey }, asKeyPair.privateKey, 256
+  ));
+
+  // RFC 8291 §3.3: combina o segredo ECDH com o auth secret (HKDF)
+  const prkKey = await hmacSha256(authSecret, ecdhSecret);
+  const keyInfo = concatBytes(textBytes('WebPush: info'), new Uint8Array([0]), uaPublic, asPublic);
+  const ikm = await hkdfExpand(prkKey, keyInfo, 32);
+
+  // RFC 8188: CEK e nonce a partir do salt
+  const salt = opts.salt ?? crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmacSha256(salt, ikm);
+  const cek = await hkdfExpand(prk, concatBytes(textBytes('Content-Encoding: aes128gcm'), new Uint8Array([0])), 16);
+  const nonce = await hkdfExpand(prk, concatBytes(textBytes('Content-Encoding: nonce'), new Uint8Array([0])), 12);
+
+  // Texto + delimitador 0x02 (RFC 8188); sem padding extra
+  const plain = concatBytes(textBytes(plaintext), new Uint8Array([2]));
+  const cekKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['encrypt']);
+  const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce }, cekKey, plain
+  ));
+
+  // Cabeçalho: salt(16) + rs(4, big-endian, 4096) + tamanho da chave(1) + chave pública(65)
+  const rs = new Uint8Array([0, 0, 0x10, 0x00]);
+  const body = concatBytes(salt, rs, new Uint8Array([asPublic.length]), asPublic, ciphertext);
+
+  return {
+    body,
+    headers: {
+      'Content-Encoding': 'aes128gcm',
+      'Encryption': `salt=${bufToB64(salt)}`,
+      'Crypto-Key': `dh=${bufToB64(asPublic)}`,
+    },
+  };
+}
+
+async function checkAlerts(env) {
+  if (!env.ALERTS_KV) { console.error('KV não configurado'); return; }
+  const list = await env.ALERTS_KV.list({ prefix: 'alert:' });
+  if (!list.keys.length) return;
+
+  await Promise.all(list.keys.map(async ({ name }) => {
+    const raw = await env.ALERTS_KV.get(name, 'json');
+    if (!raw) return;
+
+    const { subscription, stopId, lineNumber, thresholdMinutes } = raw;
+
+    try {
+      const res = await fetch(
+        `https://cademeubau.vercel.app/api/ponto?ponto=${stopId}&linha=${lineNumber}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.horarios?.length) return;
+
+      const proximo = String(data.horarios[0].proximo ?? '').trim();
+      if (!proximo || proximo === 'SEM PREVISÃO') return;
+
+      const mins = proximo.toLowerCase().includes('agora')
+        ? 0
+        : parseInt(proximo.replace(/\D/g, '')) || 999;
+
+      if (mins <= thresholdMinutes) {
+        const msg = mins === 0
+          ? `O baú ${lineNumber} está chegando AGORA no ponto ${stopId}!`
+          : `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId}!`;
+
+        const status = await sendPush(env, subscription, '🚍 Baú chegando!', msg, {
+          url: `/?ponto=${stopId}&linha=${lineNumber}`,
+        });
+
+        // Apaga só quando o push foi aceito (2xx) ou a inscrição morreu
+        // (404/410 — não adianta tentar de novo). Em outro erro (5xx,
+        // rede), mantém o alerta para tentar de novo no próximo minuto.
+        if ((status >= 200 && status < 300) || status === 404 || status === 410) {
+          await env.ALERTS_KV.delete(name);
+        } else {
+          console.error(`Push falhou (status ${status}), alerta ${name} mantido para nova tentativa`);
+        }
+      }
+    } catch (err) {
+      console.error(`Erro checando alerta ${name}:`, err.message);
+    }
+  }));
+}
+
+async function sendPush(env, subscription, title, body, data = {}) {
+  const jwt = await buildVapidJwt(env, subscription.endpoint);
+  const payload = JSON.stringify({ title, body, url: data.url ?? '/' });
+
+  // Tenta mandar com os dados do ônibus criptografados; se não der
+  // (inscrição sem chaves ou erro na cifra), manda sem payload e o
+  // service worker mostra a mensagem genérica — o push nunca falha
+  // por causa da criptografia.
+  let encrypted = null;
+  try {
+    encrypted = await encryptWebPush(subscription, payload);
+  } catch (err) {
+    console.error('Falha cifrando push, mandando sem payload:', err.message);
+  }
+
+  try {
+    const res = await fetch(subscription.endpoint, {
+      method: 'POST',
+      headers: encrypted
+        ? {
+            'Authorization': jwt,
+            'TTL': '60',
+            ...encrypted.headers,
+            'Content-Length': String(encrypted.body.length),
+          }
+        : {
+            'Authorization': jwt,
+            'TTL': '60',
+            'Content-Length': '0',
+          },
+      body: encrypted ? encrypted.body : undefined,
+    });
+
+    console.log('Push enviado, status:', res.status);
+    return res.status;
+  } catch (err) {
+    console.error('Falha enviando push:', err.message);
+    return 0;
+  }
+}
+
+async function buildVapidJwt(env, endpoint) {
+  const audience = new URL(endpoint).origin;
+  const now = Math.floor(Date.now() / 1000);
+
+  const header = jsonToB64({ typ: 'JWT', alg: 'ES256' });
+  const payload = jsonToB64({
+    aud: audience,
+    exp: now + 43200,
+    sub: 'mailto:admin@cademeubau.app',
+  });
+
+  const unsigned = `${header}.${payload}`;
+  const privateKey = await importVapidPrivateKey(env.VAPID_PRIVATE_KEY);
+  const signatureBuffer = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' },
+    privateKey,
+    new TextEncoder().encode(unsigned)
+  );
+
+  const signature = bufToB64(signatureBuffer);
+  return `vapid t=${unsigned}.${signature}, k=${env.VAPID_PUBLIC_KEY}`;
+}
+
+async function importVapidPrivateKey(b64url) {
+  const raw = b64decode(b64url);
+  const pkcs8Header = new Uint8Array([
+    0x30, 0x41, 0x02, 0x01, 0x00, 0x30, 0x13,
+    0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01,
+    0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
+    0x04, 0x27, 0x30, 0x25, 0x02, 0x01, 0x01, 0x04, 0x20,
+  ]);
+  const pkcs8 = new Uint8Array(pkcs8Header.length + raw.length);
+  pkcs8.set(pkcs8Header);
+  pkcs8.set(raw, pkcs8Header.length);
+  return crypto.subtle.importKey(
+    'pkcs8',
+    pkcs8,
+    { name: 'ECDSA', namedCurve: 'P-256' },
+    false,
+    ['sign']
+  );
+}
+
+function jsonToB64(obj) {
+  return bufToB64(new TextEncoder().encode(JSON.stringify(obj)));
+}
+
+function bufToB64(buf) {
+  const bytes = new Uint8Array(buf);
+  let str = '';
+  bytes.forEach(b => str += String.fromCharCode(b));
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+}
+
+function b64decode(str) {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/');
+  const binary = atob(padded.padEnd(padded.length + (4 - padded.length % 4) % 4, '='));
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+
+export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(checkAlerts(env));
+  },
+
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers': '*',
+        },
+      });
+    }
+
+    if (url.pathname === '/vapid-public-key' && request.method === 'GET') {
+      return json({ key: env.VAPID_PUBLIC_KEY });
+    }
+
+    if (url.pathname === '/alerts' && request.method === 'POST') {
+      try {
+        if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
+        const { subscription, stopId, lineNumber, thresholdMinutes } = await request.json();
+        if (!subscription || !stopId || !lineNumber || !thresholdMinutes) {
+          return json({ erro: 'Dados incompletos' }, 400);
+        }
+        const key = `alert:${stopId}:${lineNumber}:${Date.now()}`;
+        await env.ALERTS_KV.put(key, JSON.stringify({
+          subscription, stopId, lineNumber, thresholdMinutes,
+        }), { expirationTtl: ALERT_TTL_SECONDS });
+        return json({ ok: true, key });
+      } catch (err) {
+        return json({ erro: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === '/alerts' && request.method === 'DELETE') {
+      try {
+        if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
+        const { key } = await request.json();
+        if (!key) return json({ erro: 'key obrigatório' }, 400);
+        await env.ALERTS_KV.delete(key);
+        return json({ ok: true });
+      } catch (err) {
+        return json({ erro: err.message }, 500);
+      }
+    }
+
+    return json({ erro: 'Not found' }, 404);
+  },
+};
