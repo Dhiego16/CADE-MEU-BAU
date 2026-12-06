@@ -1,0 +1,2179 @@
+{
+  "geradoEm": "2026-12-06T20:00:45.205Z",
+  "fonte": "api/ponto ao vivo (RMTC Goiânia)",
+  "totalPontos": 311,
+  "pontosComLinhas": 252,
+  "totalLinhas": 12,
+  "levantamentos": [
+    "2026-12-06T20:00:45.202Z"
+  ],
+  "porPonto": {
+    "31700": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      },
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      },
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      },
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      },
+      {
+        "linha": "328",
+        "destino": "JD FLAMBOYANT"
+      },
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      },
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      },
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      },
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      },
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "31701": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "110",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "290",
+        "destino": "T SEN CANEDO - PQ BURITI"
+      },
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      },
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "31714": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "31715": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "31716": [
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      }
+    ],
+    "31721": [
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      },
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "31722": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "31723": [
+      {
+        "linha": "328",
+        "destino": "JD FLAMBOYANT"
+      },
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "31724": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "31726": [],
+    "31728": [
+      {
+        "linha": "110",
+        "destino": "T PE PELAGIO"
+      },
+      {
+        "linha": "111",
+        "destino": "T BIBLIA"
+      }
+    ],
+    "05369": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      },
+      {
+        "linha": "328",
+        "destino": "JD FLAMBOYANT"
+      },
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "05946": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      },
+      {
+        "linha": "328",
+        "destino": "JD FLAMBOYANT"
+      },
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "04733": [
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "04734": [
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      }
+    ],
+    "07662": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "07663": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "09615": [],
+    "09643": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07363": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07364": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07365": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07713": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07360": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07361": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09170": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07358": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09172": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09173": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08423": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09169": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06915": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "06916": [],
+    "08531": [],
+    "08530": [],
+    "06428": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08529": [],
+    "06426": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "09417": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "09421": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08533": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05401": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "08544": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "08527": [],
+    "06430": [],
+    "08836": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08838": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08837": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08839": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08843": [],
+    "08842": [],
+    "05677": [],
+    "05413": [],
+    "05412": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "05415": [],
+    "05414": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "08528": [],
+    "05295": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      },
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      },
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "05294": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06817": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "09618": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09614": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05391": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "05394": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "09616": [],
+    "09617": [],
+    "05395": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "09610": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06372": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08325": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05408": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "08129": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "06819": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "06818": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05678": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08841": [],
+    "08840": [],
+    "05942": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05681": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05704": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05705": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05718": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05706": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05682": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05685": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05717": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05707": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05697": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05696": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05695": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05694": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      },
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07140": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05698": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05699": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08130": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08131": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08340": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08937": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05711": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "08936": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05710": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05714": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05709": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05708": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05684": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05683": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05941": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "08828": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08829": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "08102": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "08103": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06658": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "09271": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06716": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "09270": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05416": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "05399": [],
+    "05403": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "05404": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "05400": [
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "05380": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      },
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09373": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05381": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      },
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "05384": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05383": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      },
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "05373": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05372": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      }
+    ],
+    "05375": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05374": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      }
+    ],
+    "05959": [],
+    "05379": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      }
+    ],
+    "05377": [],
+    "06282": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      },
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06283": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06284": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06907": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09722": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09736": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07567": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06909": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09605": [],
+    "09602": [],
+    "09601": [],
+    "09604": [],
+    "07045": [],
+    "07042": [],
+    "07111": [],
+    "07044": [],
+    "07109": [],
+    "07110": [],
+    "07661": [
+      {
+        "linha": "327",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06093": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "06107": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06094": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "07008": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06102": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06103": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06368": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07005": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07006": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08816": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06095": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "06096": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08815": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07855": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08814": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06097": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "09345": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06366": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08807": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08808": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08809": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08810": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08811": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08287": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08813": [
+      {
+        "linha": "335",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08812": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08288": [
+      {
+        "linha": "335",
+        "destino": "ECO ARAGUAIA"
+      }
+    ],
+    "08730": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "08729": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08702": [
+      {
+        "linha": "081",
+        "destino": "CALDAZINHA"
+      }
+    ],
+    "05944": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06661": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07664": [
+      {
+        "linha": "081",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "327",
+        "destino": "ARACY AMARAL"
+      }
+    ],
+    "07038": [],
+    "07049": [],
+    "07039": [],
+    "07047": [],
+    "07040": [],
+    "04732": [
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      }
+    ],
+    "04757": [
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "04735": [
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "04758": [
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      }
+    ],
+    "05487": [
+      {
+        "linha": "110",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "290",
+        "destino": "T SEN CANEDO - PQ BURITI"
+      },
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05488": [
+      {
+        "linha": "110",
+        "destino": "T PE PELAGIO"
+      },
+      {
+        "linha": "111",
+        "destino": "T BIBLIA"
+      },
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      }
+    ],
+    "09005": [
+      {
+        "linha": "110",
+        "destino": "T PE PELAGIO"
+      },
+      {
+        "linha": "111",
+        "destino": "T BIBLIA"
+      },
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      }
+    ],
+    "05485": [
+      {
+        "linha": "110",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "290",
+        "destino": "T SEN CANEDO - PQ BURITI"
+      }
+    ],
+    "09006": [
+      {
+        "linha": "110",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "290",
+        "destino": "T SEN CANEDO - PQ BURITI"
+      }
+    ],
+    "05486": [
+      {
+        "linha": "110",
+        "destino": "T PE PELAGIO"
+      },
+      {
+        "linha": "111",
+        "destino": "T BIBLIA"
+      },
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      }
+    ],
+    "05491": [
+      {
+        "linha": "110",
+        "destino": "T PE PELAGIO"
+      },
+      {
+        "linha": "111",
+        "destino": "T BIBLIA"
+      },
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      }
+    ],
+    "05490": [
+      {
+        "linha": "110",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "290",
+        "destino": "T SEN CANEDO - PQ BURITI"
+      }
+    ],
+    "05385": [
+      {
+        "linha": "329",
+        "destino": "R JD CANEDO II"
+      }
+    ],
+    "09741": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09717": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09740": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09718": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09739": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09737": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09719": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09721": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09738": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09720": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "07566": [
+      {
+        "linha": "329",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09735": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09723": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09608": [],
+    "09609": [],
+    "07041": [],
+    "09272": [],
+    "09273": [],
+    "09724": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09607": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09598": [],
+    "09599": [],
+    "09725": [
+      {
+        "linha": "364",
+        "destino": "T ISIDORIA"
+      }
+    ],
+    "09606": [
+      {
+        "linha": "364",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09600": [],
+    "09603": [],
+    "05484": [
+      {
+        "linha": "110",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "290",
+        "destino": "T SEN CANEDO - PQ BURITI"
+      }
+    ],
+    "05483": [
+      {
+        "linha": "110",
+        "destino": "T PE PELAGIO"
+      },
+      {
+        "linha": "111",
+        "destino": "T BIBLIA"
+      },
+      {
+        "linha": "290",
+        "destino": "T N MUNDO - PQ BURITI"
+      }
+    ],
+    "08946": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05314": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05310": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06457": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "06936": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "06937": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06934": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "06912": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "06772": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06773": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08989": [],
+    "08204": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06460": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06459": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      },
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07366": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "07190": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "08826": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "07595": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "08205": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "08206": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "08207": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "08203": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08999": [],
+    "08990": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05304": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05302": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05300": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05301": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "05296": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05297": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "05292": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "05291": [
+      {
+        "linha": "331",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05289": [
+      {
+        "linha": "331",
+        "destino": "BOA VISTA"
+      }
+    ],
+    "08534": [],
+    "08543": [],
+    "09416": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "09415": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "09423": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09087": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09414": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "08542": [],
+    "08535": [],
+    "08536": [],
+    "08541": [],
+    "08540": [],
+    "08537": [],
+    "09088": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "09085": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "06721": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06717": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "06720": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06719": [
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07202": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "06718": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "07201": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07203": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "07200": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05366": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06434": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05365": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05362": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "05360": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "08919": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "05359": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08918": [
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "09089": [
+      {
+        "linha": "328",
+        "destino": "JD FLAMBOYANT"
+      }
+    ],
+    "07145": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      },
+      {
+        "linha": "342",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08917": [
+      {
+        "linha": "328",
+        "destino": "JD FLAMBOYANT"
+      },
+      {
+        "linha": "342",
+        "destino": "TERRAS ALPHA"
+      }
+    ],
+    "06433": [
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "06432": [
+      {
+        "linha": "328",
+        "destino": "JD FLAMBOYANT"
+      },
+      {
+        "linha": "328",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "08830": [],
+    "08539": [],
+    "08831": [],
+    "08538": [],
+    "04740": [
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      }
+    ],
+    "04760": [
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "04741": [
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "04738": [
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      }
+    ],
+    "04739": [
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "04737": [
+      {
+        "linha": "283",
+        "destino": "T SEN CANEDO"
+      }
+    ],
+    "04736": [
+      {
+        "linha": "283",
+        "destino": "T BIBLIA"
+      }
+    ]
+  },
+  "porLinha": {
+    "110": [
+      "05483",
+      "05484",
+      "05485",
+      "05486",
+      "05487",
+      "05488",
+      "05490",
+      "05491",
+      "09005",
+      "09006",
+      "31701",
+      "31728"
+    ],
+    "111": [
+      "05483",
+      "05486",
+      "05488",
+      "05491",
+      "09005",
+      "31728"
+    ],
+    "283": [
+      "04732",
+      "04733",
+      "04734",
+      "04735",
+      "04736",
+      "04737",
+      "04738",
+      "04739",
+      "04740",
+      "04741",
+      "04757",
+      "04758",
+      "04760",
+      "31700",
+      "31701",
+      "31716"
+    ],
+    "290": [
+      "05483",
+      "05484",
+      "05485",
+      "05486",
+      "05487",
+      "05488",
+      "05490",
+      "05491",
+      "09005",
+      "09006",
+      "31700",
+      "31701",
+      "31721"
+    ],
+    "327": [
+      "05295",
+      "05391",
+      "05394",
+      "05395",
+      "05400",
+      "05401",
+      "05403",
+      "05404",
+      "05408",
+      "05412",
+      "05414",
+      "05416",
+      "05678",
+      "06426",
+      "06428",
+      "06817",
+      "06818",
+      "06819",
+      "06915",
+      "07358",
+      "07360",
+      "07361",
+      "07363",
+      "07364",
+      "07365",
+      "07661",
+      "07662",
+      "07664",
+      "07713",
+      "08423",
+      "08836",
+      "08837",
+      "08838",
+      "08839",
+      "09169",
+      "09170",
+      "09172",
+      "09173",
+      "09610",
+      "09614",
+      "09618",
+      "09643",
+      "31700",
+      "31701",
+      "31722"
+    ],
+    "328": [
+      "05359",
+      "05365",
+      "05366",
+      "05369",
+      "05946",
+      "06372",
+      "06432",
+      "06433",
+      "06434",
+      "07145",
+      "07200",
+      "07201",
+      "07203",
+      "08917",
+      "08919",
+      "09089",
+      "31700",
+      "31701",
+      "31723"
+    ],
+    "329": [
+      "05372",
+      "05373",
+      "05374",
+      "05375",
+      "05379",
+      "05380",
+      "05381",
+      "05383",
+      "05384",
+      "05385",
+      "05487",
+      "06282",
+      "06283",
+      "06284",
+      "06907",
+      "06909",
+      "07566",
+      "07567",
+      "09373",
+      "31700",
+      "31701"
+    ],
+    "331": [
+      "05289",
+      "05291",
+      "05292",
+      "05294",
+      "05295",
+      "05296",
+      "05297",
+      "05300",
+      "05301",
+      "05302",
+      "05304",
+      "05310",
+      "05314",
+      "06457",
+      "06459",
+      "06460",
+      "06772",
+      "06773",
+      "06912",
+      "06934",
+      "06936",
+      "06937",
+      "07190",
+      "07366",
+      "07595",
+      "08203",
+      "08204",
+      "08205",
+      "08206",
+      "08207",
+      "08826",
+      "08946",
+      "08990",
+      "31700",
+      "31701",
+      "31721"
+    ],
+    "335": [
+      "05294",
+      "05295",
+      "06093",
+      "06094",
+      "06095",
+      "06096",
+      "06097",
+      "06102",
+      "06103",
+      "06107",
+      "06366",
+      "06368",
+      "07005",
+      "07006",
+      "07008",
+      "07855",
+      "08287",
+      "08288",
+      "08807",
+      "08808",
+      "08809",
+      "08810",
+      "08811",
+      "08812",
+      "08813",
+      "08814",
+      "08815",
+      "08816",
+      "09345",
+      "31700",
+      "31701",
+      "31715"
+    ],
+    "342": [
+      "05359",
+      "05360",
+      "05362",
+      "05369",
+      "05946",
+      "06372",
+      "06716",
+      "06717",
+      "06718",
+      "06719",
+      "06720",
+      "06721",
+      "07145",
+      "07202",
+      "08533",
+      "08544",
+      "08917",
+      "08918",
+      "08919",
+      "09085",
+      "09087",
+      "09088",
+      "09270",
+      "09271",
+      "09414",
+      "09415",
+      "09416",
+      "09417",
+      "09421",
+      "09423",
+      "31700",
+      "31701",
+      "31723"
+    ],
+    "364": [
+      "05380",
+      "05381",
+      "05383",
+      "05384",
+      "05487",
+      "09373",
+      "09606",
+      "09607",
+      "09717",
+      "09718",
+      "09719",
+      "09720",
+      "09721",
+      "09722",
+      "09723",
+      "09724",
+      "09725",
+      "09735",
+      "09736",
+      "09737",
+      "09738",
+      "09739",
+      "09740",
+      "09741",
+      "31700",
+      "31701",
+      "31714"
+    ],
+    "081": [
+      "05369",
+      "05681",
+      "05682",
+      "05683",
+      "05684",
+      "05685",
+      "05694",
+      "05695",
+      "05696",
+      "05697",
+      "05698",
+      "05699",
+      "05704",
+      "05705",
+      "05706",
+      "05707",
+      "05708",
+      "05709",
+      "05710",
+      "05711",
+      "05714",
+      "05717",
+      "05718",
+      "05941",
+      "05942",
+      "05944",
+      "05946",
+      "06372",
+      "06658",
+      "06661",
+      "07140",
+      "07663",
+      "07664",
+      "08102",
+      "08103",
+      "08129",
+      "08130",
+      "08131",
+      "08325",
+      "08340",
+      "08702",
+      "08729",
+      "08730",
+      "08828",
+      "08829",
+      "08936",
+      "08937",
+      "31700",
+      "31701",
+      "31724"
+    ]
+  }
+}
