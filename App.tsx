@@ -614,6 +614,7 @@ const App: React.FC = () => {
           notifPermission={notifications.notifPermission}
           activeAlerts={notifications.activeAlerts}
           recurringAlerts={recurringAlertsHook.recurringAlerts}
+          initialStopId={stopId}
           onRemoveAlert={notifications.removeAlert}
           onRemoveRecurring={recurringAlertsHook.removeRecurringAlert}
           onCreateRecurring={async (stopId, lineNumber, minutes, days) => {

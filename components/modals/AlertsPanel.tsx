@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ThemeTokens } from '../../types';
 import { RecurringAlert, WEEKDAYS, ALL_DAYS } from '../../hooks/useRecurringAlerts';
 import PONTOS_DATA from '../../pontos.json';
@@ -9,6 +9,8 @@ interface AlertsPanelProps {
   notifPermission: NotificationPermission;
   activeAlerts: Record<string, number>;
   recurringAlerts: RecurringAlert[];
+  /** Ponto da busca atual — pré-preenche o campo ao abrir o painel. */
+  initialStopId?: string;
   onRemoveAlert: (lineKey: string) => void;
   onRemoveRecurring: (key: string) => void;
   onCreateRecurring: (stopId: string, lineNumber: string, minutes: number, days: number[]) => Promise<{ ok: boolean; error?: string }>;
@@ -18,6 +20,11 @@ interface AlertsPanelProps {
 const MINUTES_OPTIONS = [2, 5, 10, 15];
 const STOP_RE = /^\d{1,6}$/;
 const LINE_RE = /^[0-9A-Za-z]{1,6}$/;
+
+/** Mesma higienização do onChange do campo de ponto: só dígitos, até 6. */
+export function sanitizeStopId(value: string): string {
+  return value.replace(/\D/g, '').slice(0, 6);
+}
 
 function stopName(stopId: string): string | null {
   const id = stopId.padStart(5, '0');
@@ -29,15 +36,18 @@ function stopName(stopId: string): string | null {
 
 const AlertsPanel: React.FC<AlertsPanelProps> = ({
   theme, notifPermission, activeAlerts, recurringAlerts,
-  onRemoveAlert, onRemoveRecurring, onCreateRecurring, onClose,
+  initialStopId, onRemoveAlert, onRemoveRecurring, onCreateRecurring, onClose,
 }) => {
-  const [stopId, setStopId] = useState('');
+  // O valor inicial passa pela mesma higienização/validação do onChange:
+  // o nome do ponto aparece ao abrir o painel e a criação funciona sem digitar.
+  const [stopId, setStopId] = useState(() => sanitizeStopId(initialStopId ?? ''));
   const [lineNumber, setLineNumber] = useState('');
   const [minutes, setMinutes] = useState(10);
   const [days, setDays] = useState<number[]>([...ALL_DAYS]);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
+  const stopInputRef = useRef<HTMLInputElement>(null);
 
   const oneShotEntries = Object.entries(activeAlerts);
   const foundStopName = STOP_RE.test(stopId.trim()) ? stopName(stopId.trim()) : null;
@@ -55,7 +65,12 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
   const handleCreate = async () => {
     setFormError('');
     setFormSuccess('');
-    const stop = stopId.trim();
+    // O valor exibido no campo é a fonte da verdade: o navegador pode ter
+    // preenchido o campo (autofill) sem passar pelo onChange do React,
+    // deixando o estado desatualizado — era o "ponto inválido" com o campo
+    // mostrando 31700. Sem divergência, é idêntico ao estado.
+    const domStop = sanitizeStopId(stopInputRef.current?.value ?? '');
+    const stop = domStop || stopId.trim();
     const line = lineNumber.trim();
     if (!STOP_RE.test(stop)) { setFormError('Número do ponto inválido. Ex: 31700'); return; }
     if (!LINE_RE.test(line)) { setFormError('Número da linha inválido. Ex: 283'); return; }
@@ -173,8 +188,10 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
             <label className="block">
               <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>Ponto</span>
               <input
+                ref={stopInputRef}
                 value={stopId}
-                onChange={e => setStopId(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                onChange={e => setStopId(sanitizeStopId(e.target.value))}
+                onBlur={e => { const v = sanitizeStopId(e.target.value); if (v !== stopId) setStopId(v); }}
                 inputMode="numeric"
                 placeholder="31700"
                 className={`${theme.card} border rounded-xl w-full px-3 py-2.5 text-sm font-black outline-none focus:border-yellow-400`}
