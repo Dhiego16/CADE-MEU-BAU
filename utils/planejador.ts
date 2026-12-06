@@ -1,0 +1,222 @@
+// Planejador de rota: origem -> destino de ônibus, com até 1 baldeação.
+//
+// Os dados de quais linhas passam em quais pontos vêm de `grafo-linhas.json`,
+// um levantamento real do /api/ponto ao vivo (ver scripts/gerar-grafo-linhas.mjs).
+// A RMTC só lista linhas com ônibus a caminho no momento do levantamento, então
+// o grafo NÃO é a grade oficial completa: linhas fora de horário podem faltar.
+// O app é honesto sobre isso na tela da rota.
+//
+// Premissas documentadas (não são dados da RMTC):
+// - a pé: 80 m/min (mesmo valor usado no resto do app);
+// - dentro do ônibus: 300 m/min (~18 km/h) sobre a distância em linha reta
+//   multiplicada por 1,4 (fator de desvio da rota real em relação à reta);
+// - baldeação: +5 min de troca.
+// Os tempos são estimativas. A próxima saída real vem da previsão ao vivo
+// (/api/ponto) no hook que usa este módulo, nunca daqui.
+
+import GRAFO_JSON from '../grafo-linhas.json' with { type: 'json' };
+import PONTOS_JSON from '../pontos.json' with { type: 'json' };
+
+export interface PontoInfo {
+  id: string;
+  lat: number;
+  lng: number;
+  nome: string;
+}
+
+export interface LinhaNoPonto {
+  linha: string;
+  destino: string;
+}
+
+export interface GrafoLinhas {
+  geradoEm: string;
+  totalPontos: number;
+  pontosComLinhas: number;
+  totalLinhas: number;
+  porPonto: Record<string, LinhaNoPonto[]>;
+  porLinha: Record<string, string[]>;
+}
+
+export interface OpcaoRota {
+  tipo: 'direta' | 'baldeacao';
+  linhas: string[];
+  embarque: PontoInfo;
+  baldeacao: PontoInfo | null;
+  desembarque: PontoInfo;
+  caminhadaMin: number;
+  trajetoMin: number;
+  trocaMin: number;
+  totalMin: number;
+}
+
+export const GRAFO: GrafoLinhas = GRAFO_JSON as GrafoLinhas;
+
+export const GRAFO_INFO = {
+  geradoEm: GRAFO.geradoEm,
+  totalPontos: GRAFO.totalPontos,
+  pontosComLinhas: GRAFO.pontosComLinhas,
+  totalLinhas: GRAFO.totalLinhas,
+};
+
+const PONTOS_MAP: Map<string, PontoInfo> = new Map(
+  (PONTOS_JSON as PontoInfo[]).map((p) => [p.id, p]),
+);
+
+export function getPonto(id: string): PontoInfo | undefined {
+  return PONTOS_MAP.get(id);
+}
+
+export function pontoMaisProximo(
+  lat: number,
+  lng: number,
+  maxDistM = 2000,
+  pontos: Map<string, PontoInfo> = PONTOS_MAP,
+): PontoInfo | null {
+  let melhor: PontoInfo | null = null;
+  let melhorDist = Infinity;
+  for (const ponto of pontos.values()) {
+    const d = distanciaMetros(lat, lng, ponto.lat, ponto.lng);
+    if (d < melhorDist) {
+      melhorDist = d;
+      melhor = ponto;
+    }
+  }
+  return melhorDist <= maxDistM ? melhor : null;
+}
+
+/** Distância em metros (haversine). */
+export function distanciaMetros(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** Minutos a pé, a 80 m/min (mínimo 1). */
+export function estimarCaminhadaMin(distM: number): number {
+  return Math.max(1, Math.round(distM / 80));
+}
+
+/** Minutos dentro do ônibus (estimativa, ver premissas no topo do arquivo). */
+export function estimarTrajetoMin(distM: number): number {
+  return Math.max(1, Math.round((distM * 1.4) / 300));
+}
+
+/**
+ * Converte a previsão da RMTC ("52", "2Aprox.", "Agora", "---") em minutos.
+ * Devolve null quando não há previsão.
+ */
+export function parseMinutos(texto?: string | null): number | null {
+  if (!texto) return null;
+  const t = texto.trim().toLowerCase();
+  if (t === '' || t === '---' || t === 'sem previsão') return null;
+  if (t.includes('agora')) return 0;
+  const n = parseInt(t.replace(/\D/g, ''), 10);
+  return Number.isNaN(n) ? null : n;
+}
+
+/** Linhas de 1 dígito rodam como NSn no app (mesma regra da busca). */
+export function formatarLinha(linha: string): string {
+  const raw = String(linha).trim();
+  return raw.length === 1 ? `NS${raw}` : raw;
+}
+
+export function linhasNoPonto(pontoId: string, grafo: GrafoLinhas = GRAFO): LinhaNoPonto[] {
+  return grafo.porPonto[pontoId] ?? [];
+}
+
+const TROCA_MIN = 5;
+const MAX_OPCOES = 5;
+
+export interface PlanejarOpcoes {
+  grafo?: GrafoLinhas;
+  pontos?: Map<string, PontoInfo>;
+  /** Posição do usuário: usada só para estimar a caminhada até o embarque. */
+  usuario?: { lat: number; lng: number } | null;
+}
+
+/**
+ * Planeja origem -> destino com até 1 baldeação.
+ * Devolve no máximo 5 opções ordenadas por tempo total estimado.
+ * Sem rota conhecida (fora da cobertura do levantamento): devolve [].
+ */
+export function planejarRota(
+  origemId: string,
+  destinoId: string,
+  opcoes: PlanejarOpcoes = {},
+): OpcaoRota[] {
+  const grafo = opcoes.grafo ?? GRAFO;
+  const pontos = opcoes.pontos ?? PONTOS_MAP;
+  const origem = pontos.get(origemId);
+  const destino = pontos.get(destinoId);
+  if (!origem || !destino || origemId === destinoId) return [];
+
+  const caminhadaMin = opcoes.usuario
+    ? estimarCaminhadaMin(distanciaMetros(opcoes.usuario.lat, opcoes.usuario.lng, origem.lat, origem.lng))
+    : 0;
+
+  const linhasOrigem = [...new Set((grafo.porPonto[origemId] ?? []).map((l) => l.linha))];
+  const linhasDestino = [...new Set((grafo.porPonto[destinoId] ?? []).map((l) => l.linha))];
+  if (linhasOrigem.length === 0 || linhasDestino.length === 0) return [];
+
+  const opcoesEncontradas: OpcaoRota[] = [];
+
+  // Diretas: linhas que servem origem e destino.
+  for (const linha of linhasOrigem) {
+    if (!linhasDestino.includes(linha)) continue;
+    const trajetoMin = estimarTrajetoMin(distanciaMetros(origem.lat, origem.lng, destino.lat, destino.lng));
+    opcoesEncontradas.push({
+      tipo: 'direta',
+      linhas: [linha],
+      embarque: origem,
+      baldeacao: null,
+      desembarque: destino,
+      caminhadaMin,
+      trajetoMin,
+      trocaMin: 0,
+      totalMin: caminhadaMin + trajetoMin,
+    });
+  }
+
+  // Baldeações: linha A na origem, linha B no destino, ponto T em comum.
+  const linhasDestinoSet = new Set(linhasDestino);
+  for (const linhaA of linhasOrigem) {
+    const pontosA = grafo.porLinha[linhaA] ?? [];
+    for (const linhaB of linhasDestino) {
+      if (linhaA === linhaB) continue;
+      if (!linhasDestinoSet.has(linhaB)) continue;
+      const pontosB = new Set(grafo.porLinha[linhaB] ?? []);
+      let melhor: { ponto: PontoInfo; trajetoMin: number } | null = null;
+      for (const pontoId of pontosA) {
+        if (pontoId === origemId || pontoId === destinoId) continue;
+        if (!pontosB.has(pontoId)) continue;
+        const ponto = pontos.get(pontoId);
+        if (!ponto) continue;
+        const trajetoMin =
+          estimarTrajetoMin(distanciaMetros(origem.lat, origem.lng, ponto.lat, ponto.lng)) +
+          estimarTrajetoMin(distanciaMetros(ponto.lat, ponto.lng, destino.lat, destino.lng));
+        if (!melhor || trajetoMin < melhor.trajetoMin) melhor = { ponto, trajetoMin };
+      }
+      if (!melhor) continue;
+      opcoesEncontradas.push({
+        tipo: 'baldeacao',
+        linhas: [linhaA, linhaB],
+        embarque: origem,
+        baldeacao: melhor.ponto,
+        desembarque: destino,
+        caminhadaMin,
+        trajetoMin: melhor.trajetoMin,
+        trocaMin: TROCA_MIN,
+        totalMin: caminhadaMin + melhor.trajetoMin + TROCA_MIN,
+      });
+    }
+  }
+
+  return opcoesEncontradas
+    .sort((a, b) => a.totalMin - b.totalMin || (a.tipo === 'direta' ? -1 : 1))
+    .slice(0, MAX_OPCOES);
+}
