@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 
 // Ícone de ônibus em SVG (nunca emoji). `body` é a cor da carroceria e
-// `glass` a cor das janelas/rodas — o mesmo ícone serve no tile amarelo
-// (ônibus preto) e na pista escura (ônibus amarelo).
+// `glass` a cor das janelas/rodas — o mesmo ícone serve como fallback do
+// logo (ônibus amarelo sobre o fundo preto) e na pista escura.
 export function BusIcon({
   className = '',
   body = '#fbbf24',
@@ -37,18 +37,16 @@ const SplashScreen: React.FC = () => {
       </p>
 
       <div className="mb-8 flex flex-col items-center animate-[float_2.6s_ease-in-out_infinite]">
-        <div className="mb-8 flex h-36 w-36 -rotate-3 items-center justify-center overflow-hidden rounded-[2.5rem] bg-yellow-400 shadow-[0_0_60px_rgba(251,191,36,0.35)]">
-          {logoFailed ? (
-            <BusIcon className="h-24 w-24" body="#000000" glass="#fbbf24" />
-          ) : (
-            <img
-              src="/logo.png"
-              alt="Cadê meu Baú"
-              className="h-28 w-28 object-contain"
-              onError={() => setLogoFailed(true)}
-            />
-          )}
-        </div>
+        {logoFailed ? (
+          <BusIcon className="mb-8 h-40 w-40" />
+        ) : (
+          <img
+            src="/logo.png"
+            alt="Cadê meu Baú"
+            className="mb-8 h-40 w-40 object-contain"
+            onError={() => setLogoFailed(true)}
+          />
+        )}
         <div className="skew-x-[-12deg] bg-yellow-400 px-6 py-2 text-2xl font-black italic uppercase tracking-tighter text-black shadow-[8px_8px_0px_rgba(251,191,36,0.3)]">
           Cadê meu Baú?
         </div>
