@@ -211,6 +211,8 @@ export function linhasNoPonto(pontoId: string, grafo: GrafoLinhas = GRAFO): Linh
 
 const TROCA_MIN = 5;
 const MAX_OPCOES = 5;
+/** No máximo 2 opções por ponto de baldeação (salvo se não houver alternativa). */
+const MAX_POR_PONTO_TROCA = 2;
 
 export interface PlanejarOpcoes {
   grafo?: GrafoLinhas;
@@ -220,8 +222,47 @@ export interface PlanejarOpcoes {
 }
 
 /**
+ * Diversifica as opções: no máximo 2 por ponto de baldeação, para a lista não
+ * ser 5 vezes o mesmo trajeto com outro par de linhas. Diretas não têm ponto
+ * de troca e não entram no limite. Se as opções diversas não preencherem os
+ * 5 lugares, completa com as demais (em ordem de tempo) — melhor mostrar uma
+ * opção repetida do que uma lista curta. A lista final segue ordenada por
+ * tempo total estimado.
+ */
+export function diversificarOpcoes(opcoes: OpcaoRota[], maxOpcoes: number = MAX_OPCOES): OpcaoRota[] {
+  const ordenadas = [...opcoes].sort(
+    (a, b) => a.totalMin - b.totalMin || (a.tipo === 'direta' ? -1 : 1),
+  );
+  const escolhidas: OpcaoRota[] = [];
+  const porPontoTroca = new Map<string, number>();
+  const puladas: OpcaoRota[] = [];
+  for (const opcao of ordenadas) {
+    const chaveTroca = opcao.baldeacao?.id ?? null;
+    if (chaveTroca === null) {
+      escolhidas.push(opcao);
+      continue;
+    }
+    const usadas = porPontoTroca.get(chaveTroca) ?? 0;
+    if (usadas < MAX_POR_PONTO_TROCA) {
+      porPontoTroca.set(chaveTroca, usadas + 1);
+      escolhidas.push(opcao);
+    } else {
+      puladas.push(opcao);
+    }
+  }
+  for (const opcao of puladas) {
+    if (escolhidas.length >= maxOpcoes) break;
+    escolhidas.push(opcao);
+  }
+  return escolhidas
+    .sort((a, b) => a.totalMin - b.totalMin || (a.tipo === 'direta' ? -1 : 1))
+    .slice(0, maxOpcoes);
+}
+
+/**
  * Planeja origem -> destino com até 1 baldeação.
- * Devolve no máximo 5 opções ordenadas por tempo total estimado.
+ * Devolve no máximo 5 opções ordenadas por tempo total estimado, com pontos
+ * de baldeação diversificados (ver diversificarOpcoes).
  * Sem rota conhecida (fora da cobertura do levantamento): devolve [].
  */
 export function planejarRota(
@@ -296,7 +337,5 @@ export function planejarRota(
     }
   }
 
-  return opcoesEncontradas
-    .sort((a, b) => a.totalMin - b.totalMin || (a.tipo === 'direta' ? -1 : 1))
-    .slice(0, MAX_OPCOES);
+  return diversificarOpcoes(opcoesEncontradas);
 }

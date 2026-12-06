@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   GRAFO_INFO,
   distanciaMetros,
+  diversificarOpcoes,
   estimarCaminhadaMin,
   estimarTrajetoMin,
   formatarLinha,
@@ -174,4 +175,93 @@ test('trajetoMapa: sem caminhada, não inclui "você" mesmo com usuário', () =>
   assert.equal(rota.caminhadaMin, 0);
   const { pontos } = trajetoMapa(rota, { lat: -16.7, lng: -49.1 });
   assert.ok(!pontos.some((p) => p.papel === 'voce'));
+});
+
+// ── Diversificação das opções ──────────────────────────────────────────────
+
+const opcaoTeste = (baldeacaoId, totalMin, tipo = 'baldeacao') => ({
+  tipo,
+  linhas: tipo === 'direta' ? ['100'] : ['100', '200'],
+  embarque: PONTOS_TESTE.get('A'),
+  baldeacao: baldeacaoId ? PONTOS_TESTE.get(baldeacaoId) : null,
+  desembarque: PONTOS_TESTE.get('C'),
+  caminhadaMin: 0,
+  trajetoMin: totalMin,
+  trocaMin: tipo === 'direta' ? 0 : 5,
+  totalMin,
+});
+
+test('diversificarOpcoes: no máximo 2 por ponto de baldeação', () => {
+  const lista = [
+    opcaoTeste('B', 10), opcaoTeste('B', 11), opcaoTeste('B', 12), opcaoTeste('B', 13),
+    opcaoTeste('C', 20), opcaoTeste('C', 21), opcaoTeste('D', 30),
+  ];
+  const r = diversificarOpcoes(lista);
+  assert.equal(r.length, 5);
+  assert.deepEqual(r.map((o) => o.totalMin), [10, 11, 20, 21, 30]);
+  assert.deepEqual(r.map((o) => o.baldeacao?.id), ['B', 'B', 'C', 'C', 'D']);
+});
+
+test('diversificarOpcoes: completa com as repetidas quando não há alternativa', () => {
+  const lista = [opcaoTeste('B', 10), opcaoTeste('B', 11), opcaoTeste('B', 12), opcaoTeste('B', 13)];
+  const r = diversificarOpcoes(lista);
+  assert.equal(r.length, 4);
+  assert.deepEqual(r.map((o) => o.totalMin), [10, 11, 12, 13]);
+});
+
+test('diversificarOpcoes: diretas não entram no limite de ponto de troca', () => {
+  const lista = [
+    opcaoTeste(null, 5, 'direta'), opcaoTeste(null, 6, 'direta'), opcaoTeste(null, 7, 'direta'),
+    opcaoTeste('B', 10), opcaoTeste('B', 11), opcaoTeste('B', 12),
+  ];
+  const r = diversificarOpcoes(lista);
+  assert.equal(r.length, 5);
+  assert.deepEqual(r.map((o) => o.totalMin), [5, 6, 7, 10, 11]);
+});
+
+// Grafo rico: 3 pontos de troca (T1 no meio do caminho, T2 e T3 desviados).
+// T1 tem 4 combinações de linhas, T2 tem 2 e T3 tem 1 — 7 opções no total.
+const PONTOS_RICOS = new Map([
+  ['O', { id: 'O', lat: -16.70, lng: -49.10, nome: 'Origem' }],
+  ['D', { id: 'D', lat: -16.72, lng: -49.10, nome: 'Destino' }],
+  ['T1', { id: 'T1', lat: -16.71, lng: -49.10, nome: 'Troca 1' }],
+  ['T2', { id: 'T2', lat: -16.71, lng: -49.08, nome: 'Troca 2' }],
+  ['T3', { id: 'T3', lat: -16.71, lng: -49.13, nome: 'Troca 3' }],
+]);
+
+const GRAFO_RICO = {
+  geradoEm: '2026-12-06T00:00:00.000Z',
+  totalPontos: 5,
+  pontosComLinhas: 5,
+  totalLinhas: 9,
+  porPonto: {
+    O: [{ linha: '101', destino: 'X' }, { linha: '102', destino: 'X' }, { linha: '103', destino: 'X' }, { linha: '104', destino: 'X' }],
+    T1: [{ linha: '101', destino: 'X' }, { linha: '102', destino: 'X' }, { linha: '201', destino: 'X' }, { linha: '202', destino: 'X' }],
+    T2: [{ linha: '103', destino: 'X' }, { linha: '204', destino: 'X' }, { linha: '205', destino: 'X' }],
+    T3: [{ linha: '104', destino: 'X' }, { linha: '206', destino: 'X' }],
+    D: [{ linha: '201', destino: 'X' }, { linha: '202', destino: 'X' }, { linha: '204', destino: 'X' }, { linha: '205', destino: 'X' }, { linha: '206', destino: 'X' }],
+  },
+  porLinha: {
+    '101': ['O', 'T1'], '102': ['O', 'T1'],
+    '103': ['O', 'T2'],
+    '104': ['O', 'T3'],
+    '201': ['T1', 'D'], '202': ['T1', 'D'],
+    '204': ['T2', 'D'], '205': ['T2', 'D'],
+    '206': ['T3', 'D'],
+  },
+};
+
+test('planejarRota: diversifica os pontos de baldeação em vez de repetir o mesmo', () => {
+  const rotas = planejarRota('O', 'D', { grafo: GRAFO_RICO, pontos: PONTOS_RICOS });
+  assert.equal(rotas.length, 5);
+  const porTroca = {};
+  for (const r of rotas) porTroca[r.baldeacao.id] = (porTroca[r.baldeacao.id] ?? 0) + 1;
+  assert.deepEqual(porTroca, { T1: 2, T2: 2, T3: 1 });
+  const totais = rotas.map((r) => r.totalMin);
+  assert.deepEqual(totais, [...totais].sort((a, b) => a - b), 'lista segue ordenada por tempo total');
+  const t1 = rotas.filter((r) => r.baldeacao.id === 'T1').map((r) => r.totalMin);
+  const t2 = rotas.filter((r) => r.baldeacao.id === 'T2').map((r) => r.totalMin);
+  const t3 = rotas.filter((r) => r.baldeacao.id === 'T3').map((r) => r.totalMin);
+  assert.ok(Math.max(...t1) < Math.min(...t2), 'T1 é mais rápido que T2');
+  assert.ok(Math.max(...t2) < Math.min(...t3), 'T2 é mais rápido que T3');
 });
