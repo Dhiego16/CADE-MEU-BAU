@@ -5,7 +5,7 @@ type Props = {
   line?: string;
   stop?: string;
   src?: 'manual' | 'history' | 'nearby' | 'suggestion' | 'map' | 'link';
-  tab?: 'search' | 'favs' | 'map' | 'sitpass';
+  tab?: 'search' | 'favs' | 'map' | 'sitpass' | 'route';
   nivel?: 1 | 2 | 3;
   kind?: 'line' | 'stop';
 };

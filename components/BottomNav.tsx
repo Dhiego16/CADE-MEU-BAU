@@ -13,6 +13,7 @@ interface BottomNavProps {
 const NAV_ITEMS = [
   { tab: 'search' as ActiveTab, icon: '/buscar.png', label: 'Busca' },
   { tab: 'favs' as ActiveTab, icon: '/salvos.png', label: 'Favoritos' },
+  { tab: 'route' as ActiveTab, icon: '/rota.svg', label: 'Rota' },
   { tab: 'map' as ActiveTab, icon: '/mapa.png', label: 'Mapa' },
   { tab: 'sitpass' as ActiveTab, icon: '/sitpass.png', label: 'SitPass' },
 ];
@@ -35,7 +36,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, favCount, lightTheme =
           aria-hidden
           className={`lg-lens ${lightTheme ? 'lg-lens-light' : 'lg-lens-dark'} absolute bottom-1.5 left-1.5 top-1.5 rounded-full`}
           style={{
-            width: 'calc((100% - 12px) / 4)',
+            width: 'calc((100% - 12px) / 5)',
             transform: `translateX(${activeIndex * 100}%)`,
             transition: 'transform 520ms cubic-bezier(0.34, 1.4, 0.64, 1)',
           }}

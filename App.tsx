@@ -33,6 +33,7 @@ import IosInstallModal from './components/modals/IosInstallModal';
 
 // Tabs
 import SearchTab from './components/tabs/SearchTab';
+import RouteTab from './components/tabs/RouteTab';
 import FavsTab from './components/tabs/FavsTab';
 import SitPassTab from './components/tabs/SitPassTab';
 import MapTab from './components/tabs/MapTab';
@@ -54,11 +55,11 @@ interface MiniMapConfig {
 
 const App: React.FC = () => {
   // ── Theme & tab ────────────────────────────────────────────────────────────
-  // Atalhos do ícone do PWA abrem com ?tab=search|favs|sitpass
+  // Atalhos do ícone do PWA abrem com ?tab=search|favs|sitpass|route
   const initialTabParam = useRef<ActiveTab | null>((() => {
     try {
       const t = new URLSearchParams(window.location.search).get('tab');
-      return t === 'search' || t === 'favs' || t === 'sitpass' ? t : null;
+      return t === 'search' || t === 'favs' || t === 'sitpass' || t === 'route' ? t : null;
     } catch { return null; }
   })());
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTabParam.current ?? 'search');
@@ -755,6 +756,10 @@ const App: React.FC = () => {
             lightTheme={lightTheme}
             theme={theme}
           />
+        )}
+
+        {activeTab === 'route' && (
+          <RouteTab theme={theme} lightTheme={lightTheme} />
         )}
       </div>
 

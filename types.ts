@@ -95,7 +95,7 @@ export interface SearchResult {
   cachedAt?: number;
 }
 
-export type ActiveTab = 'search' | 'favs' | 'sitpass' | 'map';
+export type ActiveTab = 'search' | 'favs' | 'sitpass' | 'map' | 'route';
 
 // ── Meu Trajeto (rotinas fixas) ───────────────────────────────────────────
 export interface RoutineItem {
