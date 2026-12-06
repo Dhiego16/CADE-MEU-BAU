@@ -5,6 +5,7 @@ import { buildTheme } from './utils/theme';
 import { useBusSearch } from './hooks/useBusSearch';
 import { useFavorites } from './hooks/useFavorites';
 import { useNotifications } from './hooks/useNotifications';
+import { useRecurringAlerts } from './hooks/useRecurringAlerts';
 import { useSitpass } from './hooks/useSitpass';
 import { usePWA } from './hooks/usePWA';
 import { usePullToRefresh } from './hooks/usePullToRefresh';
@@ -28,6 +29,7 @@ import SuggestionCard from './components/SuggestionCard';
 // Modals
 import OnboardingModal from './components/modals/OnboardingModal';
 import AlertModal from './components/modals/AlertModal';
+import AlertsPanel from './components/modals/AlertsPanel';
 import NicknameModal from './components/modals/NicknameModal';
 import IosInstallModal from './components/modals/IosInstallModal';
 
@@ -109,6 +111,8 @@ const App: React.FC = () => {
   // ── Hooks ──────────────────────────────────────────────────────────────────
   const pwa = usePWA();
   const notifications = useNotifications();
+  const recurringAlertsHook = useRecurringAlerts();
+  const [showAlertsPanel, setShowAlertsPanel] = useState(false);
   const sitpass = useSitpass();
   const { nearbyStops, locationStatus, requestLocation } = useNearbyStops();
 
@@ -604,6 +608,29 @@ const App: React.FC = () => {
         />
       )}
 
+      {showAlertsPanel && (
+        <AlertsPanel
+          theme={theme}
+          notifPermission={notifications.notifPermission}
+          activeAlerts={notifications.activeAlerts}
+          recurringAlerts={recurringAlertsHook.recurringAlerts}
+          onRemoveAlert={notifications.removeAlert}
+          onRemoveRecurring={recurringAlertsHook.removeRecurringAlert}
+          onCreateRecurring={async (stopId, lineNumber, minutes, days) => {
+            trackEvent('alert_create');
+            const result = await recurringAlertsHook.createRecurringAlert(stopId, lineNumber, minutes, days);
+            if (result.ok) {
+              await notifications.sendNotification(
+                'Alerta todo dia criado!',
+                `Você será avisado quando o baú ${lineNumber.toUpperCase()} estiver a ${minutes} min do ponto ${stopId} — nos dias escolhidos.`
+              );
+            }
+            return result;
+          }}
+          onClose={() => setShowAlertsPanel(false)}
+        />
+      )}
+
       {editingNickname && (
         <NicknameModal
           nicknameInput={nicknameInput}
@@ -636,6 +663,8 @@ const App: React.FC = () => {
         isLoading={isLoading}
         isFavoritesLoading={isFavoritesLoading}
         countdown={countdown}
+        alertCount={Object.keys(notifications.activeAlerts).length + recurringAlertsHook.recurringAlerts.length}
+        onOpenAlerts={() => setShowAlertsPanel(true)}
         onToggleTheme={toggleTheme}
       />
 

@@ -71,3 +71,49 @@ export async function unregisterAlert(key: string): Promise<void> {
     });
   } catch { /* ignora */ }
 }
+
+// Alerta recorrente ("todo dia"): vive no Worker até o usuário cancelar
+// (sem expiração) e dispara no máximo 1x por dia, nos dias escolhidos
+// (days: 0=domingo .. 6=sábado).
+export async function registerRecurringAlert(
+  stopId: string,
+  lineNumber: string,
+  thresholdMinutes: number,
+  days: number[]
+): Promise<{ ok: boolean; key?: string; error?: string }> {
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') return { ok: false, error: 'permission_denied' };
+
+    const subscription = await subscribeToPush();
+    if (!subscription) return { ok: false, error: 'push_unavailable' };
+
+    const res = await fetch(`${WORKER_URL}/ralerts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        stopId,
+        lineNumber,
+        thresholdMinutes,
+        days,
+      }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) return { ok: false, error: data.erro ?? 'worker_error' };
+    return { ok: true, key: data.key };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+}
+
+export async function unregisterRecurringAlert(key: string): Promise<void> {
+  try {
+    await fetch(`${WORKER_URL}/ralerts`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key }),
+    });
+  } catch { /* ignora */ }
+}

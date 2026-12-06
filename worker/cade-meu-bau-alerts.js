@@ -2,17 +2,51 @@
 //
 // Versionado no repo; o deploy é via API da Cloudflare:
 //   PUT /accounts/{accountId}/workers/scripts/cade-meu-bau-alerts
-//   (multipart: metadata + worker.js, redeclarando os bindings
-//   ALERTS_KV, VAPID_PRIVATE_KEY e VAPID_PUBLIC_KEY — os valores dos
-//   segredos persistem entre deploys quando o binding é redeclarado).
+//   (multipart: metadata + worker.js, declarando SÓ o binding ALERTS_KV —
+//   os segredos VAPID NÃO vão no metadata: declará-los sem valor dá erro
+//   10021; omitidos, os valores existentes são preservados).
 //
 // Fluxo: o app registra o alerta (POST /alerts) com a inscrição Web Push;
-// a cada minuto (cron) o Worker consulta /api/ponto e, quando o ônibus
+// a cada 2 min (cron) o Worker consulta /api/ponto e, quando o ônibus
 // chega ao limiar, manda o push com os dados do ônibus (payload
 // criptografado aes128gcm, RFC 8291) e apaga o alerta. O alerta dura 6h;
 // depois disso expira sozinho no KV.
+//
+// Alerta recorrente (POST /ralerts): igual ao de uso único, mas vive até
+// o usuário cancelar (sem expiração) e dispara no máximo 1x por dia, só
+// nos dias da semana escolhidos (0=domingo .. 6=sábado, horário de
+// Brasília). Ao disparar, grava `lastFiredDay` e mantém a chave.
 
 const ALERT_TTL_SECONDS = 21600; // 6h
+
+// Dia ('AAAA-MM-DD') e dia da semana (0=domingo .. 6=sábado) em Brasília
+// (UTC-3), sem depender do fuso do runtime.
+export function brasiliaParts(now = Date.now()) {
+  const d = new Date(now - 3 * 3600 * 1000);
+  return { date: d.toISOString().slice(0, 10), weekday: d.getUTCDay() };
+}
+
+// Decide se um alerta recorrente pode disparar neste instante: o dia da
+// semana (Brasília) precisa estar em `days` e ainda não pode ter
+// disparado hoje (`lastFiredDay` é 'AAAA-MM-DD' ou null).
+export function shouldFireRecurring(days, lastFiredDay, now = Date.now()) {
+  if (!Array.isArray(days) || !days.length) return false;
+  const { date, weekday } = brasiliaParts(now);
+  if (!days.includes(weekday)) return false;
+  if (lastFiredDay === date) return false;
+  return true;
+}
+
+// Próximo ônibus em minutos a partir de `horarios` (/api/ponto).
+// null = sem previsão (sem horários, vazio ou 'SEM PREVISÃO').
+export function nextBusMinutes(horarios) {
+  if (!Array.isArray(horarios) || !horarios.length) return null;
+  const proximo = String(horarios[0].proximo ?? '').trim();
+  if (!proximo || proximo === 'SEM PREVISÃO') return null;
+  if (proximo.toLowerCase().includes('agora')) return 0;
+  const mins = parseInt(proximo.replace(/\D/g, ''), 10);
+  return Number.isFinite(mins) ? mins : null;
+}
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -125,14 +159,8 @@ async function checkAlerts(env) {
       );
       if (!res.ok) return;
       const data = await res.json();
-      if (!data?.horarios?.length) return;
-
-      const proximo = String(data.horarios[0].proximo ?? '').trim();
-      if (!proximo || proximo === 'SEM PREVISÃO') return;
-
-      const mins = proximo.toLowerCase().includes('agora')
-        ? 0
-        : parseInt(proximo.replace(/\D/g, '')) || 999;
+      const mins = nextBusMinutes(data?.horarios);
+      if (mins === null) return;
 
       if (mins <= thresholdMinutes) {
         const msg = mins === 0
@@ -154,6 +182,57 @@ async function checkAlerts(env) {
       }
     } catch (err) {
       console.error(`Erro checando alerta ${name}:`, err.message);
+    }
+  }));
+}
+
+// Alertas recorrentes: disparam no máximo 1x por dia, só nos dias da
+// semana escolhidos. Ao disparar, grava `lastFiredDay` e MANTÉM a chave
+// (o alerta vive até o usuário cancelar). Sem previsão, pula.
+async function checkRecurringAlerts(env) {
+  if (!env.ALERTS_KV) { console.error('KV não configurado'); return; }
+  const list = await env.ALERTS_KV.list({ prefix: 'ralert:' });
+  if (!list.keys.length) return;
+
+  await Promise.all(list.keys.map(async ({ name }) => {
+    const raw = await env.ALERTS_KV.get(name, 'json');
+    if (!raw) return;
+
+    const { subscription, stopId, lineNumber, thresholdMinutes, days } = raw;
+    if (!shouldFireRecurring(days, raw.lastFiredDay ?? null)) return;
+
+    try {
+      const res = await fetch(
+        `https://cademeubau.vercel.app/api/ponto?ponto=${stopId}&linha=${lineNumber}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      const mins = nextBusMinutes(data?.horarios);
+      if (mins === null) return;
+
+      if (mins <= thresholdMinutes) {
+        const msg = mins === 0
+          ? `O baú ${lineNumber} está chegando AGORA no ponto ${stopId}!`
+          : `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId}!`;
+
+        const status = await sendPush(env, subscription, '🚍 Baú chegando!', msg, {
+          url: `/?ponto=${stopId}&linha=${lineNumber}`,
+        });
+
+        if (status >= 200 && status < 300) {
+          // Marca o dia do disparo e mantém o alerta para os próximos dias
+          await env.ALERTS_KV.put(name, JSON.stringify({
+            ...raw, lastFiredDay: brasiliaParts().date,
+          }));
+        } else if (status === 404 || status === 410) {
+          // Inscrição morta: o recorrente nunca mais dispara — remove
+          await env.ALERTS_KV.delete(name);
+        } else {
+          console.error(`Push falhou (status ${status}), alerta recorrente ${name} mantido para nova tentativa`);
+        }
+      }
+    } catch (err) {
+      console.error(`Erro checando alerta recorrente ${name}:`, err.message);
     }
   }));
 }
@@ -261,7 +340,7 @@ function b64decode(str) {
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(checkAlerts(env));
+    ctx.waitUntil(Promise.all([checkAlerts(env), checkRecurringAlerts(env)]));
   },
 
   async fetch(request, env) {
@@ -299,6 +378,39 @@ export default {
     }
 
     if (url.pathname === '/alerts' && request.method === 'DELETE') {
+      try {
+        if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
+        const { key } = await request.json();
+        if (!key) return json({ erro: 'key obrigatório' }, 400);
+        await env.ALERTS_KV.delete(key);
+        return json({ ok: true });
+      } catch (err) {
+        return json({ erro: err.message }, 500);
+      }
+    }
+
+    // ── Alertas recorrentes (todo dia) ──────────────────────────────────
+    // Vivem até o usuário cancelar: sem expiração no KV.
+    if (url.pathname === '/ralerts' && request.method === 'POST') {
+      try {
+        if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
+        const { subscription, stopId, lineNumber, thresholdMinutes, days } = await request.json();
+        const daysOk = Array.isArray(days) && days.length > 0
+          && days.every(d => Number.isInteger(d) && d >= 0 && d <= 6);
+        if (!subscription || !stopId || !lineNumber || !thresholdMinutes || !daysOk) {
+          return json({ erro: 'Dados incompletos' }, 400);
+        }
+        const key = `ralert:${stopId}:${lineNumber}:${Date.now()}`;
+        await env.ALERTS_KV.put(key, JSON.stringify({
+          subscription, stopId, lineNumber, thresholdMinutes, days, lastFiredDay: null,
+        }));
+        return json({ ok: true, key });
+      } catch (err) {
+        return json({ erro: err.message }, 500);
+      }
+    }
+
+    if (url.pathname === '/ralerts' && request.method === 'DELETE') {
       try {
         if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
         const { key } = await request.json();

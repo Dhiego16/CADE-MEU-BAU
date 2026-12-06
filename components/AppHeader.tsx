@@ -12,6 +12,8 @@ interface AppHeaderProps {
   isLoading: boolean;
   isFavoritesLoading: boolean;
   countdown: number;
+  alertCount: number;
+  onOpenAlerts: () => void;
   onToggleTheme: () => void;
 }
 
@@ -25,6 +27,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   isLoading,
   isFavoritesLoading,
   countdown,
+  alertCount,
+  onOpenAlerts,
   onToggleTheme,
 }) => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -87,6 +91,20 @@ const AppHeader: React.FC<AppHeaderProps> = ({
               <div className="h-5 w-5 rounded-full border-2 border-yellow-400 border-t-transparent animate-spin" />
             </div>
           )}
+
+          {/* Botão flutuante: alertas */}
+          <button
+            onClick={() => { onOpenAlerts(); haptic(30); }}
+            className={`${glass} pointer-events-auto relative flex h-10 w-10 items-center justify-center rounded-full transition-transform active:scale-90`}
+            aria-label="Meus alertas"
+          >
+            <img src={alertCount > 0 ? '/alert_on.png' : '/alert_off.png'} alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
+            {alertCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-yellow-400 px-1 text-[10px] font-black text-black">
+                {alertCount}
+              </span>
+            )}
+          </button>
 
           {/* Botão flutuante: tema */}
           <button

@@ -1,0 +1,263 @@
+import React, { useState } from 'react';
+import { ThemeTokens } from '../../types';
+import { RecurringAlert, WEEKDAYS, ALL_DAYS } from '../../hooks/useRecurringAlerts';
+import PONTOS_DATA from '../../pontos.json';
+import { findExtraStop } from '../../utils/pontosExtras';
+
+interface AlertsPanelProps {
+  theme: ThemeTokens;
+  notifPermission: NotificationPermission;
+  activeAlerts: Record<string, number>;
+  recurringAlerts: RecurringAlert[];
+  onRemoveAlert: (lineKey: string) => void;
+  onRemoveRecurring: (key: string) => void;
+  onCreateRecurring: (stopId: string, lineNumber: string, minutes: number, days: number[]) => Promise<{ ok: boolean; error?: string }>;
+  onClose: () => void;
+}
+
+const MINUTES_OPTIONS = [2, 5, 10, 15];
+const STOP_RE = /^\d{1,6}$/;
+const LINE_RE = /^[0-9A-Za-z]{1,6}$/;
+
+function stopName(stopId: string): string | null {
+  const id = stopId.padStart(5, '0');
+  const fromJson = (PONTOS_DATA as Array<{ id: string; nome: string }>).find(p => p.id === id);
+  if (fromJson) return fromJson.nome;
+  const extra = findExtraStop(id);
+  return extra ? extra.nome : null;
+}
+
+const AlertsPanel: React.FC<AlertsPanelProps> = ({
+  theme, notifPermission, activeAlerts, recurringAlerts,
+  onRemoveAlert, onRemoveRecurring, onCreateRecurring, onClose,
+}) => {
+  const [stopId, setStopId] = useState('');
+  const [lineNumber, setLineNumber] = useState('');
+  const [minutes, setMinutes] = useState(10);
+  const [days, setDays] = useState<number[]>([...ALL_DAYS]);
+  const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [formSuccess, setFormSuccess] = useState('');
+
+  const oneShotEntries = Object.entries(activeAlerts);
+  const foundStopName = STOP_RE.test(stopId.trim()) ? stopName(stopId.trim()) : null;
+
+  const toggleDay = (day: number) => {
+    setDays(prev => {
+      if (prev.includes(day)) {
+        const next = prev.filter(d => d !== day);
+        return next.length === 0 ? prev : next;
+      }
+      return [...prev, day].sort((a, b) => a - b);
+    });
+  };
+
+  const handleCreate = async () => {
+    setFormError('');
+    setFormSuccess('');
+    const stop = stopId.trim();
+    const line = lineNumber.trim();
+    if (!STOP_RE.test(stop)) { setFormError('Número do ponto inválido. Ex: 31700'); return; }
+    if (!LINE_RE.test(line)) { setFormError('Número da linha inválido. Ex: 283'); return; }
+    if (days.length === 0) { setFormError('Escolha ao menos um dia da semana.'); return; }
+    setCreating(true);
+    const result = await onCreateRecurring(stop, line, minutes, days);
+    setCreating(false);
+    if (!result.ok) {
+      setFormError(result.error === 'permission_denied'
+        ? 'Permissão de notificação negada. Ative nas configurações do navegador.'
+        : result.error === 'push_unavailable'
+          ? 'Notificação push indisponível neste aparelho. Instale o app na tela inicial.'
+          : 'Não foi possível criar o alerta. Tente de novo.');
+      return;
+    }
+    setStopId('');
+    setLineNumber('');
+    setFormSuccess('Alerta todo dia criado! Ele dispara sozinho nos dias escolhidos.');
+  };
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/80 z-[100] flex items-end justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className={`${theme.card} border w-full max-w-sm rounded-[2rem] p-6 space-y-4 max-h-[85vh] overflow-y-auto`}
+        onClick={e => e.stopPropagation()}
+        style={{ animation: 'slideUp 0.25s ease-out' }}
+      >
+        <div className="flex items-center justify-between">
+          <p className="text-[11px] font-black uppercase tracking-widest text-yellow-400">
+            <img src="/alert_on.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain', display: 'inline', marginRight: 6 }} />
+            Meus alertas
+          </p>
+          <button onClick={onClose} className="p-1 active:scale-95" aria-label="Fechar">
+            <img src="/fechar.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
+          </button>
+        </div>
+
+        {/* ── Alertas de uma vez ─────────────────────────────────────────── */}
+        <div className="space-y-2">
+          <p className={`text-[9px] font-bold ${theme.subtext} uppercase tracking-widest`}>
+            Só uma vez
+          </p>
+          {oneShotEntries.length === 0 ? (
+            <p className={`text-xs ${theme.subtext}`}>Nenhum alerta de uma vez ativo.</p>
+          ) : oneShotEntries.map(([lineKey, mins]) => {
+            const [sId, line] = lineKey.split('::');
+            return (
+              <div key={lineKey} className={`${theme.card} border rounded-2xl px-3 py-2.5 flex items-center gap-2`}>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-black truncate">Linha {line} • Ponto {sId}</p>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${theme.subtext}`}>
+                    Avisa quando faltar {mins} min
+                  </p>
+                </div>
+                <button
+                  onClick={() => onRemoveAlert(lineKey)}
+                  className="p-1.5 active:scale-90 shrink-0"
+                  aria-label={`Cancelar alerta da linha ${line}`}
+                >
+                  <img src="/fechar.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* ── Alertas todo dia ───────────────────────────────────────────── */}
+        <div className="space-y-2">
+          <p className={`text-[9px] font-bold ${theme.subtext} uppercase tracking-widest`}>
+            Todo dia
+          </p>
+          {recurringAlerts.length === 0 ? (
+            <p className={`text-xs ${theme.subtext}`}>Nenhum alerta todo dia. Crie um abaixo.</p>
+          ) : recurringAlerts.map(a => (
+            <div key={a.key} className={`${theme.card} border rounded-2xl px-3 py-2.5 flex items-center gap-2`}>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-black truncate">Linha {a.lineNumber} • Ponto {a.stopId}</p>
+                <p className={`text-[10px] font-bold uppercase tracking-widest ${theme.subtext}`}>
+                  Avisa quando faltar {a.thresholdMinutes} min
+                </p>
+                <div className="flex gap-1 mt-1.5">
+                  {WEEKDAYS.map((label, i) => (
+                    <span
+                      key={label}
+                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-black ${
+                        a.days.includes(i) ? 'bg-yellow-400 text-black' : `${theme.subtext} opacity-40`
+                      }`}
+                    >
+                      {label[0]}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <button
+                onClick={() => onRemoveRecurring(a.key)}
+                className="p-1.5 active:scale-90 shrink-0"
+                aria-label={`Cancelar alerta todo dia da linha ${a.lineNumber}`}
+              >
+                <img src="/fechar.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* ── Novo alerta todo dia ───────────────────────────────────────── */}
+        <div className="space-y-3 border-t border-white/10 pt-4">
+          <p className={`text-[9px] font-bold ${theme.subtext} uppercase tracking-widest`}>
+            Novo alerta todo dia
+          </p>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>Ponto</span>
+              <input
+                value={stopId}
+                onChange={e => setStopId(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                inputMode="numeric"
+                placeholder="31700"
+                className={`${theme.card} border rounded-xl w-full px-3 py-2.5 text-sm font-black outline-none focus:border-yellow-400`}
+              />
+            </label>
+            <label className="block">
+              <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>Linha</span>
+              <input
+                value={lineNumber}
+                onChange={e => setLineNumber(e.target.value.replace(/[^0-9A-Za-z]/g, '').slice(0, 6))}
+                placeholder="283"
+                className={`${theme.card} border rounded-xl w-full px-3 py-2.5 text-sm font-black outline-none focus:border-yellow-400 uppercase`}
+              />
+            </label>
+          </div>
+          {foundStopName && (
+            <p className={`text-xs ${theme.subtext} -mt-1`}>{foundStopName}</p>
+          )}
+
+          <div>
+            <p className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext} mb-2`}>
+              Avisar quando faltar
+            </p>
+            <div className="grid grid-cols-4 gap-2">
+              {MINUTES_OPTIONS.map(min => (
+                <button
+                  key={min}
+                  onClick={() => setMinutes(min)}
+                  className={`${theme.card} border rounded-xl py-2 font-black text-center active:scale-95 transition-transform ${
+                    minutes === min ? 'border-yellow-400' : ''
+                  }`}
+                >
+                  <span className="block text-lg font-black text-yellow-400">{min}</span>
+                  <span className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext}`}>min</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext} mb-2`}>
+              Dias da semana
+            </p>
+            <div className="grid grid-cols-7 gap-1.5">
+              {WEEKDAYS.map((label, i) => (
+                <button
+                  key={label}
+                  onClick={() => toggleDay(i)}
+                  className={`rounded-xl py-2 text-[10px] font-black active:scale-95 transition-transform ${
+                    days.includes(i)
+                      ? 'bg-yellow-400 text-black'
+                      : `${theme.card} border ${theme.subtext}`
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            onClick={handleCreate}
+            disabled={creating}
+            className="w-full rounded-2xl bg-yellow-400 py-3.5 font-black text-black active:scale-[0.98] transition-transform disabled:opacity-50"
+          >
+            {creating ? 'Criando...' : 'Criar alerta todo dia'}
+          </button>
+
+          {formError && (
+            <p className="text-[10px] text-red-400 font-bold uppercase tracking-widest text-center">{formError}</p>
+          )}
+          {formSuccess && (
+            <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-widest text-center">{formSuccess}</p>
+          )}
+          {notifPermission === 'denied' && (
+            <p className="text-[9px] text-red-400 font-bold uppercase tracking-widest text-center">
+              Notificações bloqueadas. Ative nas configurações do navegador.
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AlertsPanel;
