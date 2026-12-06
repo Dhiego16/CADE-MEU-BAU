@@ -113,6 +113,20 @@ function loadGtagScript(id: string): void {
 }
 
 /**
+ * Reaplica um consentimento 'aceito' já guardado (visita de retorno):
+ * libera só a medição (`analytics_storage`). Sem window ou sem
+ * consentimento guardado, não faz nada.
+ */
+export function grantStoredConsent(): void {
+  if (getConsent() !== 'aceito') return;
+  try {
+    window.gtag?.('consent', 'update', { analytics_storage: 'granted' });
+  } catch {
+    /* sem window: ignora */
+  }
+}
+
+/**
  * Prepara o gtag (stub + consentimento padrão negado) e, para quem já
  * aceitou antes, carrega o script e libera a medição. Sem Measurement ID,
  * sem janela ou com rastreamento bloqueado, não faz nada.
@@ -134,7 +148,12 @@ export function initGA(): void {
         ad_personalization: 'denied',
       });
     }
-    if (getConsent() === 'aceito') loadGtagScript(id);
+    if (getConsent() === 'aceito') {
+      loadGtagScript(id);
+      // Visita de retorno: o consentimento já foi dado, mas o default desta
+      // sessão continua negado — é preciso liberar a medição de novo.
+      grantStoredConsent();
+    }
   } catch {
     /* sem window: ignora */
   }
