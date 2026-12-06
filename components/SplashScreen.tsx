@@ -1,31 +1,82 @@
-import React from 'react';
+import React, { useState } from 'react';
 
-const SplashScreen: React.FC = () => (
-  <div className="h-screen w-screen bg-black flex flex-col items-center justify-center p-10 overflow-hidden text-center">
-    <div className="relative mb-8 flex flex-col items-center scale-110">
-      <div className="w-40 h-40 bg-yellow-400 rounded-[3rem] flex items-center justify-center shadow-[0_0_50px_rgba(251,191,36,0.4)] mb-8 transform rotate-[-5deg] overflow-hidden">
-        <img
-          src="/logo.png"
-          alt="Cadê meu Baú"
-          className="w-32 h-32 object-contain"
-          onError={e => {
-            e.currentTarget.style.display = 'none';
-            e.currentTarget.parentElement!.innerHTML = '<span class="text-8xl">🚍</span>';
-          }}
-        />
+// Ícone de ônibus em SVG (nunca emoji). `body` é a cor da carroceria e
+// `glass` a cor das janelas/rodas — o mesmo ícone serve no tile amarelo
+// (ônibus preto) e na pista escura (ônibus amarelo).
+export function BusIcon({
+  className = '',
+  body = '#fbbf24',
+  glass = '#000000',
+}: {
+  className?: string;
+  body?: string;
+  glass?: string;
+}) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <rect x="4" y="16" width="56" height="28" rx="8" fill={body} />
+      <rect x="10" y="21" width="13" height="9" rx="2" fill={glass} />
+      <rect x="26" y="21" width="10" height="9" rx="2" fill={glass} />
+      <rect x="39" y="21" width="11" height="9" rx="2" fill={glass} />
+      <rect x="53" y="30" width="4" height="4" rx="1" fill={glass} />
+      <circle cx="17" cy="46" r="5.5" fill={glass} />
+      <circle cx="17" cy="46" r="2.2" fill={body} />
+      <circle cx="47" cy="46" r="5.5" fill={glass} />
+      <circle cx="47" cy="46" r="2.2" fill={body} />
+    </svg>
+  );
+}
+
+const SplashScreen: React.FC = () => {
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex w-full flex-col items-center justify-center overflow-hidden bg-black px-8 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center">
+      <p className="mb-7 text-[10px] font-bold uppercase tracking-[0.4em] text-slate-500">
+        Goiânia • Senador Canedo
+      </p>
+
+      <div className="mb-8 flex flex-col items-center animate-[float_2.6s_ease-in-out_infinite]">
+        <div className="mb-8 flex h-36 w-36 -rotate-3 items-center justify-center overflow-hidden rounded-[2.5rem] bg-yellow-400 shadow-[0_0_60px_rgba(251,191,36,0.35)]">
+          {logoFailed ? (
+            <BusIcon className="h-24 w-24" body="#000000" glass="#fbbf24" />
+          ) : (
+            <img
+              src="/logo.png"
+              alt="Cadê meu Baú"
+              className="h-28 w-28 object-contain"
+              onError={() => setLogoFailed(true)}
+            />
+          )}
+        </div>
+        <div className="skew-x-[-12deg] bg-yellow-400 px-6 py-2 text-2xl font-black italic uppercase tracking-tighter text-black shadow-[8px_8px_0px_rgba(251,191,36,0.3)]">
+          Cadê meu Baú?
+        </div>
       </div>
-      <div className="bg-yellow-400 text-black px-6 py-2 font-black italic text-2xl skew-x-[-12deg] shadow-[8px_8px_0px_rgba(251,191,36,0.3)] uppercase tracking-tighter">
-        Cadê meu Baú?
+
+      <p className="mb-10 text-[11px] font-bold uppercase tracking-[0.3em] text-slate-400">
+        Monitor de ônibus em tempo real
+      </p>
+
+      {/* Pista: tracejado amarelo deslizando e um ônibus atravessando. */}
+      <div className="relative h-12 w-64 max-w-[75vw] overflow-hidden rounded-full bg-white/[0.06]">
+        <div className="absolute left-0 right-0 top-1/2 h-[3px] -translate-y-1/2 animate-[road_0.6s_linear_infinite] bg-[linear-gradient(90deg,#fbbf24_55%,transparent_55%)] bg-[length:28px_3px] bg-repeat-x" />
+        <div className="absolute top-1/2 -translate-y-1/2 animate-[drive_2.4s_linear_infinite]">
+          <BusIcon className="h-9 w-9" />
+        </div>
       </div>
+
+      <p className="mt-6 animate-pulse text-[10px] font-black uppercase tracking-[0.5em] text-slate-500">
+        Buscando seu baú...
+      </p>
+
+      <style>{`
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+        @keyframes road { from { background-position-x: 0; } to { background-position-x: -28px; } }
+        @keyframes drive { from { left: -44px; } to { left: 100%; } }
+      `}</style>
     </div>
-    <div className="w-48 h-2 bg-white/10 rounded-full overflow-hidden relative">
-      <div className="absolute top-0 left-0 h-full bg-yellow-400 w-1/2 animate-[loading_1.5s_infinite_linear]" />
-    </div>
-    <p className="mt-6 text-[10px] font-black uppercase tracking-[0.5em] text-slate-500 animate-pulse">
-      Rastreando Linhas...
-    </p>
-    <style>{`@keyframes loading { from { left: -50%; } to { left: 100%; } }`}</style>
-  </div>
-);
+  );
+};
 
 export default SplashScreen;
