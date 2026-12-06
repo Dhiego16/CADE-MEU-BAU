@@ -827,7 +827,10 @@ const App: React.FC = () => {
       />
 
       {/* ── Consentimento LGPD + Política de Privacidade ────────────────────── */}
-      {consent === null && (
+      {/* Banner só depois do tutorial: o OnboardingModal (z-200) cobria o
+          banner (z-60) na primeira abertura e o botão Aceitar ficava
+          inalcançável até pular o tutorial. */}
+      {consent === null && !showOnboarding && (
         <ConsentBanner
           theme={theme}
           lightTheme={lightTheme}
