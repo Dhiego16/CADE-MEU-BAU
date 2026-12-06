@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeHandler, aggregate, dayId } from '../api/eventos.js';
+import { makeHandler, aggregate, dayId, hourId } from '../api/eventos.js';
 import { fakeDb, fakeInc, fakeRes, newIp } from './helpers.mjs';
 
 const post = (handler, body, ip = newIp()) => {
@@ -43,6 +43,27 @@ test('dayId usa o horário de Brasília', () => {
   assert.equal(dayId(Date.UTC(2026, 9, 29, 12, 0, 0)), '2026-10-29');
 });
 
+test('hourId usa o horário de Brasília', () => {
+  // 01:00 UTC ainda é 22:00 do dia anterior em Brasília (UTC-3)
+  assert.equal(hourId(Date.UTC(2026, 9, 29, 1, 0, 0)), '22');
+  // 03:00 UTC é a virada do dia em Brasília
+  assert.equal(hourId(Date.UTC(2026, 9, 29, 3, 0, 0)), '00');
+  assert.equal(hourId(Date.UTC(2026, 9, 29, 12, 0, 0)), '09');
+});
+
+test('aggregate soma as horas dos eventos válidos', () => {
+  const { counts, valid } = aggregate([
+    { e: 'search' },
+    { e: 'tab_view', p: { tab: 'map' } },
+    { e: 'evento_inventado' }, // inválido: não conta na hora
+    null,
+  ], Date.UTC(2026, 9, 29, 1, 0, 0)); // 22:00 em Brasília
+  assert.equal(valid, 2);
+  assert.deepEqual(counts.horas, { '22': 2 });
+  const virada = aggregate([{ e: 'first_open' }], Date.UTC(2026, 9, 29, 3, 0, 0));
+  assert.deepEqual(virada.counts.horas, { '00': 1 });
+});
+
 test('POST grava contagens somadas no documento do dia', async () => {
   const db = fakeDb();
   const h = makeHandler(async () => db, async () => fakeInc);
@@ -80,6 +101,7 @@ test('GET exige a chave e devolve totais e rankings', async () => {
   assert.equal(ok.body.totais.search, 3);
   assert.deepEqual(ok.body.topLinhas[0], { nome: '110', total: 2 });
   assert.deepEqual(ok.body.topPontos[0], { nome: '09005', total: 2 });
+  assert.deepEqual(ok.body.porHora, { [hourId()]: 3 }); // os 3 eventos, na hora atual de Brasília
 
   const viaHeader = await get(h, {}, { 'x-eventos-key': 'segredo-bem-longo' });
   assert.equal(viaHeader.statusCode, 200);

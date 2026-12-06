@@ -1,9 +1,9 @@
 // Contador de eventos de uso (substitui os "custom events" do Vercel Analytics, que só
-// existem nos planos pagos). Guarda APENAS contagens por dia — sem id de aparelho, sem IP,
-// sem nada que identifique alguém.
+// existem nos planos pagos). Guarda APENAS contagens por dia — e, dentro do documento
+// do dia, por hora (Brasília) — sem id de aparelho, sem IP, sem nada que identifique alguém.
 //
 //   POST /api/eventos   { ev: [ { e: "search", p: { line: "110", stop: "09005", src: "nearby" } }, ... ] }
-//   GET  /api/eventos?dias=7&key=<EVENTOS_KEY>   → totais, por dia e rankings (só você)
+//   GET  /api/eventos?dias=7&key=<EVENTOS_KEY>   → totais, por dia, por hora e rankings (só você)
 //
 // Env vars na Vercel: FIREBASE_SERVICE_ACCOUNT e EVENTOS_KEY (uma senha longa à sua escolha).
 
@@ -42,11 +42,15 @@ function rateLimited(ip) {
 /** Dia (AAAA-MM-DD) no horário de Brasília (UTC-3). */
 export const dayId = (ts = Date.now()) => new Date(ts - 3 * 3600 * 1000).toISOString().slice(0, 10);
 
+/** Hora ("00".."23") no horário de Brasília (UTC-3). */
+export const hourId = (ts = Date.now()) => new Date(ts - 3 * 3600 * 1000).toISOString().slice(11, 13);
+
 const bump = (obj, key, n = 1) => { obj[key] = (obj[key] ?? 0) + n; };
 
 /** Valida e soma os eventos de um lote. Ignora silenciosamente o que for inválido. */
-export function aggregate(events) {
-  const c = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {} };
+export function aggregate(events, now = Date.now()) {
+  const c = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {}, horas: {} };
+  const hora = hourId(now);
   let valid = 0;
   for (const item of Array.isArray(events) ? events.slice(0, MAX_EVENTS_PER_BATCH) : []) {
     const e = item?.e;
@@ -54,6 +58,7 @@ export function aggregate(events) {
     const p = item?.p && typeof item.p === 'object' ? item.p : {};
     valid += 1;
     bump(c.eventos, e);
+    bump(c.horas, hora);
     if (LINE_STOP_EVENTS.has(e)) {
       if (typeof p.line === 'string' && LINE_RE.test(p.line)) bump(c.linhas, p.line.toUpperCase());
       if (typeof p.stop === 'string' && STOP_RE.test(p.stop)) bump(c.pontos, p.stop.padStart(5, '0'));
@@ -120,7 +125,7 @@ export function makeHandler(getDb, getIncrement) {
         const ids = Array.from({ length: dias }, (_, i) => dayId(Date.now() - i * 24 * 3600 * 1000));
         const snaps = await db.getAll(...ids.map(id => db.collection('eventos').doc(id)));
         const porDia = {};
-        const total = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {} };
+        const total = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {}, horas: {} };
         snaps.forEach((snap, i) => {
           if (!snap.exists) return;
           const d = snap.data();
@@ -134,6 +139,7 @@ export function makeHandler(getDb, getIncrement) {
           dias,
           totais: total.eventos,
           porDia,
+          porHora: total.horas,
           topLinhas: topN(total.linhas),
           topPontos: topN(total.pontos),
           abas: total.abas,
