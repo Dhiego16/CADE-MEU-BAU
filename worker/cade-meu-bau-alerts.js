@@ -142,12 +142,35 @@ export async function encryptWebPush(subscription, plaintext, opts = {}) {
   };
 }
 
-async function checkAlerts(env) {
-  if (!env.ALERTS_KV) { console.error('KV não configurado'); return; }
-  const list = await env.ALERTS_KV.list({ prefix: 'alert:' });
-  if (!list.keys.length) return;
+// Separa as chaves do KV por tipo de alerta, a partir de UMA única
+// listagem. (Exportada para teste.)
+export function splitAlertKeys(names) {
+  const oneShot = [];
+  const recurring = [];
+  for (const name of names) {
+    if (name.startsWith('alert:')) oneShot.push(name);
+    else if (name.startsWith('ralert:')) recurring.push(name);
+  }
+  return { oneShot, recurring };
+}
 
-  await Promise.all(list.keys.map(async ({ name }) => {
+// Uma única listagem por execução do cron: antes, os alertas de uso
+// único e os recorrentes listavam separados (2 lists/execução, ~1.440/dia
+// com o cron a cada 2 min, acima do limite gratuito de 1.000 listas/dia
+// do KV). Sem prefixo, 1 list cobre os dois tipos (~720/dia).
+async function checkAllAlerts(env) {
+  if (!env.ALERTS_KV) { console.error('KV não configurado'); return; }
+  const list = await env.ALERTS_KV.list();
+  if (!list.keys.length) return;
+  const { oneShot, recurring } = splitAlertKeys(list.keys.map(({ name }) => name));
+  await Promise.all([
+    checkOneShotAlerts(env, oneShot),
+    checkRecurringAlerts(env, recurring),
+  ]);
+}
+
+async function checkOneShotAlerts(env, names) {
+  await Promise.all(names.map(async (name) => {
     const raw = await env.ALERTS_KV.get(name, 'json');
     if (!raw) return;
 
@@ -189,12 +212,8 @@ async function checkAlerts(env) {
 // Alertas recorrentes: disparam no máximo 1x por dia, só nos dias da
 // semana escolhidos. Ao disparar, grava `lastFiredDay` e MANTÉM a chave
 // (o alerta vive até o usuário cancelar). Sem previsão, pula.
-async function checkRecurringAlerts(env) {
-  if (!env.ALERTS_KV) { console.error('KV não configurado'); return; }
-  const list = await env.ALERTS_KV.list({ prefix: 'ralert:' });
-  if (!list.keys.length) return;
-
-  await Promise.all(list.keys.map(async ({ name }) => {
+async function checkRecurringAlerts(env, names) {
+  await Promise.all(names.map(async (name) => {
     const raw = await env.ALERTS_KV.get(name, 'json');
     if (!raw) return;
 
@@ -340,7 +359,7 @@ function b64decode(str) {
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(Promise.all([checkAlerts(env), checkRecurringAlerts(env)]));
+    ctx.waitUntil(checkAllAlerts(env));
   },
 
   async fetch(request, env) {
