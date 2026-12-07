@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BUSCA_OK_EVENT,
+  LEGACY_DISMISSED_KEY,
+  SNOOZE_KEY,
+  SNOOZE_MS,
+  getVisits,
+  hasSeenValue,
+  hasSuccessfulSearch,
+  isSnoozed,
+  markSuccessfulSearch,
+  recordVisit,
+  shouldShowInstallBanner,
+  snoozeInstall,
+} from '../utils/pwaInstall.ts';
+
+// localStorage falso (só o que a lógica usa)
+class FakeStore {
+  constructor() { this.m = new Map(); }
+  getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
+  setItem(k, v) { this.m.set(k, String(v)); }
+  removeItem(k) { this.m.delete(k); }
+}
+
+const NOW = 1_800_000_000_000;
+
+test('recordVisit conta as visitas', () => {
+  const s = new FakeStore();
+  assert.equal(getVisits(s), 0);
+  assert.equal(recordVisit(s), 1);
+  assert.equal(recordVisit(s), 2);
+  assert.equal(getVisits(s), 2);
+});
+
+test('não viu valor na 1ª visita sem busca', () => {
+  const s = new FakeStore();
+  recordVisit(s);
+  assert.equal(hasSeenValue(s), false);
+  assert.equal(hasSuccessfulSearch(s), false);
+});
+
+test('viu valor na 2ª visita', () => {
+  const s = new FakeStore();
+  recordVisit(s);
+  recordVisit(s);
+  assert.equal(hasSeenValue(s), true);
+});
+
+test('viu valor após a primeira busca com resultado, ainda na 1ª visita', () => {
+  const s = new FakeStore();
+  recordVisit(s);
+  markSuccessfulSearch(s);
+  assert.equal(hasSuccessfulSearch(s), true);
+  assert.equal(hasSeenValue(s), true);
+});
+
+test('snooze esconde por 7 dias', () => {
+  const s = new FakeStore();
+  recordVisit(s);
+  snoozeInstall(s, NOW, 1);
+  assert.equal(isSnoozed(s, NOW, 1), true);
+  assert.equal(isSnoozed(s, NOW + SNOOZE_MS - 1, 1), true);
+  assert.equal(isSnoozed(s, NOW + SNOOZE_MS + 1, 1), false);
+});
+
+test('snooze expira antes: reaparece 2 visitas depois do dismiss', () => {
+  const s = new FakeStore();
+  recordVisit(s); // visita 1: dispensou
+  snoozeInstall(s, NOW, 1);
+  assert.equal(isSnoozed(s, NOW, 2), true);  // 2ª visita: ainda em snooze
+  assert.equal(isSnoozed(s, NOW, 3), false); // 3ª visita: reaparece
+});
+
+test('dismiss antigo permanente vira snooze e a flag é removida', () => {
+  const s = new FakeStore();
+  recordVisit(s);
+  s.setItem(LEGACY_DISMISSED_KEY, 'true');
+  assert.equal(isSnoozed(s, NOW, 1), true);
+  assert.equal(s.getItem(LEGACY_DISMISSED_KEY), null);
+  assert.notEqual(s.getItem(SNOOZE_KEY), null);
+  // Segunda checagem usa o snooze gravado na migração
+  assert.equal(isSnoozed(s, NOW, 1), true);
+  assert.equal(isSnoozed(s, NOW + SNOOZE_MS + 1, 1), false);
+});
+
+test('shouldShowInstallBanner: só com valor visto, sem snooze e sem instalar', () => {
+  const base = { installed: false, snoozed: false, seenValue: true };
+  assert.equal(shouldShowInstallBanner(base), true);
+  assert.equal(shouldShowInstallBanner({ ...base, seenValue: false }), false);
+  assert.equal(shouldShowInstallBanner({ ...base, snoozed: true }), false);
+  assert.equal(shouldShowInstallBanner({ ...base, installed: true }), false);
+});
+
+test('o nome do evento de busca com resultado é estável', () => {
+  assert.equal(BUSCA_OK_EVENT, 'cade-meu-bau:busca-ok');
+});

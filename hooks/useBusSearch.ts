@@ -4,6 +4,7 @@ import { normalizeTime, REFRESH_INTERVAL, MAX_HISTORY, BASE_URL } from '../utils
 import { recordStopObservations, refreshGlobalInsights } from '../utils/predictionHistory';
 import { recordUsage, normalizeLine, normalizeStop } from '../utils/usage';
 import { trackEvent, consumeSearchSource } from '../utils/analytics';
+import { BUSCA_OK_EVENT, markSuccessfulSearch } from '../utils/pwaInstall';
 import { saveLastResult, loadLastResult } from '../utils/lastResult';
 import { mapPontoResponse } from '../utils/mapPontoResponse';
 
@@ -188,6 +189,11 @@ export function useBusSearch() {
       else if (error === 'invalid_stop') setErrorMsg('invalid_stop');
 
       if (lines.length > 0 && !error) {
+        // Valor visto: a busca deu resultado — o banner de instalação pode aparecer.
+        try {
+          markSuccessfulSearch(localStorage);
+          window.dispatchEvent(new Event(BUSCA_OK_EVENT));
+        } catch { /* nunca quebra a busca */ }
         addToHistory(idToSearch);
         // Hábito de uso (sugestão por horário) e contagem de buscas: só quando a consulta muda,
         // pra a atualização automática a cada 30s não contar como busca nova.
@@ -261,6 +267,13 @@ export function useBusSearch() {
         }
       });
       setInactiveStops(newInactive);
+      if (allLines.length > 0) {
+        // Favoritos carregados com ônibus na tela: também é valor visto.
+        try {
+          markSuccessfulSearch(localStorage);
+          window.dispatchEvent(new Event(BUSCA_OK_EVENT));
+        } catch { /* nunca quebra o carregamento */ }
+      }
       setFavoriteBusLines(prev => {
         // Favoritos cuja consulta falhou continuam na tela com o último valor conhecido
         const kept = prev.filter(l => favs.some((fav, i) =>

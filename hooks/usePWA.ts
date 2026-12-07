@@ -1,5 +1,15 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { haptic } from '../utils';
+import { trackEvent } from '../utils/analytics';
+import {
+  BUSCA_OK_EVENT,
+  getVisits,
+  hasSeenValue,
+  isSnoozed,
+  recordVisit,
+  shouldShowInstallBanner,
+  snoozeInstall,
+} from '../utils/pwaInstall';
 
 export interface UsePWAReturn {
   showInstallBanner: boolean;
@@ -13,53 +23,92 @@ export interface UsePWAReturn {
   applyUpdate: () => void;
 }
 
+interface DeferredPrompt {
+  prompt: () => void;
+  userChoice: Promise<{ outcome: string }>;
+}
+
 export function usePWA(): UsePWAReturn {
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
-  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<Event | null>(null);
   const [isInstalled, setIsInstalled] = useState(() =>
     window.matchMedia('(display-mode: standalone)').matches
   );
   const [showUpdateBanner, setShowUpdateBanner] = useState(false);
 
   const swRegistrationRef = useRef<ServiceWorkerRegistration | null>(null);
+  const deferredPromptRef = useRef<DeferredPrompt | null>(null);
+  const promptShownRef = useRef(false);
+  const bannerVisibleRef = useRef(false);
+  const installedRef = useRef(isInstalled);
+  installedRef.current = isInstalled;
 
   const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent);
 
-  // ── Install banner (Android/Chrome) e iOS Safari ──────────────────────────
+  const hideInstallBanner = useCallback(() => {
+    bannerVisibleRef.current = false;
+    promptShownRef.current = false;
+    setShowInstallBanner(false);
+  }, []);
+
+  // ── Banner de instalação: só depois de ver valor; fechar é "depois" ───────
   useEffect(() => {
     if (isInstalled) return;
 
+    recordVisit(localStorage);
+
+    const tryShow = () => {
+      if (installedRef.current || bannerVisibleRef.current) return;
+      const visits = getVisits(localStorage);
+      const ok = shouldShowInstallBanner({
+        installed: false,
+        snoozed: isSnoozed(localStorage, Date.now(), visits),
+        seenValue: hasSeenValue(localStorage),
+      });
+      if (!ok) return;
+      bannerVisibleRef.current = true;
+      setShowInstallBanner(true);
+      if (!promptShownRef.current) {
+        promptShownRef.current = true;
+        trackEvent('install_prompt_shown');
+      }
+    };
+
     const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
     const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-    const dismissed = localStorage.getItem('cade_meu_bau_install_dismissed');
 
-    if (isIos && isSafari && !dismissed) {
-      const t = setTimeout(() => setShowInstallBanner(true), 3000);
-      return () => clearTimeout(t);
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    if (isIos && isSafari) {
+      timers.push(setTimeout(tryShow, 3000));
     }
 
-    const handler = (e: Event) => {
+    const onPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferredInstallPrompt(e);
-      if (!dismissed) setShowInstallBanner(true);
+      deferredPromptRef.current = e as unknown as DeferredPrompt;
+      tryShow();
     };
 
-    const installed = () => {
+    const onInstalled = () => {
+      installedRef.current = true;
       setIsInstalled(true);
-      setShowInstallBanner(false);
+      hideInstallBanner();
+      trackEvent('app_installed');
     };
 
-    window.addEventListener('beforeinstallprompt', handler);
-    window.addEventListener('appinstalled', installed);
-    const fb = setTimeout(() => { if (!dismissed) setShowInstallBanner(true); }, 4000);
+    const onBuscaOk = () => tryShow();
+
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    window.addEventListener(BUSCA_OK_EVENT, onBuscaOk);
+    timers.push(setTimeout(tryShow, 4000));
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handler);
-      window.removeEventListener('appinstalled', installed);
-      clearTimeout(fb);
+      timers.forEach(clearTimeout);
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+      window.removeEventListener(BUSCA_OK_EVENT, onBuscaOk);
     };
-  }, [isInstalled]);
+  }, [isInstalled, hideInstallBanner]);
 
   // ── Service Worker update detection ───────────────────────────────────────
   useEffect(() => {
@@ -87,17 +136,29 @@ export function usePWA(): UsePWAReturn {
 
   const handleInstall = async () => {
     haptic(50);
-    if (deferredInstallPrompt) {
-      (deferredInstallPrompt as unknown as { prompt: () => void }).prompt();
-      setShowInstallBanner(false);
+    const deferred = deferredPromptRef.current;
+    if (deferred) {
+      deferredPromptRef.current = null;
+      deferred.prompt();
+      try {
+        const choice = await deferred.userChoice;
+        if (choice?.outcome === 'accepted') {
+          trackEvent('install_accepted');
+          hideInstallBanner();
+        } else {
+          // "Não, obrigado" no prompt nativo: trata como "depois"
+          snoozeInstall(localStorage, Date.now(), getVisits(localStorage));
+          hideInstallBanner();
+        }
+      } catch { hideInstallBanner(); }
     } else {
       setShowIosInstructions(true);
     }
   };
 
   const dismissInstallBanner = () => {
-    setShowInstallBanner(false);
-    localStorage.setItem('cade_meu_bau_install_dismissed', 'true');
+    snoozeInstall(localStorage, Date.now(), getVisits(localStorage));
+    hideInstallBanner();
     haptic(30);
   };
 

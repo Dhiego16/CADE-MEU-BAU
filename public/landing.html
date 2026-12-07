@@ -293,6 +293,23 @@
     #pwaBanner .t span { font-size: 12px; color: var(--muted); }
     #pwaDismissBtn { background: none; border: 0; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; padding: 6px 8px; border-radius: 10px; }
 
+    /* Passos de instalação (iPhone / sem prompt nativo) */
+    #pwaSteps {
+      position: fixed; left: 50%; bottom: calc(18px + var(--safe-bottom)); transform: translateX(-50%); z-index: 201;
+      width: min(92vw, 430px); border-radius: 26px; padding: 20px;
+    }
+    #pwaSteps.hidden { display: none; }
+    #pwaSteps h3 { font-size: 14px; margin: 0 0 14px; }
+    #pwaSteps .btn { width: 100%; margin-top: 4px; }
+    .pwa-step { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+    .pwa-step-num {
+      width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--y); color: #000;
+      font-weight: 900; font-size: 14px; display: flex; align-items: center; justify-content: center;
+    }
+    .pwa-step b { display: block; font-size: 13px; }
+    .pwa-step span { font-size: 12px; color: var(--muted); }
+    .pwa-step img { width: 13px; height: 13px; display: inline-block; vertical-align: -2px; }
+
     /* Revelar ao rolar */
     .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
     .reveal.in { opacity: 1; transform: none; }
@@ -664,9 +681,16 @@
   <!-- Instalar o app -->
   <div id="pwaBanner" class="glass hidden" role="dialog" aria-label="Instalar o app">
     <img src="/logo.png" alt="" width="44" height="44" />
-    <div class="t"><b>Instalar o app</b><span>Acesso rápido pela tela inicial</span></div>
-    <button class="btn btn-y btn-sm" id="pwaInstallBtn" type="button">Instalar</button>
-    <button id="pwaDismissBtn" type="button" aria-label="Dispensar">×</button>
+    <div class="t"><b>O baú no seu bolso</b><span>Horário e alerta na tela inicial, sem abrir o navegador</span></div>
+    <button class="btn btn-y btn-sm" id="pwaInstallBtn" type="button">Instalar grátis</button>
+    <button id="pwaDismissBtn" type="button" aria-label="Lembrar depois">×</button>
+  </div>
+
+  <!-- Como instalar (iPhone / sem prompt nativo) -->
+  <div id="pwaSteps" class="glass hidden" role="dialog" aria-label="Como instalar o app">
+    <h3>Como instalar</h3>
+    <div id="pwaStepsList"></div>
+    <button class="btn btn-y" id="pwaStepsOk" type="button">Entendi!</button>
   </div>
 
   <script>
@@ -689,29 +713,139 @@
       els.forEach(function (e) { io.observe(e); });
     })();
 
-    // Instalação do PWA
+    // Instalação do PWA: só depois de ver valor (2ª visita ou CTA final visto);
+    // fechar é "depois" (snooze de 7 dias, ou até voltar mais 2 vezes), não "nunca".
     (function () {
       var deferred = null;
       var banner = document.getElementById('pwaBanner');
-      var KEY = 'landing_pwa_dismissed';
-      var dismissed = false;
-      try { dismissed = !!localStorage.getItem(KEY); } catch (e) {}
+      var stepsPanel = document.getElementById('pwaSteps');
+      var stepsList = document.getElementById('pwaStepsList');
+      var VISITS_KEY = 'landing_pwa_visitas';
+      var SNOOZE_KEY = 'landing_pwa_snooze';
+      var LEGACY_KEY = 'landing_pwa_dismissed';
+      var SNOOZE_MS = 7 * 24 * 3600 * 1000;
+      var SNOOZE_VISITS = 2;
+      var shown = false;
+      var ctaSeen = false;
+
+      function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+      function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+      function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
+      var visits = parseInt(lsGet(VISITS_KEY) || '', 10);
+      if (!isFinite(visits) || visits < 0) visits = 0;
+      visits += 1;
+      lsSet(VISITS_KEY, String(visits));
+
+      function readSnooze() {
+        try {
+          var s = JSON.parse(lsGet(SNOOZE_KEY) || 'null');
+          if (s && typeof s.until === 'number' && typeof s.visits === 'number') return s;
+        } catch (e) {}
+        return null;
+      }
+      function snooze() {
+        lsSet(SNOOZE_KEY, JSON.stringify({ until: Date.now() + SNOOZE_MS, visits: visits }));
+      }
+      function isSnoozed() {
+        var s = readSnooze();
+        if (!s) {
+          // Migração: quem dispensou "para sempre" vira snooze a partir de agora.
+          if (lsGet(LEGACY_KEY) === 'true') { snooze(); lsDel(LEGACY_KEY); return true; }
+          return false;
+        }
+        return Date.now() < s.until && visits < s.visits + SNOOZE_VISITS;
+      }
+
+      function sendInstallEvent(name) {
+        try {
+          if (lsGet('cade_meu_bau_sem_contar') === '1') return;
+          fetch('/api/eventos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ev: [{ e: name }] }),
+            keepalive: true,
+          }).catch(function () {});
+        } catch (e) {}
+      }
+
+      function tryShow() {
+        if (shown || isSnoozed()) return;
+        if (visits < 2 && !ctaSeen) return; // 2ª visita em diante, ou interesse (CTA final visto)
+        shown = true;
+        banner.classList.remove('hidden');
+        sendInstallEvent('install_prompt_shown');
+      }
+
+      // CTA final visto = sinal de interesse: mostra o banner mesmo na 1ª visita
+      var cta = document.getElementById('ctaBtn');
+      if (cta && 'IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) {
+            if (en.isIntersecting) { ctaSeen = true; tryShow(); io.disconnect(); }
+          });
+        }, { threshold: 0.5 });
+        io.observe(cta);
+      }
+
+      var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
 
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
         deferred = e;
-        if (!dismissed) setTimeout(function () { banner.classList.remove('hidden'); }, 3500);
+        setTimeout(tryShow, 3500);
       });
-      window.addEventListener('appinstalled', function () { banner.classList.add('hidden'); deferred = null; });
+      window.addEventListener('appinstalled', function () {
+        banner.classList.add('hidden');
+        stepsPanel.classList.add('hidden');
+        deferred = null;
+        sendInstallEvent('app_installed');
+      });
+
+      if (isIos && isSafari) setTimeout(tryShow, 3500);
+
+      function showSteps() {
+        var steps = isIos ? [
+          { t: 'Toque em Compartilhar', d: 'O ícone <img src="/share.png" alt="Compartilhar"> na barra inferior do Safari' },
+          { t: 'Role para baixo', d: 'Procure "Adicionar à Tela de Início"' },
+          { t: 'Toque em "Adicionar"', d: 'O app aparecerá na sua tela inicial!' },
+        ] : [
+          { t: 'Toque no menu do navegador', d: 'Os três pontinhos no canto superior direito' },
+          { t: 'Selecione a opção', d: '"Adicionar à tela inicial" ou "Instalar app"' },
+          { t: 'Confirme a instalação', d: 'Pronto! O ícone aparece na sua tela inicial!' },
+        ];
+        var html = '';
+        steps.forEach(function (s, i) {
+          html += '<div class="pwa-step"><span class="pwa-step-num">' + (i + 1) + '</span><div><b>' + s.t + '</b><span>' + s.d + '</span></div></div>';
+        });
+        stepsList.innerHTML = html;
+        banner.classList.add('hidden');
+        stepsPanel.classList.remove('hidden');
+      }
 
       document.getElementById('pwaInstallBtn').addEventListener('click', function () {
-        if (!deferred) { window.location.href = '/'; return; }
+        if (!deferred) { showSteps(); return; }
         deferred.prompt();
-        deferred.userChoice.then(function (r) { if (r.outcome === 'accepted') banner.classList.add('hidden'); deferred = null; });
+        deferred.userChoice.then(function (r) {
+          if (r.outcome === 'accepted') {
+            banner.classList.add('hidden');
+            sendInstallEvent('install_accepted');
+          } else {
+            snooze();
+            banner.classList.add('hidden');
+          }
+          deferred = null;
+        });
       });
       document.getElementById('pwaDismissBtn').addEventListener('click', function () {
         banner.classList.add('hidden');
-        try { localStorage.setItem(KEY, 'true'); } catch (e) {}
+        snooze();
+      });
+      document.getElementById('pwaStepsOk').addEventListener('click', function () {
+        stepsPanel.classList.add('hidden');
+        banner.classList.add('hidden');
+        snooze();
       });
     })();
   </script>
