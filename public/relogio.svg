@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Relógio — mesmo estilo do rota.svg / buscar.png: azul #2563EB, traço grosso, fundo branco -->
+  <circle cx="256" cy="256" r="208" fill="#FFFFFF" stroke="#2563EB" stroke-width="52"/>
+  <!-- Ponteiros em 10:10 -->
+  <line x1="256" y1="256" x2="182" y2="196" stroke="#2563EB" stroke-width="36" stroke-linecap="round"/>
+  <line x1="256" y1="256" x2="330" y2="196" stroke="#2563EB" stroke-width="36" stroke-linecap="round"/>
+  <!-- Centro amarelo da marca (yellow-400) -->
+  <circle cx="256" cy="256" r="30" fill="#2563EB"/>
+  <circle cx="256" cy="256" r="14" fill="#FACC15"/>
+</svg>

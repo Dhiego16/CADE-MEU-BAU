@@ -50,10 +50,10 @@ const CROWD_TEXT = {
   lotado: { text: 'Costuma estar lotado nesse horário', cls: 'text-red-400' },
 } as const;
 
-const CROWD_OPTIONS: Array<{ level: CrowdLevel; label: string }> = [
-  { level: 1, label: '🟢 Vazio' },
-  { level: 2, label: '🟡 Cheio' },
-  { level: 3, label: '🔴 Lotado' },
+const CROWD_OPTIONS: Array<{ level: CrowdLevel; label: string; dot: string }> = [
+  { level: 1, label: 'Vazio', dot: 'bg-emerald-500' },
+  { level: 2, label: 'Cheio', dot: 'bg-yellow-400' },
+  { level: 3, label: 'Lotado', dot: 'bg-red-500' },
 ];
 
 // "Tá lotado?": mostra o que a comunidade costuma relatar e deixa você relatar em 2 toques.
@@ -82,8 +82,9 @@ const CrowdRow: React.FC<{ cardKey: string; lineNumber: string; stopId: string; 
   return (
     <div className="flex flex-col items-center gap-2">
       {label && (
-        <div className={`text-[9px] font-black uppercase tracking-widest text-center ${CROWD_TEXT[label.level].cls}`}>
-          👥 {CROWD_TEXT[label.level].text}
+        <div className={`text-[9px] font-black uppercase tracking-widest text-center flex items-center justify-center gap-1.5 ${CROWD_TEXT[label.level].cls}`}>
+          <img src="/pessoas.svg" alt="" style={{width:14, height:14, objectFit:'contain'}} />
+          <span>{CROWD_TEXT[label.level].text}</span>
           <span className={`${subtextClass} font-bold`}> · {label.reports} relatos</span>
         </div>
       )}
@@ -91,8 +92,9 @@ const CrowdRow: React.FC<{ cardKey: string; lineNumber: string; stopId: string; 
       {!msg && !open && (
         <button
           onClick={e => { e.stopPropagation(); setOpen(true); haptic(20); }}
-          className={`text-[9px] font-black uppercase tracking-widest underline underline-offset-2 opacity-70 active:opacity-100 ${subtextClass}`}
+          className={`text-[9px] font-black uppercase tracking-widest underline underline-offset-2 opacity-70 active:opacity-100 flex items-center gap-1.5 ${subtextClass}`}
         >
+          <img src="/pessoas.svg" alt="" style={{width:14, height:14, objectFit:'contain'}} />
           Relatar lotação
         </button>
       )}
@@ -102,8 +104,9 @@ const CrowdRow: React.FC<{ cardKey: string; lineNumber: string; stopId: string; 
             <button
               key={o.level}
               onClick={e => { e.stopPropagation(); report(o.level); }}
-              className="border border-white/15 bg-white/5 rounded-full px-3 py-1.5 text-[10px] font-black active:scale-95 transition-transform"
+              className="border border-white/15 bg-white/5 rounded-full px-3 py-1.5 text-[10px] font-black active:scale-95 transition-transform flex items-center gap-1.5"
             >
+              <span className={`inline-block w-2.5 h-2.5 rounded-full ${o.dot}`} />
               {o.label}
             </button>
           ))}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Pessoas — 3 pessoas: verde, amarelo e vermelho -->
+  <!-- Pessoa da esquerda (verde, atrás) -->
+  <circle cx="122" cy="192" r="62" fill="#22C55E"/>
+  <path d="M22 480 C22 372 62 312 122 312 C182 312 222 372 222 480 Z" fill="#22C55E"/>
+  <!-- Pessoa da direita (vermelha, atrás) -->
+  <circle cx="390" cy="192" r="62" fill="#EF4444"/>
+  <path d="M290 480 C290 372 330 312 390 312 C450 312 490 372 490 480 Z" fill="#EF4444"/>
+  <!-- Pessoa do meio (amarela, na frente) -->
+  <circle cx="256" cy="172" r="72" fill="#FACC15"/>
+  <path d="M140 480 C140 352 190 286 256 286 C322 286 372 352 372 480 Z" fill="#FACC15"/>
+</svg>
