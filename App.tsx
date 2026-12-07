@@ -27,7 +27,7 @@ import RoutineManager from './components/RoutineManager';
 import SuggestionCard from './components/SuggestionCard';
 
 // Modals
-import OnboardingModal from './components/modals/OnboardingModal';
+import GuidedTour, { TOUR_STEPS, TOUR_DONE_KEY } from './components/GuidedTour';
 import AlertModal from './components/modals/AlertModal';
 import AlertsPanel from './components/modals/AlertsPanel';
 import NicknameModal from './components/modals/NicknameModal';
@@ -70,9 +70,25 @@ const App: React.FC = () => {
     try { return localStorage.getItem('cade_meu_bau_theme') === 'light'; } catch { return false; }
   });
 
-  // ── Onboarding ─────────────────────────────────────────────────────────────
-  const [showOnboarding, setShowOnboarding] = useState(false);
-  const [onboardingStep, setOnboardingStep] = useState(0);
+  // ── Tour guiado (primeira abertura) ──────────────────────────────────────
+  const [showTour, setShowTour] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
+
+  const finishTour = useCallback(() => {
+    try { localStorage.setItem(TOUR_DONE_KEY, 'true'); } catch { /* ignore */ }
+    setShowTour(false);
+    haptic(50);
+  }, []);
+
+  // Vai para o passo n e, quando o passo é uma aba, abre aquela aba para o
+  // usuário ver o conteúdo dela.
+  const goToTourStep = useCallback((n: number) => {
+    const next = Math.max(0, Math.min(TOUR_STEPS.length - 1, n));
+    const tab = TOUR_STEPS[next].tab;
+    if (tab) setActiveTab(tab);
+    setTourStep(next);
+    haptic(30);
+  }, []);
 
   // ── Filters ────────────────────────────────────────────────────────────────
   const [destFilter, setDestFilter] = useState('');
@@ -387,7 +403,7 @@ const App: React.FC = () => {
       setIsSplash(false);
       if (initialTabParam.current) return; // veio de um atalho do ícone: respeita a aba pedida
       if (favorites.length > 0) setActiveTab('favs');
-      else if (!localStorage.getItem('cade_meu_bau_onboarding_done')) setShowOnboarding(true);
+      else if (!localStorage.getItem(TOUR_DONE_KEY)) setShowTour(true);
     }, SPLASH_DURATION);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line
@@ -586,15 +602,15 @@ const App: React.FC = () => {
       )}
 
       {/* ── Modals ─────────────────────────────────────────────────────────── */}
-      {showOnboarding && (
-        <OnboardingModal
-          step={onboardingStep}
+      {showTour && (
+        <GuidedTour
+          step={tourStep}
           lightTheme={lightTheme}
           theme={theme}
-          onNext={() => setOnboardingStep(p => p + 1)}
-          onBack={() => setOnboardingStep(p => p - 1)}
-          onSkip={() => { localStorage.setItem('cade_meu_bau_onboarding_done', 'true'); setShowOnboarding(false); }}
-          onFinish={() => { localStorage.setItem('cade_meu_bau_onboarding_done', 'true'); setShowOnboarding(false); }}
+          onNext={() => goToTourStep(tourStep + 1)}
+          onBack={() => goToTourStep(tourStep - 1)}
+          onSkip={finishTour}
+          onFinish={finishTour}
         />
       )}
 
@@ -731,6 +747,7 @@ const App: React.FC = () => {
             onLineFilterChange={setLineFilter}
             onDestFilterChange={setDestFilter}
             onSearch={() => { markSearchSource('manual'); handleSearch(); }}
+            onReplayTour={() => { setTourStep(0); setActiveTab('search'); setShowTour(true); }}
             onHistorySearch={(id) => { markSearchSource('history'); setStopId(id); handleSearch(id); }}
             onToggleMiniMap={toggleMiniMap}
             onCloseMiniMap={() => setActiveMiniMap(null)}

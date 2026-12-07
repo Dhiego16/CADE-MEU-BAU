@@ -94,6 +94,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
           {/* Botão flutuante: alertas */}
           <button
+            data-tour="alerts-bell"
             onClick={() => { onOpenAlerts(); haptic(30); }}
             className={`${glass} pointer-events-auto relative flex h-10 w-10 items-center justify-center rounded-full transition-transform active:scale-90`}
             aria-label="Meus alertas"

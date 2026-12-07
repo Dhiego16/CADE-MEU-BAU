@@ -66,6 +66,7 @@ interface SearchTabProps {
   onLineFilterChange: (val: string) => void;
   onDestFilterChange: (val: string) => void;
   onSearch: () => void;
+  onReplayTour?: () => void;
   onHistorySearch: (id: string) => void;
   onNearbyStopSearch: (id: string) => void;
   onRequestLocation: () => void;
@@ -117,7 +118,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
   lightTheme, theme, cardProps, parseTime, getStopCoords, selectedStop,
   nearbyStops, locationStatus, favoritoSaldo,
   onStopIdChange, onLineFilterChange, onDestFilterChange,
-  onSearch, onHistorySearch, onNearbyStopSearch, onRequestLocation,
+  onSearch, onReplayTour, onHistorySearch, onNearbyStopSearch, onRequestLocation,
   onToggleMiniMap, onCloseMiniMap,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') onSearch(); };
@@ -161,7 +162,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
       )}
 
       {/* Search form */}
-      <div className={`${theme.inputWrap} border p-5 rounded-[2.5rem] shadow-2xl space-y-4`}>
+      <div data-tour="search-field" className={`${theme.inputWrap} border p-5 rounded-[2.5rem] shadow-2xl space-y-4`}>
   <div className="flex gap-2">
     <div className="flex-[3] relative">
       <span className={`absolute left-4 top-2 text-[8px] font-black ${theme.subtext} uppercase pointer-events-none`}>
@@ -474,6 +475,15 @@ const SearchTab: React.FC<SearchTabProps> = ({
 >
   💬 Algo errado? Me avisa
 </a>
+      {onReplayTour && (
+        <button
+          onClick={() => { onReplayTour(); haptic(30); }}
+          className={`flex items-center justify-center gap-2 w-full py-4 rounded-2xl border ${lightTheme ? 'border-gray-200 text-gray-400' : 'border-white/5 text-slate-600'} transition-all font-black text-[10px] uppercase tracking-widest active:scale-95`}
+        >
+          <img src="/informacao.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+          Ver o tour novamente
+        </button>
+      )}
     </div>
   );
 };

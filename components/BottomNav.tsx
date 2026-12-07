@@ -49,6 +49,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, favCount, lightTheme =
           return (
             <button
               key={tab}
+              data-tour={`tab-${tab}`}
               onClick={() => { onTabChange(tab); haptic(30); }}
               aria-label={label}
               aria-current={active ? 'page' : undefined}
