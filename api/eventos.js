@@ -16,7 +16,7 @@ const EVENTS = new Set([
 ]);
 const LINE_STOP_EVENTS = new Set(['search', 'favorite_add', 'trip_start', 'share', 'lotacao_report']);
 const SOURCES = new Set(['manual', 'history', 'nearby', 'suggestion', 'map', 'link']);
-const TABS = new Set(['search', 'favs', 'map', 'sitpass']);
+const TABS = new Set(['search', 'favs', 'map', 'sitpass', 'route']);
 const KINDS = new Set(['line', 'stop']);
 const LEVELS = new Set(['1', '2', '3']);
 const LINE_RE = /^[0-9A-Za-z]{1,6}$/;
