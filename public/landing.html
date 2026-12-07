@@ -227,6 +227,14 @@
     .c-6 { grid-column: span 6; } .c-4 { grid-column: span 4; } .c-3 { grid-column: span 3; } .c-2 { grid-column: span 2; }
     .ic { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: rgba(251,191,36,0.12); border: 1px solid rgba(251,191,36,0.28); font-size: 22px; margin-bottom: 18px; }
     .ic img { width: 27px; height: 27px; object-fit: contain; }
+    .ic svg { width: 27px; height: 27px; }
+    .btn img, .btn svg { width: 20px; height: 20px; flex: none; }
+    .p-note svg { width: 11px; height: 11px; vertical-align: -1px; }
+    .p-sug .ic svg { width: 18px; height: 18px; }
+    .map .chip { display: inline-flex; align-items: center; gap: 5px; }
+    .map .chip img { width: 12px; height: 12px; }
+    .step h3 svg { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; }
+    .f-note svg { width: 12px; height: 12px; vertical-align: -1px; }
     .card h3 { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 27px; letter-spacing: .03em; line-height: 1.05; margin-bottom: 8px; }
     .card p { color: var(--muted); font-size: 15px; }
     .tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #111; background: var(--y); padding: 4px 10px; border-radius: 999px; margin-bottom: 14px; }
@@ -239,7 +247,7 @@
     /* Como usar */
     .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; counter-reset: s; }
     .step { border-radius: var(--r-lg); padding: 26px; counter-increment: s; }
-    .step::before { content: '0' counter(s); display: block; font-family: 'Bebas Neue', sans-serif; font-size: 52px; line-height: 1; color: var(--y); opacity: .9; margin-bottom: 10px; }
+    .steps .step::before { content: '0' counter(s); display: block; position: static; inset: auto; background: none; font-family: 'Bebas Neue', sans-serif; font-size: 52px; line-height: 1; color: var(--y); opacity: .9; margin-bottom: 10px; }
     .step h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
     .step p { color: var(--muted); font-size: 14.5px; }
 
@@ -361,7 +369,7 @@
         <h1 class="display">Saiba quando<em>o baú chega.</em></h1>
         <p class="lead">Previsão ao vivo, mapa com o ônibus se movendo, alerta no celular e até se está lotado. Tudo grátis, sem anúncio e sem precisar criar conta.</p>
         <div class="cta-row">
-          <a class="btn btn-y" href="/" id="heroCta">🚍 Abrir o app</a>
+          <a class="btn btn-y" href="/" id="heroCta"><svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2-2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/><circle cx="7.5" cy="18.5" r="1.8"/><circle cx="16.5" cy="18.5" r="1.8"/></svg> Abrir o app</a>
           <a class="btn btn-g" href="#como-funciona">Ver como funciona</a>
         </div>
         <div class="trust">
@@ -384,11 +392,11 @@
               <div class="p-t g"><small>Chega em</small><b>5</b><small>minutos</small></div>
               <div class="p-t a"><small>Próximo</small><b>14</b><small>minutos</small></div>
             </div>
-            <div class="p-note">⏱ Costuma atrasar ~2 min nesse horário</div>
-            <div class="p-note c">👥 Costuma estar cheio nesse horário</div>
+            <div class="p-note"><svg viewBox="0 0 24 24" fill="none" stroke="#fde68a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Costuma atrasar ~2 min nesse horário</div>
+            <div class="p-note c"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Costuma estar cheio nesse horário</div>
           </div>
           <div class="p-card p-sug">
-            <div class="ic">🕒</div>
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
             <div><small>Sugestão pra agora</small><strong>Ponto 09005</strong></div>
             <div class="eta">5 MIN</div>
           </div>
@@ -415,7 +423,7 @@
               <circle cx="150" cy="196" r="14" fill="rgba(96,165,250,0.35)" class="pulse-ring"/>
               <circle cx="150" cy="196" r="7" fill="#3b82f6" stroke="#fff" stroke-width="3"/>
             </svg>
-            <span class="chip">🚍 a 920 m do ponto · há 6s</span>
+            <span class="chip"><img src="/onibus_realtime.png" alt="" width="12" height="12" /> a 920 m do ponto · há 6s</span>
             <img class="pin" src="/ponto.png" alt="" width="28" height="28" style="left:44px;top:34px" />
             <img class="pin" src="/onibus_realtime.png" alt="" width="28" height="28" style="left:98px;top:104px" />
           </div>
@@ -471,22 +479,22 @@
               <circle cx="170" cy="128" r="14" fill="rgba(96,165,250,.35)" class="pulse-ring"/>
               <circle cx="170" cy="128" r="7" fill="#3b82f6" stroke="#fff" stroke-width="3"/>
               <circle cx="96" cy="74" r="13" fill="#fbbf24" stroke="#fff" stroke-width="2.5"/>
-              <text x="96" y="79" text-anchor="middle" font-size="14">🚍</text>
+              <image href="/onibus_realtime.png" x="83" y="61" width="26" height="26" />
               <circle cx="52" cy="40" r="11" fill="#ef4444" stroke="#fff" stroke-width="2.5"/>
-              <text x="52" y="45" text-anchor="middle" font-size="12">📍</text>
+              <image href="/ponto.png" x="41" y="29" width="22" height="22" />
             </svg>
           </div>
         </article>
 
         <article class="card glass c-2 reveal">
-          <div class="ic" aria-hidden="true">🕒</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
           <span class="tag">Novo</span>
           <h3>Sugestão pra agora</h3>
           <p>O app aprende em que horário você costuma pegar cada ônibus e, quando chega a hora, já mostra o seu ponto com a previsão. Aprende só no seu aparelho.</p>
         </article>
 
         <article class="card glass c-2 reveal">
-          <div class="ic" aria-hidden="true">👥</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4.5-5.5"/><circle cx="12" cy="15" r="1.4" fill="#fbbf24" stroke="none"/></svg></div>
           <span class="tag">Novo</span>
           <h3>Tá lotado?</h3>
           <p>Relate em dois toques se o ônibus está vazio, cheio ou lotado. Com relatos de várias pessoas, o app avisa como ele costuma estar naquele horário.</p>
@@ -500,7 +508,7 @@
         </article>
 
         <article class="card glass c-2 reveal">
-          <div class="ic" aria-hidden="true">⏱</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M6 16l4-6 3 3 5-8"/><path d="M18 8h-3"/><path d="M18 8v3"/></svg></div>
           <h3>Previsão com histórico</h3>
           <p>O app compara o que foi previsto com a chegada real e mostra se aquela linha costuma atrasar.</p>
         </article>
@@ -530,13 +538,13 @@
         </article>
 
         <article class="card glass c-3 reveal">
-          <div class="ic" aria-hidden="true">📲</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></div>
           <h3>Instala como app</h3>
           <p>Sem Play Store nem App Store. Toque em instalar e o ícone vai pra sua tela inicial, com atalhos para Buscar, Favoritos e SitPass.</p>
         </article>
 
         <article class="card glass c-3 reveal">
-          <div class="ic" aria-hidden="true">🌗</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="#fbbf24" stroke="none"/></svg></div>
           <h3>Claro, escuro e offline</h3>
           <p>Troque o tema pra usar no sol ou à noite. Se o sinal cair, o app mantém a última previsão e mostra há quanto tempo ela foi atualizada.</p>
         </article>
@@ -564,7 +572,7 @@
           <p>Toque no ícone de localização da linha e veja no mapa a rota até o ponto e o ônibus chegando.</p>
         </div>
         <div class="step glass reveal">
-          <h3>Salve com a ★</h3>
+          <h3>Salve com a <svg viewBox="0 0 24 24" fill="#fbbf24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></h3>
           <p>Seus favoritos já abrem atualizados, e o app passa a sugerir o ponto certo na hora certa.</p>
         </div>
       </div>
@@ -579,17 +587,17 @@
       </div>
       <div class="priv">
         <article class="card glass reveal">
-          <div class="ic" aria-hidden="true">🔒</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
           <h3>Saldo e CPF protegidos</h3>
           <p>Ficam guardados no seu aparelho. Se você ativar a sincronização, eles são cifrados com uma senha só sua antes de irem para a nuvem, e ninguém consegue ler sem ela.</p>
         </article>
         <article class="card glass reveal">
-          <div class="ic" aria-hidden="true">🕵️</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5c1.9 0 3.6.5 5.1 1.3M22 12s-3.5 6.5-10 6.5c-1.9 0-3.6-.5-5.1-1.3"/><path d="M3 3l18 18"/></svg></div>
           <h3>Contagem sem rastro</h3>
           <p>Medimos só totais por dia, como quantas buscas foram feitas. Não existe perfil de ninguém, e o app respeita o “Não rastrear” do navegador.</p>
         </article>
         <article class="card glass reveal">
-          <div class="ic" aria-hidden="true">🤝</div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
           <h3>Colaboração anônima</h3>
           <p>O histórico de atrasos e os relatos de lotação usam só um código aleatório do aparelho, sem nome, sem e-mail e sem conta.</p>
         </article>
@@ -634,7 +642,7 @@
     <section class="final reveal" aria-labelledby="t-final">
       <div class="final-box glass">
         <h2 class="display" id="t-final">Chega de<br><em>perder o baú.</em></h2>
-        <a class="btn btn-y" href="/" id="ctaBtn" style="padding:20px 46px;font-size:15px">🚍 Abrir o app agora</a>
+        <a class="btn btn-y" href="/" id="ctaBtn" style="padding:20px 46px;font-size:15px"><svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2-2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/><circle cx="7.5" cy="18.5" r="1.8"/><circle cx="16.5" cy="18.5" r="1.8"/></svg> Abrir o app agora</a>
         <small>Grátis · Sem cadastro · Funciona no celular</small>
       </div>
     </section>
@@ -648,7 +656,7 @@
       <a href="https://www.rmtcgoiania.com.br" target="_blank" rel="noopener">RMTC</a>
       <a href="https://forms.gle/JwtHNRw7pjaZtfV19" target="_blank" rel="noopener">Feedback</a>
     </div>
-    <p class="f-note">Feito com ❤️ em Senador Canedo · Projeto independente, sem vínculo com a RMTC, a EIXO ou o SitPass</p>
+    <p class="f-note">Feito com <svg viewBox="0 0 24 24" fill="#f87171" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg> em Senador Canedo · Projeto independente, sem vínculo com a RMTC, a EIXO ou o SitPass</p>
   </footer>
 
   <!-- Instalar o app -->
