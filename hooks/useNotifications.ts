@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef } from 'react';
-import { BusLine } from '../types';
+import { BusLine, FavoriteItem } from '../types';
 import { haptic } from '../utils';
 import { registerAlert, unregisterAlert } from './usePushNotifications';
+import { checkDelay } from '../utils/delayAlerts';
 
 export function useNotifications() {
   const [activeAlerts, setActiveAlerts] = useState<Record<string, number>>(() => {
@@ -13,6 +14,7 @@ export function useNotifications() {
   const [showAlertModal, setShowAlertModal] = useState<string | null>(null);
   const activeAlertsRef = useRef(activeAlerts);
   const lastCheckedLinesRef = useRef<string>('');
+  const lastDelayCheckedRef = useRef<string>('');
 
   const updateActiveAlerts = useCallback((updater: (prev: Record<string, number>) => Record<string, number>) => {
     setActiveAlerts(prev => {
@@ -126,6 +128,37 @@ export function useNotifications() {
     }
   }, [removeAlert, sendNotification]);
 
+  // ── Atraso escorregando ────────────────────────────────────────────────────
+  // Se a previsão de um favorito (ou de uma linha com alerta) piorar 10 min
+  // ou mais em relação à primeira previsão vista, avisa uma vez que o ônibus
+  // atrasou e qual é o próximo. Linhas que não são favoritas nem têm alerta
+  // não são acompanhadas, para não notificar por qualquer busca.
+  const checkDelayAlerts = useCallback(async (lines: BusLine[], favorites: FavoriteItem[]) => {
+    const alerts = activeAlertsRef.current;
+    if (lines.length === 0) return;
+
+    const fingerprint = lines.map(l => `${l.stopSource}:${l.number}:${l.nextArrival}:${l.subsequentArrival}`).join('|');
+    if (fingerprint === lastDelayCheckedRef.current) return;
+    lastDelayCheckedRef.current = fingerprint;
+
+    const now = Date.now();
+    for (const line of lines) {
+      const sId = line.stopSource ?? '';
+      const key = `${sId}::${line.number}`;
+      const isWatched =
+        favorites.some(f => f.stopId === sId && f.lineNumber === line.number) ||
+        alerts[key] !== undefined;
+      if (!isWatched) continue;
+      const alert = checkDelay(key, line.number, sId, line.nextArrival, line.subsequentArrival, now);
+      if (!alert) continue;
+      const msg = alert.nextTime
+        ? `O ${line.number} das ${alert.firstTime} já atrasou ${alert.delayMin} min — próximo sai às ${alert.nextTime}.`
+        : `O ${line.number} das ${alert.firstTime} já atrasou ${alert.delayMin} min.`;
+      await sendNotification('Seu ônibus está atrasando', msg);
+      haptic([100, 50, 100]);
+    }
+  }, [sendNotification]);
+
   return {
     activeAlerts,
     activeAlertsRef,
@@ -135,6 +168,7 @@ export function useNotifications() {
     removeAlert,
     setAlert,
     checkAlerts,
+    checkDelayAlerts,
     sendNotification,
     requestNotifPermission,
   };
