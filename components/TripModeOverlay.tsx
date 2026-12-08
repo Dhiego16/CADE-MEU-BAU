@@ -15,6 +15,8 @@ interface TripModeOverlayProps {
   locationStatus: 'idle' | 'loading' | 'granted' | 'denied';
   theme: ThemeTokens;
   lightTheme: boolean;
+  /** A previsão desta linha sumiu do feed antes do horário: provavelmente não vai passar. */
+  isVanished?: boolean;
   onCancel: () => void;
 }
 
@@ -76,7 +78,7 @@ const normDestino = (s: string): string =>
 const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   tripTarget, secondsRemaining, isArriving, urgencyStatus,
   userLocation, routeInfo, locationStatus,
-  theme, lightTheme, onCancel,
+  theme, lightTheme, isVanished = false, onCancel,
 }) => {
   const totalSecs = tripTarget.minutesWhenSet * 60;
   const progress = secondsRemaining / Math.max(totalSecs, 1);
@@ -567,6 +569,21 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Horário sumiu da previsão */}
+        {isVanished && (
+          <div
+            className="w-full rounded-2xl p-3 text-center"
+            style={{ background: 'rgba(249,115,22,0.15)', border: '1px solid rgba(249,115,22,0.4)' }}
+          >
+            <p className="font-black text-sm text-orange-400 uppercase tracking-wider">
+              Esse horário sumiu da previsão
+            </p>
+            <p className="text-[9px] font-bold text-orange-400/70 mt-0.5">
+              Provavelmente não vai passar — considere a próxima opção
+            </p>
+          </div>
+        )}
 
         {/* Chegou no ponto */}
         {atStop && (
