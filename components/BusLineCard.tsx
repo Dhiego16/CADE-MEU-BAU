@@ -5,6 +5,10 @@ import TimeDisplay from './TimeDisplay';
 import {
   getPredictionInsight, getPredictionVersion, subscribePredictions, PredictionInsight, bucketFor,
 } from '../utils/predictionHistory';
+import { classifyPredictionSource, formatSignalAge, PredictionSource } from '../utils/predictionSource';
+import {
+  getLastLiveAt, getLiveSignalVersion, subscribeLiveSignal, liveSignalKey,
+} from '../utils/liveSignal';
 import { reportCrowd, CrowdLevel } from '../utils/crowdApi';
 import {
   subscribeCrowd, getCrowdVersion, getCrowd, ensureCrowd, crowdLabel, canReportCrowd, markReportedCrowd,
@@ -55,6 +59,34 @@ const CROWD_OPTIONS: Array<{ level: CrowdLevel; label: string; dot: string }> = 
   { level: 2, label: 'Cheio', dot: 'bg-yellow-400' },
   { level: 3, label: 'Lotado', dot: 'bg-red-500' },
 ];
+
+// ── Selo "ao vivo" vs "programado" ──────────────────────────────────────────
+// A contagem da RMTC pode ser tempo real (veículo transmitindo) ou só o
+// horário da tabela. O selo diz qual é; quando é programado, mostra há
+// quanto tempo não há sinal do veículo. Sem saber se há veículo ao vivo,
+// volta o comportamento antigo (Online/Offline pelo "APROX").
+const SourceBadge: React.FC<{ source: PredictionSource; lastLiveAt: number | null; subtextClass: string }> = ({
+  source, lastLiveAt, subtextClass,
+}) => {
+  if (source === 'live') {
+    return (
+      <div className="text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 text-emerald-400">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        Ao vivo
+      </div>
+    );
+  }
+  if (source === 'scheduled') {
+    const age = formatSignalAge(lastLiveAt);
+    return (
+      <div className={`text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 ${subtextClass}`}>
+        <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
+        Programado{age ? ` · ${age}` : ' · sem sinal do veículo'}
+      </div>
+    );
+  }
+  return null;
+};
 
 // "Tá lotado?": mostra o que a comunidade costuma relatar e deixa você relatar em 2 toques.
 const CrowdRow: React.FC<{ cardKey: string; lineNumber: string; stopId: string; subtextClass: string }> = ({
@@ -132,13 +164,15 @@ export interface BusLineCardProps {
   onShowAlertModal: (key: string) => void;
   onShare: (stopId: string, lineNumber: string) => void;
   onStartTrip?: (line: BusLine) => void;
+  /** true = veículo da linha transmitindo agora; false = sem veículo ao vivo; null/undefined = ainda sem saber. */
+  isLive?: boolean | null;
 }
 
 const BusLineCard = memo(({
   line, isRemoving = false, staggerIndex = 0,
   stopId, favorites, activeAlerts, lightTheme: _lightTheme, theme,
   onToggleFavorite, onStartLongPress, onCancelLongPress,
-  onRemoveAlert, onShowAlertModal, onShare, onStartTrip,
+  onRemoveAlert, onShowAlertModal, onShare, onStartTrip, isLive = null,
 }: BusLineCardProps) => {
   const sId = line.stopSource ?? stopId;
   const key = `${sId}::${line.number}`;
@@ -146,6 +180,9 @@ const BusLineCard = memo(({
   const favItem = favorites.find(f => f.stopId === sId && f.lineNumber === line.number);
   useSyncExternalStore(subscribePredictions, getPredictionVersion);
   const insight = getPredictionInsight(key);
+  useSyncExternalStore(subscribeLiveSignal, getLiveSignalVersion);
+  const source = classifyPredictionSource(line.nextArrival, isLive);
+  const lastLiveAt = source === 'scheduled' ? getLastLiveAt(liveSignalKey(sId, line.number)) : null;
 
   return (
     <div
@@ -183,10 +220,14 @@ const BusLineCard = memo(({
                 <img src="/localizacao.png" alt="" style={{width:12, height:12, objectFit:"contain"}} /> PONTO {line.stopSource}
               </div>
             )}
-            <div className={`text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 ${theme.subtext}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${line.nextArrival?.toLowerCase().includes('aprox') ? 'bg-red-500' : 'bg-emerald-500'}`} />
-              {line.nextArrival?.toLowerCase().includes('aprox') ? 'Offline' : 'Online agora'}
-            </div>
+            {source === 'unknown' ? (
+              <div className={`text-[9px] font-bold uppercase tracking-widest flex items-center gap-1 ${theme.subtext}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${line.nextArrival?.toLowerCase().includes('aprox') ? 'bg-red-500' : 'bg-emerald-500'}`} />
+                {line.nextArrival?.toLowerCase().includes('aprox') ? 'Offline' : 'Online agora'}
+              </div>
+            ) : (
+              <SourceBadge source={source} lastLiveAt={lastLiveAt} subtextClass={theme.subtext} />
+            )}
           </div>
         </div>
         <div className="flex flex-col items-center gap-2 shrink-0">
