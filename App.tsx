@@ -135,6 +135,7 @@ const App: React.FC = () => {
   const {
     busLines, setBusLines,
     favoriteBusLines, setFavoriteBusLines,
+    vanishedLines,
     stopId, setStopId,
     lineFilter, setLineFilter,
     isLoading, isFavoritesLoading,
@@ -453,6 +454,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (busLines.length > 0) {
       notifications.checkAlerts(busLines);
+      notifications.checkDelayAlerts(busLines, favorites);
       tripMode.updateFromLines(busLines);
     }
   }, [busLines]); // eslint-disable-line
@@ -464,6 +466,7 @@ const App: React.FC = () => {
   useEffect(() => {
     if (favoriteBusLines.length > 0) {
       notifications.checkAlerts(favoriteBusLines);
+      notifications.checkDelayAlerts(favoriteBusLines, favorites);
       tripMode.updateFromLines(favoriteBusLines);
     }
   }, [favoriteBusLines]); // eslint-disable-line
@@ -597,6 +600,10 @@ const App: React.FC = () => {
           locationStatus={tripMode.locationStatus}
           theme={theme}
           lightTheme={lightTheme}
+          isVanished={vanishedLines.some(v =>
+            v.stopSource.padStart(5, '0') === tripMode.tripTarget!.stopId.padStart(5, '0') &&
+            v.number === tripMode.tripTarget!.lineNumber,
+          )}
           onCancel={() => { trackEvent('trip_cancel'); tripMode.cancelTrip(); }}
         />
       )}
@@ -730,6 +737,7 @@ const App: React.FC = () => {
             destFilter={destFilter}
             busLines={busLines}
             displayedBusLines={displayedBusLines}
+            vanishedLines={vanishedLines}
             isLoading={isLoading}
             errorMsg={errorMsg}
             updatedAt={searchUpdatedAt}
@@ -776,6 +784,8 @@ const App: React.FC = () => {
             favoriteBusLines={favoriteBusLines}
             displayedFavLines={displayedFavLines}
             groupedFavLines={groupedFavLines}
+            liveLineMap={liveLineMap}
+            vanishedLines={vanishedLines}
             priorityStop={suggestion?.stopId ?? null}
             isFavoritesLoading={isFavoritesLoading}
             updatedAt={favsUpdatedAt}
