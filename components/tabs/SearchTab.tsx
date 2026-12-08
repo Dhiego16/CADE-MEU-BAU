@@ -11,6 +11,8 @@ import RoutineCard from '../RoutineCard';
 import { DepartureStatus } from '../../hooks/useRoutineTracking';
 import SaldoBaixoAviso from '../SaldoBaixoAviso';
 import UpdatedAgo from '../UpdatedAgo';
+import VanishedBusCard from '../VanishedBusCard';
+import { VanishedBus } from '../../utils/vanishedBuses';
 
 interface MiniMapConfig {
   key: string;
@@ -41,6 +43,8 @@ interface SearchTabProps {
   destFilter: string;
   busLines: BusLine[];
   displayedBusLines: BusLine[];
+  /** Previsões que sumiram do feed antes do horário (provavelmente não vão passar). */
+  vanishedLines: VanishedBus[];
   isLoading: boolean;
   errorMsg: string | null;
   updatedAt: number | null;
@@ -113,7 +117,7 @@ const NearbyStopCard: React.FC<{
 const SearchTab: React.FC<SearchTabProps> = ({
   activeRoutine, routineTracking, onStartRoutineTrip,
   stopId, lineFilter, destFilter,
-  busLines, displayedBusLines, isLoading, errorMsg, updatedAt,
+  busLines, displayedBusLines, vanishedLines, isLoading, errorMsg, updatedAt,
   searchHistory, liveLineMap, activeMiniMap, miniMapRefreshKey,
   lightTheme, theme, cardProps, parseTime, getStopCoords, selectedStop,
   nearbyStops, locationStatus, favoritoSaldo,
@@ -124,6 +128,14 @@ const SearchTab: React.FC<SearchTabProps> = ({
   const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') onSearch(); };
 
   const showNearbySection = busLines.length === 0 && !isLoading && !errorMsg;
+
+  // Sumidos deste ponto (e do filtro de destino, quando ativo).
+  const currentStop = (selectedStop?.id ?? stopId).padStart(5, '0');
+  const destQ = destFilter.trim().toUpperCase();
+  const visibleVanished = vanishedLines.filter(v =>
+    v.stopSource.padStart(5, '0') === currentStop &&
+    (!destQ || v.destination.toUpperCase().includes(destQ) || v.number.toUpperCase().includes(destQ)),
+  );
 
   // Aviso de saldo baixo: aparece ao abrir direto num trajeto favorito ou
   // assim que uma busca de horário traz resultados.
@@ -403,7 +415,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
             return (
               <div key={line.id} className="stagger-card" style={{ animationDelay: `${i * 60}ms` }}>
                 <div className={isUrgent ? 'urgent-card rounded-[2.5rem]' : ''}>
-                  <BusLineCard line={line} staggerIndex={i} {...cardProps} />
+                  <BusLineCard line={line} staggerIndex={i} isLive={liveLineMap[line.number] ?? null} {...cardProps} />
                 </div>
 
                 {liveLineMap[line.number] && (
@@ -455,6 +467,13 @@ const SearchTab: React.FC<SearchTabProps> = ({
               </button>
             </div>
           )}
+
+          {/* Horários que sumiram do feed antes da hora */}
+          {visibleVanished.map(v => (
+            <div key={v.key} className="stagger-card">
+              <VanishedBusCard vanished={v} theme={theme} />
+            </div>
+          ))}
 
           {busLines.length === 0 && !errorMsg && !showNearbySection && (
             <div className="py-20 text-center opacity-10 flex flex-col items-center">
