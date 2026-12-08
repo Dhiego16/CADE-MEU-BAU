@@ -715,6 +715,15 @@ const App: React.FC = () => {
           // garante que o fim do conteúdo — e nenhum botão — fique
           // escondido atrás dela.
           paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 132px)',
+          // O respiro acima só ajuda no FIM da lista: como o container
+          // vai até o fim da tela, o conteúdo desliza por baixo da barra
+          // em qualquer posição da rolagem — inclusive na posição inicial,
+          // onde os botões do primeiro card ficavam atrás dela. A margem
+          // abaixo levanta a borda inferior do container para cima da
+          // barra (68px de altura + 12px de folga + 12px de respiro), então
+          // o conteúdo nunca aparece por baixo dela. O visual flutuante da
+          // barra não muda.
+          marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 92px)',
         }}
       >
         <PWABanners pwa={pwa} />
