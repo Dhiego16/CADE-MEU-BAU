@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { BusLine, FavoriteItem, SearchResult } from '../types';
 import { normalizeTime, REFRESH_INTERVAL, MAX_HISTORY, BASE_URL } from '../utils';
 import { recordStopObservations, refreshGlobalInsights } from '../utils/predictionHistory';
@@ -7,6 +7,9 @@ import { trackEvent, consumeSearchSource } from '../utils/analytics';
 import { BUSCA_OK_EVENT, markSuccessfulSearch } from '../utils/pwaInstall';
 import { saveLastResult, loadLastResult } from '../utils/lastResult';
 import { mapPontoResponse } from '../utils/mapPontoResponse';
+import { detectVanished, mergeVanished, VanishedBus } from '../utils/vanishedBuses';
+import { resetDelayTrack } from '../utils/delayAlerts';
+import { recordLiveLines } from '../utils/liveSignal';
 
 export function useBusSearch() {
   const [busLines, setBusLines] = useState<BusLine[]>([]);
@@ -26,6 +29,16 @@ export function useBusSearch() {
   });
   const [liveLineMap, setLiveLineMap] = useState<Record<string, boolean>>({});
   const [inactiveStops, setInactiveStops] = useState<Set<string>>(new Set());
+  // Linhas cuja previsão sumiu do feed antes do horário (provavelmente não vão passar)
+  const [vanishedLines, setVanishedLines] = useState<VanishedBus[]>([]);
+
+  // Últimas linhas renderizadas, para comparar com a próxima leitura e
+  // detectar sumiços. Espelho via efeito porque os callbacks não fecham
+  // sobre o estado atual das linhas.
+  const searchLinesRef = useRef<BusLine[]>([]);
+  const favLinesRef = useRef<BusLine[]>([]);
+  useEffect(() => { searchLinesRef.current = busLines; }, [busLines]);
+  useEffect(() => { favLinesRef.current = favoriteBusLines; }, [favoriteBusLines]);
 
   const isSearchingRef = useRef(false);
   const isFavSearchingRef = useRef(false);
@@ -137,6 +150,27 @@ export function useBusSearch() {
     return changed ? merged : prev;
   }, []);
 
+  // ─── Realtime: quais linhas têm veículo transmitindo agora ───────────────
+  // Devolve { numero: true } só para as linhas com pelo menos um ônibus ao
+  // vivo. Falha de rede numa linha só tira ela do mapa, sem quebrar as outras.
+  const fetchLiveMap = useCallback(async (lineNumbers: string[], signal?: AbortSignal): Promise<Record<string, boolean>> => {
+    const liveMap: Record<string, boolean> = {};
+    await Promise.all(lineNumbers.map(async (num) => {
+      if (signal?.aborted) return;
+      try {
+        const r = await fetch(`/api/realtimebus?linha=${num}`, signal ? { signal } : undefined);
+        if (!r.ok) return;
+        const data = await r.json();
+        if (Array.isArray(data) && data.length > 0) liveMap[num] = true;
+      } catch (err) {
+        // AbortError é esperado quando uma nova busca cancela a anterior
+        if (err instanceof Error && err.name === 'AbortError') return;
+        // outros erros de rede: apenas ignora, não interrompe as demais
+      }
+    }));
+    return liveMap;
+  }, []);
+
   const handleSearch = useCallback(async (
     forcedId?: string,
     forcedFilter?: string,
@@ -189,6 +223,20 @@ export function useBusSearch() {
       else if (error === 'invalid_stop') setErrorMsg('invalid_stop');
 
       if (lines.length > 0 && !error) {
+        const now = Date.now();
+        // Ônibus que sumiu: compara com a leitura anterior. Só vale na mesma
+        // consulta (mesmo ponto/filtro) e com o feed vivo; falha de rede ou
+        // troca de ponto nunca gera "sumiu".
+        if (sameQuery) {
+          const fresh = detectVanished(searchLinesRef.current, lines, now);
+          if (fresh.length > 0) {
+            fresh.forEach(v => resetDelayTrack(v.key));
+            setVanishedLines(prev => mergeVanished(prev, fresh, lines, now));
+          } else {
+            setVanishedLines(prev => mergeVanished(prev, [], lines, now));
+          }
+        }
+
         // Valor visto: a busca deu resultado — o banner de instalação pode aparecer.
         try {
           markSuccessfulSearch(localStorage);
@@ -209,28 +257,12 @@ export function useBusSearch() {
 
         // ── Fetches de realtime com AbortController compartilhado ───────────
         const linhasUnicas = [...new Set(lines.map(l => l.number))];
-        const liveMap: Record<string, boolean> = {};
-
-        await Promise.all(linhasUnicas.map(async (num) => {
-          // Se esta rodada foi abortada (nova busca iniciada), para imediatamente
-          if (realtimeController.signal.aborted) return;
-          try {
-            const r = await fetch(`/api/realtimebus?linha=${num}`, {
-              signal: realtimeController.signal,
-            });
-            if (!r.ok) return;
-            const data = await r.json();
-            if (Array.isArray(data) && data.length > 0) liveMap[num] = true;
-          } catch (err) {
-            // AbortError é esperado quando uma nova busca cancela a anterior
-            if (err instanceof Error && err.name === 'AbortError') return;
-            // outros erros de rede: apenas ignora, não interrompe as demais
-          }
-        }));
+        const liveMap = await fetchLiveMap(linhasUnicas, realtimeController.signal);
 
         // Verifica novamente se a geração ainda é a atual antes de gravar
         if (currentGeneration !== searchGenerationRef.current) return;
         if (!realtimeController.signal.aborted) {
+          recordLiveLines(lines, liveMap, Date.now());
           setLiveLineMap(liveMap);
         }
       }
@@ -246,7 +278,7 @@ export function useBusSearch() {
       }
       isSearchingRef.current = false;
     }
-  }, [stopId, lineFilter, performSearch, addToHistory, mergeLines]);
+  }, [stopId, lineFilter, performSearch, addToHistory, mergeLines, fetchLiveMap]);
 
   // ─── FIX CRÍTICO: aceita favs como parâmetro ─────────────────────────────
   const loadFavoritesSchedules = useCallback(async (favs: FavoriteItem[]) => {
@@ -284,6 +316,22 @@ export function useBusSearch() {
         const combined = kept.length > 0 ? [...allLines, ...kept] : allLines;
         return prev.length === 0 ? combined : mergeLines(prev, combined);
       });
+      // Ônibus que sumiu nos favoritos + sinal ao vivo (selo do card).
+      // Só vale quando nenhuma consulta falhou: offline não é sumiço.
+      if (!hasOffline && allLines.length > 0) {
+        const now = Date.now();
+        const fresh = detectVanished(favLinesRef.current, allLines, now);
+        if (fresh.length > 0) {
+          fresh.forEach(v => resetDelayTrack(v.key));
+          setVanishedLines(prev => mergeVanished(prev, fresh, allLines, now));
+        } else {
+          setVanishedLines(prev => mergeVanished(prev, [], allLines, now));
+        }
+        const linhasUnicas = [...new Set(allLines.map(l => l.number))];
+        const favLiveMap = await fetchLiveMap(linhasUnicas);
+        recordLiveLines(allLines, favLiveMap, Date.now());
+        setLiveLineMap(prev => ({ ...prev, ...favLiveMap }));
+      }
       if (hasOffline) {
         setStaleData(true);
         const cachedTimes = results.map(r => r.cachedAt).filter((t): t is number => typeof t === 'number');
@@ -291,13 +339,14 @@ export function useBusSearch() {
       } else setFavsUpdatedAt(Date.now());
     } catch { setStaleData(true); }
     finally { setIsFavoritesLoading(false); setCountdown(REFRESH_INTERVAL); isFavSearchingRef.current = false; }
-  }, [performSearch, mergeLines]);
+  }, [performSearch, mergeLines, fetchLiveMap]);
 
   return {
     busLines,
     setBusLines,
     favoriteBusLines,
     setFavoriteBusLines,
+    vanishedLines,
     stopId,
     setStopId,
     lineFilter,
