@@ -9,6 +9,8 @@ import SaldoBaixoAviso from '../SaldoBaixoAviso';
 import { normalizeStop } from '../../utils/usage';
 import UpdatedAgo from '../UpdatedAgo';
 import CloudSyncCard from '../CloudSyncCard';
+import VanishedBusCard from '../VanishedBusCard';
+import { VanishedBus } from '../../utils/vanishedBuses';
 import { CloudSync } from '../../hooks/useCloudSync';
 
 interface FavsTabProps {
@@ -20,6 +22,10 @@ interface FavsTabProps {
   favoriteBusLines: BusLine[];
   displayedFavLines: BusLine[];
   groupedFavLines: Record<string, BusLine[]>;
+  /** Quais linhas têm veículo transmitindo agora (selo "ao vivo"). */
+  liveLineMap: Record<string, boolean>;
+  /** Previsões que sumiram do feed antes do horário (provavelmente não vão passar). */
+  vanishedLines: VanishedBus[];
   /** Ponto sugerido pro horário: o grupo dele aparece primeiro. */
   priorityStop?: string | null;
   isFavoritesLoading: boolean;
@@ -54,6 +60,7 @@ const sortByPriority = (entries: Array<[string, BusLine[]]>, priority?: string |
 const FavsTab: React.FC<FavsTabProps> = ({
   routines, onAddRoutine, onUpdateRoutine, onRemoveRoutine,
   favorites, favoriteBusLines, displayedFavLines, groupedFavLines, priorityStop,
+  liveLineMap, vanishedLines,
   isFavoritesLoading, updatedAt, staleData, cloud, destFilter, stopId, removingFavKey,
   lightTheme, theme, cardProps, parseTime, favoritoSaldo,
   onDestFilterChange, onRefresh, onShareStop,
@@ -139,11 +146,17 @@ const FavsTab: React.FC<FavsTabProps> = ({
           return (
             <div key={line.id} className="stagger-card" style={{ animationDelay: `${i * 60}ms` }}>
               <div className={isUrgent ? 'urgent-card rounded-[2.5rem]' : ''}>
-                <BusLineCard line={line} isRemoving={removingFavKey === key} staggerIndex={i} {...cardProps} />
+                <BusLineCard line={line} isRemoving={removingFavKey === key} staggerIndex={i} isLive={liveLineMap[line.number] ?? null} {...cardProps} />
               </div>
             </div>
           );
         })}
+        {/* Horários deste ponto que sumiram do feed antes da hora */}
+        {vanishedLines.filter(v => v.stopSource.padStart(5, '0') === pontoId.padStart(5, '0')).map(v => (
+          <div key={v.key} className="stagger-card">
+            <VanishedBusCard vanished={v} theme={theme} />
+          </div>
+        ))}
       </div>
     ))}
 
