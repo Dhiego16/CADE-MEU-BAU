@@ -707,8 +707,15 @@ const App: React.FC = () => {
 
       {/* ── Main scrollable container ────────────────────────────────────────── */}
       <div
-        className="flex-grow overflow-y-auto app-container px-4 pb-36"
-        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 72px)' }}
+        className="flex-grow overflow-y-auto app-container px-4"
+        style={{
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 72px)',
+          // A barra de navegação flutuante ocupa 80px acima da safe-area
+          // inferior (68px de altura + 12px de folga). O respiro aqui
+          // garante que o fim do conteúdo — e nenhum botão — fique
+          // escondido atrás dela.
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 132px)',
+        }}
       >
         <PWABanners pwa={pwa} />
 
