@@ -5,7 +5,8 @@
 //
 // Tudo roda no aparelho (localStorage): só aprende enquanto o app está aberto.
 
-import { Bucket, GlobalItems, reportArrival, fetchGlobalHistory } from './historyApi';
+import { reportArrival, fetchGlobalHistory } from './historyApi.ts';
+import type { Bucket, GlobalItems } from './historyApi.ts';
 
 export type Confidence = 'alta' | 'media' | 'baixa';
 
