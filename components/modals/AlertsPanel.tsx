@@ -13,11 +13,12 @@ interface AlertsPanelProps {
   initialStopId?: string;
   onRemoveAlert: (lineKey: string) => void;
   onRemoveRecurring: (key: string) => void;
-  onCreateRecurring: (stopId: string, lineNumber: string, minutes: number, days: number[]) => Promise<{ ok: boolean; error?: string }>;
+  onCreateRecurring: (stopId: string, lineNumber: string, minutes: number, days: number[], walkMinutes: number) => Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
 }
 
 const MINUTES_OPTIONS = [2, 5, 10, 15];
+const WALK_OPTIONS = [0, 5, 10, 15, 20]; // tempo a pé até o ponto; 0 = sem "hora de sair"
 const STOP_RE = /^\d{1,6}$/;
 const LINE_RE = /^[0-9A-Za-z]{1,6}$/;
 
@@ -43,6 +44,7 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
   const [stopId, setStopId] = useState(() => sanitizeStopId(initialStopId ?? ''));
   const [lineNumber, setLineNumber] = useState('');
   const [minutes, setMinutes] = useState(10);
+  const [walkMinutes, setWalkMinutes] = useState(0);
   const [days, setDays] = useState<number[]>([...ALL_DAYS]);
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
@@ -76,7 +78,7 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
     if (!LINE_RE.test(line)) { setFormError('Número da linha inválido. Ex: 283'); return; }
     if (days.length === 0) { setFormError('Escolha ao menos um dia da semana.'); return; }
     setCreating(true);
-    const result = await onCreateRecurring(stop, line, minutes, days);
+    const result = await onCreateRecurring(stop, line, minutes, days, walkMinutes);
     setCreating(false);
     if (!result.ok) {
       setFormError(result.error === 'permission_denied'
@@ -88,7 +90,10 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
     }
     setStopId('');
     setLineNumber('');
-    setFormSuccess('Alerta todo dia criado! Ele dispara sozinho nos dias escolhidos.');
+    setWalkMinutes(0);
+    setFormSuccess(walkMinutes > 0
+      ? `Alerta "hora de sair" criado! Ele avisa quando faltar ~${walkMinutes} min — o tempo da sua caminhada.`
+      : 'Alerta todo dia criado! Ele dispara sozinho nos dias escolhidos.');
   };
 
   return (
@@ -152,7 +157,9 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-black truncate">Linha {a.lineNumber} • Ponto {a.stopId}</p>
                 <p className={`text-[10px] font-bold uppercase tracking-widest ${theme.subtext}`}>
-                  Avisa quando faltar {a.thresholdMinutes} min
+                  {a.walkMinutes && a.walkMinutes > 0
+                    ? `Hora de sair · ~${a.walkMinutes} min a pé`
+                    : `Avisa quando faltar ${a.thresholdMinutes} min`}
                 </p>
                 <div className="flex gap-1 mt-1.5">
                   {WEEKDAYS.map((label, i) => (
@@ -211,7 +218,7 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
             <p className={`text-xs ${theme.subtext} -mt-1`}>{foundStopName}</p>
           )}
 
-          <div>
+          <div className={walkMinutes > 0 ? 'opacity-40' : undefined}>
             <p className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext} mb-2`}>
               Avisar quando faltar
             </p>
@@ -220,6 +227,7 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
                 <button
                   key={min}
                   onClick={() => setMinutes(min)}
+                  disabled={walkMinutes > 0}
                   className={`${theme.card} border rounded-xl py-2 font-black text-center active:scale-95 transition-transform ${
                     minutes === min ? 'border-yellow-400' : ''
                   }`}
@@ -229,6 +237,33 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+
+          <div>
+            <p className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext} mb-2`}>
+              Tempo a pé até o ponto
+            </p>
+            <div className="grid grid-cols-5 gap-2">
+              {WALK_OPTIONS.map(w => (
+                <button
+                  key={w}
+                  onClick={() => setWalkMinutes(w)}
+                  className={`${theme.card} border rounded-xl py-2 font-black text-center active:scale-95 transition-transform ${
+                    walkMinutes === w ? 'border-yellow-400' : ''
+                  }`}
+                >
+                  <span className="block text-lg font-black text-yellow-400">{w === 0 ? '—' : w}</span>
+                  <span className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext}`}>{w === 0 ? 'sem' : 'min a pé'}</span>
+                </button>
+              ))}
+            </div>
+            {walkMinutes > 0 && (
+              <p className={`text-[10px] font-bold ${theme.subtext} mt-2 leading-relaxed`}>
+                Alerta "hora de sair": avisa quando o ônibus estiver a ~{walkMinutes} min
+                do ponto — o tempo da sua caminhada. O "avisar quando faltar" acima
+                fica desligado nesse modo.
+              </p>
+            )}
           </div>
 
           <div>
