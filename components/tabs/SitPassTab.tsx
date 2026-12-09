@@ -35,6 +35,8 @@ interface SitpassHook {
   consultarSaldo: () => void;
   selecionarCartao: (index: number) => void;
   handleCpfChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  /** Zera o CPF digitado e o resultado da consulta (favorito e cofre intactos). */
+  limparConsulta: () => void;
   // favorito (cartão salvo para uso pessoal — sempre atualiza sozinho)
   favorito: {
     cpf: string;
@@ -92,6 +94,12 @@ const agora = (): string => {
 
 const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightTheme, theme }) => {
   const [consultadoAs, setConsultadoAs] = useState<string | null>(null);
+
+  // Ao sair da aba o componente desmonta: limpa o CPF digitado e o resultado
+  // da consulta (saldo etc.) — ao voltar, a tela está limpa. Favorito, cofre
+  // e histórico de CPFs não são tocados (limparConsulta só zera o transitório).
+  useEffect(() => () => { sitpass.limparConsulta(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [cpfsSalvos, setCpfsSalvos] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem('sitpass_cpfs_salvos') || '[]'); } catch { return []; }
   });
