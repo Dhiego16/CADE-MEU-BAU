@@ -12,6 +12,7 @@ import { DepartureStatus } from '../../hooks/useRoutineTracking';
 import SaldoBaixoAviso from '../SaldoBaixoAviso';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
+import ProblemLinesPanel from '../ProblemLinesPanel';
 import { VanishedBus } from '../../utils/vanishedBuses';
 
 interface MiniMapConfig {
@@ -266,6 +267,9 @@ const SearchTab: React.FC<SearchTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* ── Linhas com problema hoje (só aparece quando há relatos) ─────── */}
+      <ProblemLinesPanel theme={theme} />
 
       {/* ── Seção de pontos próximos ────────────────────────────────────────── */}
       {showNearbySection && (
