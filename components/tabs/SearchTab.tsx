@@ -14,6 +14,7 @@ import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import ProblemLinesPanel from '../ProblemLinesPanel';
 import { VanishedBus } from '../../utils/vanishedBuses';
+import { BanIcon, ChatIcon, CompassIcon, PinIcon, SearchIcon, SignalIcon } from '../icons';
 
 interface MiniMapConfig {
   key: string;
@@ -92,7 +93,7 @@ const NearbyStopCard: React.FC<{
     style={{ animation: 'staggerIn 0.3s ease-out both' }}
   >
     <div className="shrink-0 w-10 h-10 rounded-xl bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center">
-      <span className="text-lg">📍</span>
+      <img src="/ponto.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
     </div>
     <div className="flex-1 min-w-0 text-left">
       <p className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext} mb-0.5`}>
@@ -144,7 +145,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
 
   const errors: Record<string, { icon: string; title: string; desc: string; color: string }> = {
     offline:      { icon: '/informacao.png', title: 'Sem conexão',         desc: 'Verifique sua internet e tente novamente.',               color: 'border-slate-500/30 text-slate-400 bg-slate-500/10' },
-    not_found:    { icon: '📍',             title: 'Ponto não encontrado', desc: `O ponto "${stopId}" não existe ou está inativo.`,         color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
+    not_found:    { icon: '/ponto.png',        title: 'Ponto não encontrado', desc: `O ponto "${stopId}" não existe ou está inativo.`,         color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
     no_buses:     { icon: '/relogio.svg',    title: 'Sem ônibus agora',     desc: `Nenhum ônibus previsto para o ponto "${stopId}" neste momento — pode ser fora do horário de operação. Tente novamente mais tarde.`, color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
     layout_unknown: { icon: '/alerta.png',   title: 'Horários desatualizados', desc: 'A fonte dos horários mudou o formato e não conseguimos ler as previsões agora. Tente novamente em alguns minutos.', color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
     no_lines:     { icon: '/onibus_realtime.png', title: 'Linha não opera aqui', desc: `A linha "${lineFilter}" não para neste ponto agora.`, color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
@@ -258,9 +259,9 @@ const SearchTab: React.FC<SearchTabProps> = ({
                 <button
                   key={h}
                   onClick={() => { onHistorySearch(h); haptic(30); }}
-                  className={`${theme.historyBtn} border text-xs font-black px-3 py-2 rounded-xl active:scale-95 transition-transform tracking-wider`}
+                  className={`${theme.historyBtn} border text-xs font-black px-3 py-2 rounded-xl active:scale-95 transition-transform tracking-wider inline-flex items-center gap-1.5`}
                 >
-                  📍 {h}
+                  <PinIcon size={11} /> {h}
                 </button>
               ))}
             </div>
@@ -276,7 +277,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <p className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext} flex items-center gap-2`}>
-              🧭 Pontos próximos
+              <CompassIcon size={12} /> Pontos próximos
             </p>
             {locationStatus === 'granted' && nearbyStops.length > 0 && (
               <span className="text-[8px] font-black text-emerald-400 uppercase tracking-widest">
@@ -291,8 +292,8 @@ const SearchTab: React.FC<SearchTabProps> = ({
               onClick={() => { onRequestLocation(); haptic(30); }}
               className={`w-full ${theme.card} border rounded-2xl px-4 py-4 flex items-center gap-3 active:scale-95 transition-all hover:border-yellow-400/50`}
             >
-              <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
-                <span className="text-lg">📡</span>
+              <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0 text-blue-400">
+                <SignalIcon size={18} />
               </div>
               <div className="flex-1 text-left">
                 <p className="font-black text-[11px] text-blue-400 uppercase tracking-widest">
@@ -319,7 +320,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
           {/* Negado */}
           {locationStatus === 'denied' && (
             <div className={`${theme.card} border border-red-500/20 rounded-2xl px-4 py-4 flex items-start gap-3`}>
-              <span className="text-lg shrink-0 mt-0.5">🚫</span>
+              <span className="shrink-0 mt-0.5 text-red-400 flex items-center"><BanIcon size={20} /></span>
               <div>
                 <p className="font-black text-[11px] text-red-400 uppercase tracking-widest">
                   Localização bloqueada
@@ -358,7 +359,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
           {/* GPS ativo mas nenhum ponto próximo */}
           {locationStatus === 'granted' && nearbyStops.length === 0 && (
             <div className={`${theme.card} border rounded-2xl px-4 py-4 flex items-start gap-3`}>
-              <span className="text-lg shrink-0">🔍</span>
+              <span className="shrink-0 text-yellow-400 flex items-center"><SearchIcon size={20} /></span>
               <div>
                 <p className="font-black text-[11px] text-yellow-400 uppercase tracking-widest">
                   Nenhum ponto próximo
@@ -496,7 +497,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
   onClick={() => haptic(30)}
   className={`flex items-center justify-center gap-2 w-full py-4 rounded-2xl border ${lightTheme ? 'border-gray-200 text-gray-400' : 'border-white/5 text-slate-600'} transition-all font-black text-[10px] uppercase tracking-widest`}
 >
-  💬 Algo errado? Me avisa
+  <ChatIcon size={14} /> Algo errado? Me avisa
 </a>
       {onReplayTour && (
         <button
