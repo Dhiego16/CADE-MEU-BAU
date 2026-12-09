@@ -640,13 +640,15 @@ const App: React.FC = () => {
           initialStopId={stopId}
           onRemoveAlert={notifications.removeAlert}
           onRemoveRecurring={recurringAlertsHook.removeRecurringAlert}
-          onCreateRecurring={async (stopId, lineNumber, minutes, days) => {
+          onCreateRecurring={async (stopId, lineNumber, minutes, days, walkMinutes) => {
             trackEvent('alert_create');
-            const result = await recurringAlertsHook.createRecurringAlert(stopId, lineNumber, minutes, days);
+            const result = await recurringAlertsHook.createRecurringAlert(stopId, lineNumber, minutes, days, walkMinutes);
             if (result.ok) {
               await notifications.sendNotification(
-                'Alerta todo dia criado!',
-                `Você será avisado quando o baú ${lineNumber.toUpperCase()} estiver a ${minutes} min do ponto ${stopId} — nos dias escolhidos.`
+                walkMinutes > 0 ? 'Alerta "hora de sair" criado!' : 'Alerta todo dia criado!',
+                walkMinutes > 0
+                  ? `Você será avisado quando o baú ${lineNumber.toUpperCase()} estiver a ~${walkMinutes} min do ponto ${stopId} — a hora de sair de casa.`
+                  : `Você será avisado quando o baú ${lineNumber.toUpperCase()} estiver a ${minutes} min do ponto ${stopId} — nos dias escolhidos.`
               );
             }
             return result;
