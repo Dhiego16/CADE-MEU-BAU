@@ -4,6 +4,7 @@ import { CloudSync } from '../hooks/useCloudSync';
 import { SitpassVault } from '../hooks/useSitpassVault';
 import { MIN_PASSPHRASE } from '../utils/vault';
 import { haptic } from '../utils';
+import { LockIcon } from './icons';
 
 interface Props {
   vault: SitpassVault;
@@ -47,7 +48,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
   if (vault.state === 'needs_login') {
     return (
       <div className={`${wrap} flex items-center gap-3`}>
-        <span className="text-2xl" aria-hidden>🔒</span>
+        <span className="text-yellow-400 shrink-0" aria-hidden><LockIcon size={24} /></span>
         <div className="flex-1 min-w-0">
           <p className="font-black text-[10px] uppercase tracking-widest">Cartões em qualquer aparelho</p>
           <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
@@ -62,7 +63,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
   }
 
   if (vault.state === 'checking') {
-    return <div className={`${wrap} text-[9px] font-bold ${theme.subtext}`}>🔒 Verificando seus cartões na nuvem…</div>;
+    return <div className={`${wrap} text-[9px] font-bold ${theme.subtext} flex items-center gap-1.5`}><LockIcon size={12} /> Verificando seus cartões na nuvem…</div>;
   }
 
   if (vault.state === 'error') {
@@ -78,7 +79,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
     return (
       <div className={`${wrap}`}>
         <div className="flex items-center gap-3">
-          <span className="text-2xl" aria-hidden>🔒</span>
+          <span className="text-yellow-400 shrink-0" aria-hidden><LockIcon size={24} /></span>
           <div className="flex-1 min-w-0">
             <p className="font-black text-[10px] uppercase tracking-widest">Cartões protegidos na nuvem</p>
             <p className={`text-[9px] font-bold mt-0.5 ${err ? 'text-red-400' : theme.subtext}`}>
@@ -107,7 +108,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
         onSubmit={e => { e.preventDefault(); if (pass) void vault.unlock(pass); }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-2xl" aria-hidden>🔐</span>
+          <span className="text-yellow-400 shrink-0" aria-hidden><LockIcon size={24} /></span>
           <div className="flex-1 min-w-0">
             <p className="font-black text-[10px] uppercase tracking-widest">Cartões salvos na nuvem</p>
             <p className={`text-[9px] font-bold mt-0.5 ${theme.subtext}`}>Digite sua senha para abrir neste aparelho.</p>
@@ -147,7 +148,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
       }}
     >
       <div className="flex items-center gap-3">
-        <span className="text-2xl" aria-hidden>🔒</span>
+        <span className="text-yellow-400 shrink-0" aria-hidden><LockIcon size={24} /></span>
         <div className="flex-1 min-w-0">
           <p className="font-black text-[10px] uppercase tracking-widest">Guardar cartões na nuvem</p>
           <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
