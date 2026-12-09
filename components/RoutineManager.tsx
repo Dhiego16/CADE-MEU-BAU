@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FavoriteItem, RoutineItem, ThemeTokens } from '../types';
 import { haptic } from '../utils';
 import RoutineModal from './modals/RoutineModal';
+import { ClockIcon } from './icons';
 
 interface RoutineManagerProps {
   routines: RoutineItem[];
@@ -42,7 +43,7 @@ const RoutineManager: React.FC<RoutineManagerProps> = ({
     <div className="space-y-3">
       <div className="flex items-center justify-between px-2">
         <h2 className={`text-[10px] font-black uppercase tracking-[0.5em] ${theme.subtext} flex items-center gap-2`}>
-          🕒 Meus Trajetos
+          <ClockIcon size={12} /> Meus Trajetos
         </h2>
         <button
           onClick={openNew}
