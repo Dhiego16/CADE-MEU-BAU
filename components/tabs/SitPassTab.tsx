@@ -7,6 +7,7 @@ import { VAULT_RESTORED_EVENT } from '../../utils/vault';
 import SitpassVaultCard from '../SitpassVaultCard';
 import { CloudSync } from '../../hooks/useCloudSync';
 import { SitpassVault } from '../../hooks/useSitpassVault';
+import { ChatIcon } from '../icons';
 
 const TARIFA_MINIMA = TARIFA_INTEIRA / 2; // meia-passagem
 
@@ -504,7 +505,7 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
         onClick={() => haptic(30)}
         className={`flex items-center justify-center gap-2 w-full py-4 rounded-2xl border ${lightTheme ? 'border-gray-200 text-gray-400' : 'border-white/5 text-slate-600'} transition-all font-black text-[10px] uppercase tracking-widest`}
       >
-        💬 Algo errado? Me avisa
+        <ChatIcon size={14} /> Algo errado? Me avisa
       </a>
     </div>
   );
