@@ -8,6 +8,8 @@ export interface RecurringAlert {
   lineNumber: string;
   thresholdMinutes: number;
   days: number[]; // 0=domingo .. 6=sábado
+  /** Tempo a pé até o ponto, em minutos. > 0 = alerta "hora de sair". */
+  walkMinutes?: number;
   createdAt: number;
 }
 
@@ -42,9 +44,10 @@ export function useRecurringAlerts() {
     stopId: string,
     lineNumber: string,
     minutes: number,
-    days: number[]
+    days: number[],
+    walkMinutes: number = 0
   ): Promise<{ ok: boolean; error?: string }> => {
-    const result = await registerRecurringAlert(stopId, lineNumber, minutes, days);
+    const result = await registerRecurringAlert(stopId, lineNumber, minutes, days, walkMinutes);
     if (!result.ok || !result.key) return { ok: false, error: result.error };
     haptic([40, 30, 60]);
     persist([...recurringAlertsRef.current, {
@@ -53,6 +56,7 @@ export function useRecurringAlerts() {
       lineNumber: lineNumber.toUpperCase(),
       thresholdMinutes: minutes,
       days: [...days].sort((a, b) => a - b),
+      ...(walkMinutes > 0 ? { walkMinutes } : {}),
       createdAt: Date.now(),
     }]);
     return { ok: true };
