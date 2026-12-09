@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { FavoriteItem, RoutineItem, ThemeTokens } from '../../types';
+import { ClockIcon } from '../icons';
 
 interface RoutineModalProps {
   favorites: FavoriteItem[];
@@ -60,8 +61,8 @@ const RoutineModal: React.FC<RoutineModalProps> = ({ favorites, editingRoutine, 
         style={{ animation: 'slideUp 0.25s ease-out' }}
       >
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-black uppercase tracking-widest text-yellow-400">
-            🕒 {editingRoutine ? 'Editar trajeto' : 'Novo trajeto'}
+          <p className="text-[11px] font-black uppercase tracking-widest text-yellow-400 flex items-center gap-1.5">
+            <ClockIcon size={12} /> {editingRoutine ? 'Editar trajeto' : 'Novo trajeto'}
           </p>
           <button onClick={onClose} className="p-1 active:scale-95" aria-label="Fechar">
             <img src="/fechar.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
