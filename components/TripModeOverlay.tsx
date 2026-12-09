@@ -4,6 +4,7 @@ import { TripTarget, UserLocation, RouteInfo } from '../hooks/useTripMode';
 import { haptic } from '../utils';
 import { LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
+import { TargetIcon } from './icons';
 
 interface TripModeOverlayProps {
   tripTarget: TripTarget;
@@ -456,8 +457,9 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
             </span>
           )}
           {busInfo.status === 'live' && busInfo.distM !== null && busInfo.updatedAt !== null && (
-            <span className="text-[9px] font-black uppercase tracking-widest text-yellow-400">
-              🚍 {busInfo.distM < 80 ? 'No ponto' : `a ${formatMeters(busInfo.distM)} do ponto`}
+            <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-yellow-400">
+              <img src="/bau.svg" alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
+              {busInfo.distM < 80 ? 'No ponto' : `a ${formatMeters(busInfo.distM)} do ponto`}
               <span style={{ color: 'rgba(255,255,255,0.45)' }}>
                 {' '}· há {Math.max(0, Math.round((Date.now() - busInfo.updatedAt) / 1000))}s
               </span>
@@ -472,7 +474,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
             className="lg-glass lg-dark absolute bottom-3 right-3 z-[1000] flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[9px] font-black uppercase tracking-widest text-yellow-300 active:scale-95"
             aria-label="Centralizar mapa"
           >
-            🎯 Centralizar
+            <TargetIcon size={12} /> Centralizar
           </button>
         )}
 
@@ -503,7 +505,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
             <Ring progress={progress} isArriving={isArriving || hurry} />
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               {arrived ? (
-                <span style={{ fontSize: 28, animation: 'tripBounce 0.8s ease-in-out infinite' }}>🚍</span>
+                <img src="/bau.svg" alt="" style={{ width: 34, height: 34, objectFit: 'contain', animation: 'tripBounce 0.8s ease-in-out infinite' }} />
               ) : (
                 <>
                   <span className="font-black tabular-nums leading-none" style={{ fontSize: 24, color: accentColor, letterSpacing: '-0.02em' }}>
