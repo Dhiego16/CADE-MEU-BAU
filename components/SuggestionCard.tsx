@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useState } from 'react';
 import { BusLine, ThemeTokens } from '../types';
 import { Suggestion } from '../utils/usage';
+import { ClockIcon } from './icons';
 
 interface SuggestionCardProps {
   suggestion: Suggestion;
@@ -61,8 +62,8 @@ const SuggestionCard = memo(({ suggestion, stopName, theme, fetchPreview, onOpen
       className={`${theme.card} border border-yellow-400/40 rounded-[2rem] p-4 w-full flex items-center gap-3 text-left active:scale-[0.98] transition-transform`}
       style={{ animation: 'staggerIn 0.3s ease-out both' }}
     >
-      <div className="shrink-0 w-11 h-11 rounded-2xl bg-yellow-400/15 border border-yellow-400/30 flex items-center justify-center text-xl">
-        🕒
+      <div className="shrink-0 w-11 h-11 rounded-2xl bg-yellow-400/15 border border-yellow-400/30 flex items-center justify-center text-yellow-400">
+        <ClockIcon size={22} />
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-[9px] font-black uppercase tracking-widest text-yellow-400 mb-0.5">Sugestão pra agora</p>
