@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { SaldoData, SaldoHistorico } from '../types';
 import { formatCpf, isValidCpf } from '../utils';
+import { estadoConsultaVazio } from '../utils/sitpass';
 import { VAULT_RESTORED_EVENT } from '../utils/vault';
 
 const API_URL = 'https://sitpass.cj22233333.workers.dev';
@@ -41,6 +42,31 @@ export function useSitpass() {
   // guarda o índice do último cartão consultado, pra poder favoritar depois
   const ultimoIndexRef = useRef<number>(0);
 
+  // Sessão da consulta transitória: cada limparConsulta() incrementa e
+  // respostas de consultas antigas são descartadas (não repovoam a tela).
+  const sessaoRef = useRef(0);
+  // Consultas em andamento (só as transitórias — o favorito não é abortado).
+  const consultaControllersRef = useRef(new Set<AbortController>());
+
+  // Limpa a consulta transitória (CPF digitado + resultado) ao sair da aba.
+  // Não toca favorito, cofre, histórico de CPFs nem último saldo. Aborta
+  // consultas em andamento e descarta respostas que chegarem depois.
+  const limparConsulta = useCallback(() => {
+    sessaoRef.current += 1;
+    consultaControllersRef.current.forEach(c => { try { c.abort(); } catch { /* */ } });
+    consultaControllersRef.current.clear();
+    const vazio = estadoConsultaVazio();
+    setCpfSitpass(vazio.cpf);
+    setCpfError(vazio.cpfError);
+    setCartoes(vazio.cartoes);
+    setCartoesErro(vazio.cartoesErro);
+    setCartaoUnico(vazio.cartaoUnico);
+    setSaldoData(vazio.saldoData);
+    setSaldoErro(vazio.saldoErro);
+    setCartoesLoading(false);
+    setSaldoLoading(false);
+  }, []);
+
   const [saldoHistorico, setSaldoHistorico] = useState<SaldoHistorico | null>(() => {
     try { return JSON.parse(localStorage.getItem('cade_meu_bau_saldo_historico') || 'null'); } catch { return null; }
   });
@@ -56,6 +82,7 @@ export function useSitpass() {
 
   // ── Etapa 1: busca lista de cartões (função interna, recebe CPF já limpo) ──
   const _consultarCartoesComCpf = useCallback(async (cpfLimpo: string) => {
+    const sessao = sessaoRef.current;
     setCartoesLoading(true);
     setCartoesErro(null);
     setCartoes([]);
@@ -65,12 +92,15 @@ export function useSitpass() {
     setCartaoUnico(false);
 
     const controller = new AbortController();
+    consultaControllersRef.current.add(controller);
     const timeout = setTimeout(() => controller.abort(), 10000);
 
     try {
       const res = await fetch(`${API_URL}/saldo?cpf=${cpfLimpo}`, { signal: controller.signal });
       clearTimeout(timeout);
+      if (sessao !== sessaoRef.current) return; // consulta limpa no meio — descarta
       const data = await res.json();
+      if (sessao !== sessaoRef.current) return;
 
       if (!res.ok) {
         setCartoesErro(data.erro ?? 'Erro ao consultar cartões.');
@@ -87,10 +117,12 @@ export function useSitpass() {
       }
     } catch (err: unknown) {
       clearTimeout(timeout);
+      if (sessao !== sessaoRef.current) return; // abort da limpeza, sem erro na tela
       const isAbort = err instanceof Error && err.name === 'AbortError';
       setCartoesErro(isAbort ? 'Tempo esgotado. Tente novamente.' : 'Sem conexão. Tente novamente.');
     } finally {
-      setCartoesLoading(false);
+      consultaControllersRef.current.delete(controller);
+      if (sessao === sessaoRef.current) setCartoesLoading(false);
     }
   }, []); // eslint-disable-line
 
@@ -127,18 +159,22 @@ export function useSitpass() {
 
   // ── Etapa 2: busca saldo do cartão escolhido ─────────────────────────────
   const _buscarSaldo = useCallback(async (cpfLimpo: string, cartaoIndex: number) => {
+    const sessao = sessaoRef.current;
     ultimoIndexRef.current = cartaoIndex;
     setSaldoLoading(true);
     setSaldoErro(null);
     setSaldoData(null);
 
     const controller = new AbortController();
+    consultaControllersRef.current.add(controller);
     const timeout = setTimeout(() => controller.abort(), 10000);
 
     try {
       const res = await fetch(`${API_URL}/saldo?cpf=${cpfLimpo}&cartaoIndex=${cartaoIndex}`, { signal: controller.signal });
       clearTimeout(timeout);
+      if (sessao !== sessaoRef.current) return; // consulta limpa no meio — descarta
       const data = await res.json();
+      if (sessao !== sessaoRef.current) return;
 
       if (!res.ok) {
         setSaldoErro(data.erro ?? 'Erro ao consultar saldo.');
@@ -159,10 +195,12 @@ export function useSitpass() {
       localStorage.setItem('cade_meu_bau_saldo_historico', JSON.stringify(historico));
     } catch (err: unknown) {
       clearTimeout(timeout);
+      if (sessao !== sessaoRef.current) return; // abort da limpeza, sem erro na tela
       const isAbort = err instanceof Error && err.name === 'AbortError';
       setSaldoErro(isAbort ? 'Tempo esgotado. Tente novamente.' : 'Sem conexão. Tente novamente.');
     } finally {
-      setSaldoLoading(false);
+      consultaControllersRef.current.delete(controller);
+      if (sessao === sessaoRef.current) setSaldoLoading(false);
     }
   }, []);
 
@@ -269,6 +307,7 @@ export function useSitpass() {
     saldoErro,
     selecionarCartao,
     handleCpfChange,
+    limparConsulta, // zera CPF + resultado ao sair da aba (favorito e cofre intactos)
     // favorito
     favorito,
     favoritoSaldo,
