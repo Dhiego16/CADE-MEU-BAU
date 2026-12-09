@@ -273,7 +273,7 @@ const App: React.FC = () => {
     const url = `${window.location.origin}?ponto=${pontoId}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Cadê meu Baú?', text: `🚍 Ponto ${pontoId} — ${nomePonto}`, url });
+        await navigator.share({ title: 'Cadê meu Baú?', text: `Ponto ${pontoId} — ${nomePonto}`, url });
       } else {
         await navigator.clipboard.writeText(url);
         alert('Link copiado!');
@@ -353,7 +353,7 @@ const App: React.FC = () => {
         const key = `${pontoId}::${line.number}`;
         const mins = parseTime(line.nextArrival);
         if (mins <= 2 && !notifications.activeAlerts[key]) {
-          notifications.sendNotification('🚍 Baú chegando!', `Linha ${line.number} chega em ${mins === 0 ? 'AGORA' : `${mins} min`} no ponto ${pontoId}!`);
+          notifications.sendNotification('Baú chegando!', `Linha ${line.number} chega em ${mins === 0 ? 'AGORA' : `${mins} min`} no ponto ${pontoId}!`);
         }
       });
 
