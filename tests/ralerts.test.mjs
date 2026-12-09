@@ -86,11 +86,11 @@ test('limiarEfetivo: com caminhada dispara quando o ETA fica menor ou igual a el
 test('mensagemAlertaRecorrente: sem caminhada mantém o aviso de sempre', () => {
   assert.deepEqual(
     mensagemAlertaRecorrente({ lineNumber: '328', stopId: '31700', thresholdMinutes: 10 }, 8),
-    { title: '🚍 Baú chegando!', body: 'O baú 328 chega em 8 min no ponto 31700!' },
+    { title: 'Baú chegando!', body: 'O baú 328 chega em 8 min no ponto 31700!' },
   );
   assert.deepEqual(
     mensagemAlertaRecorrente({ lineNumber: '328', stopId: '31700', thresholdMinutes: 10 }, 0),
-    { title: '🚍 Baú chegando!', body: 'O baú 328 está chegando AGORA no ponto 31700!' },
+    { title: 'Baú chegando!', body: 'O baú 328 está chegando AGORA no ponto 31700!' },
   );
 });
 
