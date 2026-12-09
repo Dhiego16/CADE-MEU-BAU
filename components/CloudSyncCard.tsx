@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { CloudSync } from '../hooks/useCloudSync';
 import { haptic } from '../utils';
+import { CloudIcon } from './icons';
 
 interface CloudSyncCardProps {
   cloud: CloudSync;
@@ -33,7 +34,7 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
   if (!cloud.user) {
     return (
       <div className={`${theme.card} border ${border} rounded-2xl p-4 flex items-center gap-3`}>
-        <span className="text-2xl" aria-hidden>☁️</span>
+        <span className="text-blue-400 shrink-0" aria-hidden><CloudIcon size={24} /></span>
         <div className="flex-1 min-w-0">
           <p className="font-black text-[10px] uppercase tracking-widest">Guarde seus favoritos na nuvem</p>
           <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
@@ -71,8 +72,8 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
       )}
       <div className="flex-1 min-w-0">
         <p className="font-black text-[10px] uppercase tracking-widest truncate">{first}</p>
-        <p className={`text-[9px] font-bold mt-0.5 ${cloud.status === 'error' ? 'text-red-400' : theme.subtext}`}>
-          ☁️ {statusText}
+        <p className={`text-[9px] font-bold mt-0.5 inline-flex items-center gap-1 ${cloud.status === 'error' ? 'text-red-400' : theme.subtext}`}>
+          <CloudIcon size={11} /> {statusText}
         </p>
       </div>
       {cloud.status === 'error' && (
