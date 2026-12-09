@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { REFRESH_INTERVAL } from '../utils';
+import { ClockIcon, WarningIcon } from './icons';
 
 interface UpdatedAgoProps {
   /** timestamp (ms) da última leitura bem-sucedida da previsão */
@@ -38,14 +39,14 @@ const UpdatedAgo: React.FC<UpdatedAgoProps> = ({ updatedAt, theme, failing = fal
   const warn = !danger && (age >= WARN_AFTER_S || failing);
 
   const color = danger ? 'text-red-400' : warn ? 'text-yellow-400' : theme.subtext;
-  const icon = danger ? '⚠️' : warn ? '⏱' : '●';
+  const icon = danger ? <WarningIcon size={10} /> : warn ? <ClockIcon size={10} /> : '●';
 
   return (
     <p
       className={`text-[8px] font-black uppercase tracking-widest px-2 flex items-center gap-1.5 ${color} ${danger || warn ? '' : 'opacity-60'}`}
       aria-live="off"
     >
-      <span className={!danger && !warn ? 'text-emerald-500' : ''}>{icon}</span>
+      <span className={`flex items-center ${!danger && !warn ? 'text-emerald-500' : ''}`}>{icon}</span>
       <span>
         Previsão atualizada {formatAge(age)}
         {danger ? ' — pode estar desatualizada' : ''}
