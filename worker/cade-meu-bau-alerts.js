@@ -16,6 +16,11 @@
 // o usuário cancelar (sem expiração) e dispara no máximo 1x por dia, só
 // nos dias da semana escolhidos (0=domingo .. 6=sábado, horário de
 // Brasília). Ao disparar, grava `lastFiredDay` e mantém a chave.
+//
+// "Hora de sair": o alerta pode levar `walkMinutes` (tempo a pé até o
+// ponto, em minutos). Com ele, o disparo acontece quando o ETA do ônibus
+// fica menor ou igual ao tempo de caminhada — é a hora de sair de casa.
+// Sem ele, vale o `thresholdMinutes` escolhido na criação.
 
 const ALERT_TTL_SECONDS = 21600; // 6h
 
@@ -209,6 +214,28 @@ async function checkOneShotAlerts(env, names) {
   }));
 }
 
+// Limiar efetivo do alerta recorrente: com tempo de caminhada ("hora de
+// sair"), dispara quando o ETA fica menor ou igual ao tempo a pé; sem ele,
+// vale o limiar em minutos escolhido na criação. (Exportada para teste.)
+export function limiarEfetivo(alerta) {
+  const walk = Number(alerta?.walkMinutes) || 0;
+  return walk > 0 ? walk : Number(alerta?.thresholdMinutes) || 0;
+}
+
+// Título e texto do push do alerta recorrente. Com tempo de caminhada, o
+// aviso é "hora de sair" e diz quanto tempo a pé até o ponto.
+// (Exportada para teste.)
+export function mensagemAlertaRecorrente(alerta, mins) {
+  const { lineNumber, stopId } = alerta;
+  const walk = Number(alerta?.walkMinutes) || 0;
+  if (walk > 0) {
+    if (mins === 0) return { title: 'Hora de sair!', body: `O baú ${lineNumber} está chegando AGORA no ponto ${stopId} — saia já!` };
+    return { title: 'Hora de sair!', body: `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId} — você leva ~${walk} min a pé.` };
+  }
+  if (mins === 0) return { title: '🚍 Baú chegando!', body: `O baú ${lineNumber} está chegando AGORA no ponto ${stopId}!` };
+  return { title: '🚍 Baú chegando!', body: `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId}!` };
+}
+
 // Alertas recorrentes: disparam no máximo 1x por dia, só nos dias da
 // semana escolhidos. Ao disparar, grava `lastFiredDay` e MANTÉM a chave
 // (o alerta vive até o usuário cancelar). Sem previsão, pula.
@@ -217,7 +244,7 @@ async function checkRecurringAlerts(env, names) {
     const raw = await env.ALERTS_KV.get(name, 'json');
     if (!raw) return;
 
-    const { subscription, stopId, lineNumber, thresholdMinutes, days } = raw;
+    const { subscription, stopId, lineNumber, days } = raw;
     if (!shouldFireRecurring(days, raw.lastFiredDay ?? null)) return;
 
     try {
@@ -229,12 +256,9 @@ async function checkRecurringAlerts(env, names) {
       const mins = nextBusMinutes(data?.horarios);
       if (mins === null) return;
 
-      if (mins <= thresholdMinutes) {
-        const msg = mins === 0
-          ? `O baú ${lineNumber} está chegando AGORA no ponto ${stopId}!`
-          : `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId}!`;
-
-        const status = await sendPush(env, subscription, '🚍 Baú chegando!', msg, {
+      if (mins <= limiarEfetivo(raw)) {
+        const { title, body } = mensagemAlertaRecorrente(raw, mins);
+        const status = await sendPush(env, subscription, title, body, {
           url: `/?ponto=${stopId}&linha=${lineNumber}`,
         });
 
@@ -413,15 +437,19 @@ export default {
     if (url.pathname === '/ralerts' && request.method === 'POST') {
       try {
         if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
-        const { subscription, stopId, lineNumber, thresholdMinutes, days } = await request.json();
+        const { subscription, stopId, lineNumber, thresholdMinutes, days, walkMinutes } = await request.json();
         const daysOk = Array.isArray(days) && days.length > 0
           && days.every(d => Number.isInteger(d) && d >= 0 && d <= 6);
-        if (!subscription || !stopId || !lineNumber || !thresholdMinutes || !daysOk) {
+        // Tempo a pé ("hora de sair"): opcional, de 1 a 60 min.
+        const walkOk = walkMinutes === undefined || walkMinutes === null
+          || (Number.isInteger(walkMinutes) && walkMinutes >= 1 && walkMinutes <= 60);
+        if (!subscription || !stopId || !lineNumber || !thresholdMinutes || !daysOk || !walkOk) {
           return json({ erro: 'Dados incompletos' }, 400);
         }
         const key = `ralert:${stopId}:${lineNumber}:${Date.now()}`;
         await env.ALERTS_KV.put(key, JSON.stringify({
           subscription, stopId, lineNumber, thresholdMinutes, days, lastFiredDay: null,
+          ...(walkMinutes ? { walkMinutes } : {}),
         }));
         return json({ ok: true, key });
       } catch (err) {
