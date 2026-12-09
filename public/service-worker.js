@@ -124,7 +124,7 @@ self.addEventListener('push', (event) => {
       if (appAberto) return;
 
       // Mensagem genérica — usada quando não há payload (ou ele falha)
-      let title = '🚍 Baú chegando!';
+      let title = 'Baú chegando!';
       let body = 'Seu ônibus está chegando! Abra o app para ver.';
       let url = '/';
 
