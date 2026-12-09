@@ -195,7 +195,7 @@ async function checkOneShotAlerts(env, names) {
           ? `O baú ${lineNumber} está chegando AGORA no ponto ${stopId}!`
           : `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId}!`;
 
-        const status = await sendPush(env, subscription, '🚍 Baú chegando!', msg, {
+        const status = await sendPush(env, subscription, 'Baú chegando!', msg, {
           url: `/?ponto=${stopId}&linha=${lineNumber}`,
         });
 
@@ -232,8 +232,8 @@ export function mensagemAlertaRecorrente(alerta, mins) {
     if (mins === 0) return { title: 'Hora de sair!', body: `O baú ${lineNumber} está chegando AGORA no ponto ${stopId} — saia já!` };
     return { title: 'Hora de sair!', body: `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId} — você leva ~${walk} min a pé.` };
   }
-  if (mins === 0) return { title: '🚍 Baú chegando!', body: `O baú ${lineNumber} está chegando AGORA no ponto ${stopId}!` };
-  return { title: '🚍 Baú chegando!', body: `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId}!` };
+  if (mins === 0) return { title: 'Baú chegando!', body: `O baú ${lineNumber} está chegando AGORA no ponto ${stopId}!` };
+  return { title: 'Baú chegando!', body: `O baú ${lineNumber} chega em ${mins} min no ponto ${stopId}!` };
 }
 
 // Alertas recorrentes: disparam no máximo 1x por dia, só nos dias da
