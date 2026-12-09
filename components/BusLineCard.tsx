@@ -14,6 +14,7 @@ import {
   subscribeCrowd, getCrowdVersion, getCrowd, ensureCrowd, crowdLabel, canReportCrowd, markReportedCrowd,
 } from '../utils/crowdStore';
 import { trackEvent } from '../utils/analytics';
+import NaoPassouRow from './NaoPassouRow';
 
 const CONF_LABEL = { alta: 'alta', media: 'média', baixa: 'baixa' } as const;
 const CONF_DOTS = { alta: 3, media: 2, baixa: 1 } as const;
@@ -286,6 +287,7 @@ const BusLineCard = memo(({
       </div>
       {insight && <PredictionBadge insight={insight} subtextClass={theme.subtext} />}
       <CrowdRow cardKey={key} lineNumber={line.number} stopId={sId} subtextClass={theme.subtext} />
+      <NaoPassouRow cardKey={key} lineNumber={line.number} stopId={sId} subtextClass={theme.subtext} />
     </div>
   );
 });
