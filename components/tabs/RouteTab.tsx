@@ -5,6 +5,7 @@ import StopSearchAutocomplete from '../StopSearchAutocomplete';
 import RouteMap from '../RouteMap';
 import { useRoutePlanner, type OpcaoRotaViva } from '../../hooks/useRoutePlanner';
 import { GRAFO_INFO, formatarLinha, getPonto } from '../../utils/planejador';
+import { avaliarIntegracao, formatarTarifa } from '../../utils/tarifa';
 
 interface RouteTabProps {
   theme: ThemeTokens;
@@ -252,6 +253,18 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
                     Troca para a {formatarLinha(opcao.linhas[1])}: {esperaTexto(opcao.trocaEsperaMin)}
                   </p>
                 )}
+                {(() => {
+                  const integ = avaliarIntegracao(opcao);
+                  return (
+                    <p className={`text-[11px] font-bold ${theme.subtext}`}>
+                      Tarifa {formatarTarifa()} · {integ.precisaIntegrar
+                        ? integ.cabeNaJanela
+                          ? 'baldeação dentro da janela de 2h30 (Cartão Fácil)'
+                          : 'baldeação fora da janela de 2h30 — pode custar outra passagem (estimativa)'
+                        : 'viagem direta, uma só passagem'}
+                    </p>
+                  );
+                })()}
               </div>
 
               <p className="mt-3 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-yellow-400">
