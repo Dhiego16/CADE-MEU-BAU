@@ -4,6 +4,7 @@ import { haptic } from '../../utils';
 import MiniMap from '../MiniMap';
 import PONTOS_DATA from '../../pontos.json';
 import { loadLeaflet } from '../../utils/leaflet';
+import { BulbIcon, LinkIcon, PinIcon, SearchIcon, SignalIcon, WalkingIcon } from '../icons';
 
 interface MiniMapConfig {
   key: string;
@@ -256,14 +257,14 @@ const MapTab: React.FC<MapTabProps> = ({
             style={{ animation: 'slideUp 0.3s ease-out' }}
           >
             <div className="text-center space-y-3">
-              <span className="text-4xl">🗺️</span>
+              <img src="/mapa.png" alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
               <p className="font-black text-base uppercase tracking-tight text-white leading-tight">Mapa de Pontos</p>
               <p className={`text-sm ${theme.subtext} leading-relaxed`}>
                 Toque em qualquer marcador no mapa para ver as linhas que passam naquele ponto.
               </p>
               <div className="bg-yellow-400/10 border border-yellow-400/20 rounded-2xl px-4 py-3">
-                <p className="text-[11px] font-bold text-yellow-400 leading-relaxed">
-                  💡 Use o ícone de lupa no painel para abrir o ponto diretamente na busca!
+                <p className="text-[11px] font-bold text-yellow-400 leading-relaxed inline-flex items-start gap-1.5">
+                  <BulbIcon size={14} className="shrink-0 mt-0.5" /> Use o ícone de lupa no painel para abrir o ponto diretamente na busca!
                 </p>
               </div>
             </div>
@@ -280,10 +281,10 @@ const MapTab: React.FC<MapTabProps> = ({
       {/* Location error */}
       {locationError && (
         <div
-          className="absolute top-3 left-3 right-3 z-[1000] border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 px-4 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest"
+          className="absolute top-3 left-3 right-3 z-[1000] border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 px-4 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
           style={{ backdropFilter: 'blur(8px)' }}
         >
-          📍 Localização negada — mostrando Senador Canedo
+          <PinIcon size={12} className="shrink-0" /> Localização negada — mostrando Senador Canedo
         </div>
       )}
 
@@ -308,24 +309,24 @@ const MapTab: React.FC<MapTabProps> = ({
 
           <div className="flex items-start justify-between px-5 pt-2 pb-3 shrink-0">
             <div className="flex-1 min-w-0">
-              <p className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext}`}>📍 Ponto selecionado</p>
+              <p className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} flex items-center gap-1`}><PinIcon size={10} /> Ponto selecionado</p>
               <div className="flex items-center gap-2 mt-1">
                 <p className="font-black text-base text-yellow-400 truncate">{selectedStop.nome}</p>
                 <button
                   onClick={() => onGoToSearch(selectedStop.id)}
-                  className="shrink-0 p-1.5 rounded-xl bg-yellow-400/15 border border-yellow-400/30 active:scale-95 transition-all"
+                  className="shrink-0 p-1.5 rounded-xl bg-yellow-400/15 border border-yellow-400/30 active:scale-95 transition-all flex items-center justify-center text-yellow-400"
                   aria-label="Buscar este ponto"
-                >🔍</button>
+                ><SearchIcon size={16} /></button>
                 <button
                   onClick={() => onShareStop(selectedStop.id, selectedStop.nome)}
-                  className="shrink-0 p-1.5 rounded-xl bg-white/5 border border-white/10 active:scale-95 transition-all"
+                  className="shrink-0 p-1.5 rounded-xl bg-white/5 border border-white/10 active:scale-95 transition-all flex items-center justify-center"
                   aria-label="Compartilhar ponto"
-                >🔗</button>
+                ><LinkIcon size={16} /></button>
               </div>
               <div className="flex items-center gap-3 mt-0.5">
                 <p className={`text-[10px] font-bold ${theme.subtext}`}>Nº {selectedStop.id}</p>
                 {walkingMinutes !== null && (
-                  <p className="text-[9px] font-black text-emerald-400">🚶 ~{walkingMinutes} min a pé</p>
+                  <p className="text-[9px] font-black text-emerald-400 flex items-center gap-1"><WalkingIcon size={12} /> ~{walkingMinutes} min a pé</p>
                 )}
               </div>
             </div>
@@ -358,7 +359,7 @@ const MapTab: React.FC<MapTabProps> = ({
 
             {stopLinesError && !stopLinesLoading && (
               <div className="border border-red-500/30 bg-red-500/10 rounded-2xl px-4 py-3 flex items-center gap-3">
-                <span className="text-lg shrink-0">📡</span>
+                <span className="shrink-0 text-red-400 flex items-center"><SignalIcon size={20} /></span>
                 <div>
                   <p className="text-[10px] font-black text-red-400 uppercase tracking-widest">
                     {stopLinesError === 'offline' ? 'Sem conexão' : 'Nenhuma linha encontrada'}
