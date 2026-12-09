@@ -26,7 +26,11 @@ export function fakeDb() {
         .filter(k => k.startsWith(`${col}/`))
         .map(path => ({ col, id: path.slice(col.length + 1), path })),
     }),
-    getAll: async (...refs) => refs.map(snap),
+    // Como o Firestore de verdade: getAll() sem argumento é erro, não lista vazia.
+    getAll: async (...refs) => {
+      if (refs.length === 0) throw new Error('Function "Firestore.getAll()" requires at least 1 argument.');
+      return refs.map(snap);
+    },
     runTransaction: async (fn) => fn({
       get: async (r) => snap(r),
       set: (r, data) => { store.set(r.path, data); },
