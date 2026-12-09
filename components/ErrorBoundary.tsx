@@ -41,7 +41,7 @@ class ErrorBoundary extends Component<Props, State> {
       <div className="h-screen w-screen bg-black flex flex-col items-center justify-center p-8 text-center">
         {/* Ícone */}
         <div className="w-24 h-24 bg-red-500/10 border border-red-500/30 rounded-[2rem] flex items-center justify-center mb-6">
-          <span className="text-5xl">🚨</span>
+          <img src="/alerta.png" alt="" style={{ width: 48, height: 48, objectFit: 'contain' }} />
         </div>
 
         {/* Título */}
