@@ -6,6 +6,7 @@ import RouteMap from '../RouteMap';
 import { useRoutePlanner, type OpcaoRotaViva } from '../../hooks/useRoutePlanner';
 import { GRAFO_INFO, formatarLinha, getPonto } from '../../utils/planejador';
 import { avaliarIntegracao, formatarTarifa } from '../../utils/tarifa';
+import { PinIcon, WalkingIcon } from '../icons';
 
 interface RouteTabProps {
   theme: ThemeTokens;
@@ -104,9 +105,9 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
             <button
               onClick={planner.usarMinhaLocalizacao}
               disabled={locStatus === 'buscando'}
-              className="mt-2 text-[10px] font-black uppercase tracking-widest text-yellow-400 underline disabled:opacity-50"
+              className="mt-2 text-[10px] font-black uppercase tracking-widest text-yellow-400 underline disabled:opacity-50 inline-flex items-center gap-1"
             >
-              {locStatus === 'buscando' ? 'Buscando sua localização...' : '📍 Usar minha localização'}
+              {locStatus === 'buscando' ? 'Buscando sua localização...' : <><PinIcon size={12} /> Usar minha localização</>}
             </button>
             {locStatus === 'negado' && (
               <p className={`text-[10px] font-bold ${theme.subtext} mt-1`}>
@@ -231,17 +232,17 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
               </div>
 
               <div className={`mt-3 text-[12px] font-bold ${theme.text} leading-relaxed`}>
-                <p>🚌 {nomePonto(opcao.embarque.id)}</p>
+                <p className="flex items-center gap-1.5"><img src="/bau.svg" alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} /> {nomePonto(opcao.embarque.id)}</p>
                 {opcao.baldeacao && (
                   <p className="pl-5 text-yellow-400">↓ troca em {nomePonto(opcao.baldeacao.id)}</p>
                 )}
-                <p>📍 {nomePonto(opcao.desembarque.id)}</p>
+                <p className="flex items-center gap-1.5"><img src="/ponto.png" alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> {nomePonto(opcao.desembarque.id)}</p>
               </div>
 
               <div className={`mt-2 pt-2 border-t ${lightTheme ? 'border-gray-100' : 'border-white/5'} flex flex-col gap-1`}>
                 {opcao.caminhadaMin > 0 && (
-                  <p className={`text-[11px] font-bold ${theme.subtext}`}>
-                    🚶 ~{opcao.caminhadaMin} min a pé até o ponto
+                  <p className={`text-[11px] font-bold ${theme.subtext} flex items-center gap-1`}>
+                    <WalkingIcon size={12} /> ~{opcao.caminhadaMin} min a pé até o ponto
                   </p>
                 )}
                 <p className={`text-[11px] font-bold ${theme.subtext}`}>
