@@ -75,11 +75,14 @@ export async function unregisterAlert(key: string): Promise<void> {
 // Alerta recorrente ("todo dia"): vive no Worker até o usuário cancelar
 // (sem expiração) e dispara no máximo 1x por dia, nos dias escolhidos
 // (days: 0=domingo .. 6=sábado).
+// walkMinutes: tempo a pé até o ponto — quando informado, o alerta vira
+// "hora de sair" e dispara quando o ETA fica menor ou igual a ele.
 export async function registerRecurringAlert(
   stopId: string,
   lineNumber: string,
   thresholdMinutes: number,
-  days: number[]
+  days: number[],
+  walkMinutes: number = 0
 ): Promise<{ ok: boolean; key?: string; error?: string }> {
   try {
     const permission = await Notification.requestPermission();
@@ -97,6 +100,7 @@ export async function registerRecurringAlert(
         lineNumber,
         thresholdMinutes,
         days,
+        ...(walkMinutes > 0 ? { walkMinutes } : {}),
       }),
     });
 
