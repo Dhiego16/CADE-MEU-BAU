@@ -22,6 +22,9 @@ export function fakeDb() {
           store.set(r.path, opts?.merge ? mergeDeep(store.get(r.path) ?? {}, data) : data);
         },
       }),
+      listDocuments: async () => [...store.keys()]
+        .filter(k => k.startsWith(`${col}/`))
+        .map(path => ({ col, id: path.slice(col.length + 1), path })),
     }),
     getAll: async (...refs) => refs.map(snap),
     runTransaction: async (fn) => fn({
