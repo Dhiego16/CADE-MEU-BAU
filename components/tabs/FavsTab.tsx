@@ -12,6 +12,7 @@ import CloudSyncCard from '../CloudSyncCard';
 import VanishedBusCard from '../VanishedBusCard';
 import { VanishedBus } from '../../utils/vanishedBuses';
 import { CloudSync } from '../../hooks/useCloudSync';
+import { ChatIcon, LinkIcon } from '../icons';
 
 interface FavsTabProps {
   routines: RoutineItem[];
@@ -99,7 +100,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
       <div className="relative px-1">
         <input
           type="text"
-          placeholder="🔍 Filtrar por destino ou linha..."
+          placeholder="Filtrar por destino ou linha..."
           value={destFilter}
           onChange={e => onDestFilterChange(e.target.value)}
           className={`w-full ${theme.input} border rounded-2xl px-4 py-3 font-black outline-none focus:border-yellow-400 transition-all text-sm`}
@@ -129,15 +130,15 @@ const FavsTab: React.FC<FavsTabProps> = ({
     {!isFavoritesLoading && sortByPriority(Object.entries(groupedFavLines), priorityStop).map(([pontoId, lines]) => (
       <div key={pontoId} className="space-y-3">
         <div className="flex items-center gap-2 px-1 pt-2">
-          📍
+          <img src="/ponto.png" alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
           <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>Ponto {pontoId}</span>
           <div className={`flex-1 h-px ${theme.divider}`} />
           <button
             onClick={() => onShareStop(pontoId, `Ponto ${pontoId}`)}
-            className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} opacity-50 active:opacity-100 transition-opacity`}
+            className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} opacity-50 active:opacity-100 transition-opacity inline-flex items-center`}
             aria-label="Compartilhar ponto"
           >
-            🔗
+            <LinkIcon size={12} />
           </button>
         </div>
         {lines.map((line, i) => {
@@ -191,7 +192,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
       onClick={() => haptic(30)}
       className={`flex items-center justify-center gap-2 w-full py-4 rounded-2xl border ${lightTheme ? 'border-gray-200 text-gray-400' : 'border-white/5 text-slate-600'} transition-all font-black text-[10px] uppercase tracking-widest`}
     >
-      💬 Algo errado? Me avisa
+      <ChatIcon size={14} /> Algo errado? Me avisa
     </a>
   </div>
 );
