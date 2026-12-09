@@ -216,7 +216,7 @@ export function useTripMode(onSendNotification?: (title: string, body: string) =
       if (!notifiedRef.current.has(key) && (secs ?? 0) <= t && (secs ?? 0) > t - 30) {
         notifiedRef.current.add(key);
         const label = t >= 60 ? `${Math.round(t / 60)} min` : `${t}s`;
-        onSendNotification?.('🚍 Baú chegando!', `Linha ${target.lineNumber} chega em ~${label} no ponto ${target.stopId}!`);
+        onSendNotification?.('Baú chegando!', `Linha ${target.lineNumber} chega em ~${label} no ponto ${target.stopId}!`);
         haptic([100, 50, 100]);
       }
     }
