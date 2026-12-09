@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { brasiliaParts, shouldFireRecurring, nextBusMinutes } from '../worker/cade-meu-bau-alerts.js';
+import {
+  brasiliaParts, shouldFireRecurring, nextBusMinutes,
+  limiarEfetivo, mensagemAlertaRecorrente,
+} from '../worker/cade-meu-bau-alerts.js';
 
 // Decisão de disparo do alerta recorrente ("todo dia").
 // 2026-12-06 foi um domingo — as datas fixas abaixo usam isso.
@@ -63,4 +66,41 @@ test('nextBusMinutes: "agora" vale 0 e minutos são extraídos', () => {
   assert.equal(nextBusMinutes([{ proximo: '12 min' }]), 12);
   assert.equal(nextBusMinutes([{ proximo: '5' }]), 5);
   assert.equal(nextBusMinutes([{ proximo: 'sem número' }]), null);
+});
+
+// --- limiarEfetivo: "hora de sair" usa o tempo a pé ---
+
+test('limiarEfetivo: sem caminhada vale o limiar em minutos', () => {
+  assert.equal(limiarEfetivo({ thresholdMinutes: 10 }), 10);
+  assert.equal(limiarEfetivo({ thresholdMinutes: 5, walkMinutes: 0 }), 5);
+  assert.equal(limiarEfetivo({ thresholdMinutes: 5, walkMinutes: null }), 5);
+});
+
+test('limiarEfetivo: com caminhada dispara quando o ETA fica menor ou igual a ela', () => {
+  assert.equal(limiarEfetivo({ thresholdMinutes: 5, walkMinutes: 12 }), 12);
+  assert.equal(limiarEfetivo({ thresholdMinutes: 15, walkMinutes: 8 }), 8);
+});
+
+// --- mensagemAlertaRecorrente: "hora de sair" vs aviso normal ---
+
+test('mensagemAlertaRecorrente: sem caminhada mantém o aviso de sempre', () => {
+  assert.deepEqual(
+    mensagemAlertaRecorrente({ lineNumber: '328', stopId: '31700', thresholdMinutes: 10 }, 8),
+    { title: '🚍 Baú chegando!', body: 'O baú 328 chega em 8 min no ponto 31700!' },
+  );
+  assert.deepEqual(
+    mensagemAlertaRecorrente({ lineNumber: '328', stopId: '31700', thresholdMinutes: 10 }, 0),
+    { title: '🚍 Baú chegando!', body: 'O baú 328 está chegando AGORA no ponto 31700!' },
+  );
+});
+
+test('mensagemAlertaRecorrente: com caminhada o aviso é "hora de sair"', () => {
+  assert.deepEqual(
+    mensagemAlertaRecorrente({ lineNumber: '328', stopId: '31700', thresholdMinutes: 10, walkMinutes: 12 }, 11),
+    { title: 'Hora de sair!', body: 'O baú 328 chega em 11 min no ponto 31700 — você leva ~12 min a pé.' },
+  );
+  assert.deepEqual(
+    mensagemAlertaRecorrente({ lineNumber: '328', stopId: '31700', thresholdMinutes: 10, walkMinutes: 12 }, 0),
+    { title: 'Hora de sair!', body: 'O baú 328 está chegando AGORA no ponto 31700 — saia já!' },
+  );
 });
