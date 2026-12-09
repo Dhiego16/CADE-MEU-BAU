@@ -87,7 +87,7 @@ export function useNotifications() {
 
     // Confirmação imediata
     await sendNotification(
-      '🚍 Alerta configurado!',
+      'Alerta configurado!',
       `Você será avisado quando o baú estiver a ${minutes} min — mesmo com o app fechado.`
     );
 
@@ -121,7 +121,7 @@ export function useNotifications() {
         const msg = isNow
           ? `O baú ${line.number} está chegando AGORA no ponto ${line.stopSource}!`
           : `O baú ${line.number} chega em ${mins} min no ponto ${line.stopSource}!`;
-        await sendNotification('🚍 Baú chegando!', msg);
+        await sendNotification('Baú chegando!', msg);
         haptic([100, 50, 100]);
         removeAlert(key);
       }
