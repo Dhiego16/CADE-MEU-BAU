@@ -87,6 +87,18 @@ test('POST sem evento válido dá 400', async () => {
   assert.equal((await post(h, 'não é json')).statusCode, 400);
 });
 
+test('aggregate conta nao_passou_report por linha e ponto', () => {
+  const { counts, valid } = aggregate([
+    { e: 'nao_passou_report', p: { line: '328', stop: '31700' } },
+    { e: 'nao_passou_report', p: { line: '328', stop: '31700' } },
+    { e: 'nao_passou_report', p: { line: '283', stop: '31700' } },
+  ]);
+  assert.equal(valid, 3);
+  assert.deepEqual(counts.eventos, { nao_passou_report: 3 });
+  assert.deepEqual(counts.linhas, { '328': 2, '283': 1 });
+  assert.deepEqual(counts.pontos, { '31700': 3 });
+});
+
 test('GET exige a chave e devolve totais e rankings', async () => {
   process.env.EVENTOS_KEY = 'segredo-bem-longo';
   const db = fakeDb();
