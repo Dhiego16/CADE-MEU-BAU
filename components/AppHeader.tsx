@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { haptic } from '../utils';
+import { MoonIcon, SignalIcon, SunIcon, WarningIcon } from './icons';
 
 interface AppHeaderProps {
   theme: ThemeTokens;
@@ -113,7 +114,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full text-lg transition-transform active:scale-90 ${textColor}`}
             aria-label="Alternar tema"
           >
-            {lightTheme ? '🌙' : '☀️'}
+            {lightTheme ? <MoonIcon size={20} /> : <SunIcon size={20} />}
           </button>
         </div>
       </div>
@@ -130,10 +131,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             animation: 'slideUp 0.3s ease-out',
           }}
         >
-          <span className="text-[10px] font-black uppercase tracking-widest text-white animate-pulse">
+          <span className="text-[10px] font-black uppercase tracking-widest text-white animate-pulse inline-flex items-center gap-1.5">
             {!isOnline
-              ? '📡 Sem conexão — os dados podem estar desatualizados'
-              : '⚠️ Previsões indisponíveis agora — mostrando o último resultado'}
+              ? <><SignalIcon size={11} /> Sem conexão — os dados podem estar desatualizados</>
+              : <><WarningIcon size={11} /> Previsões indisponíveis agora — mostrando o último resultado</>}
           </span>
         </div>
       )}
