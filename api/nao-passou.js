@@ -100,6 +100,11 @@ export function makeHandler(getDb) {
     if (req.method === 'GET' && req.query?.hoje === '1') {
       try {
         const refs = (await db.collection('nao_passou').listDocuments()).slice(0, MAX_DOCS_SCAN);
+        // Firestore.getAll() exige ao menos 1 argumento: coleção vazia volta direto.
+        if (refs.length === 0) {
+          res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+          return res.json({ linhas: [] });
+        }
         const snaps = await db.getAll(...refs);
         const keyDocs = snaps
           .map((snap, i) => {
