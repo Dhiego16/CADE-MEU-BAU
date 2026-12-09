@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { BusLine, RoutineItem, ThemeTokens } from '../types';
 import { haptic } from '../utils';
 import { DepartureStatus } from '../hooks/useRoutineTracking';
+import { CheckIcon, ClockIcon, RunnerIcon, WarningIcon } from './icons';
 
 interface RoutineCardProps {
   routine: RoutineItem;
@@ -18,11 +19,11 @@ interface RoutineCardProps {
   onStartTrip: (line: BusLine) => void;
 }
 
-const STATUS_CONFIG: Record<DepartureStatus, { icon: string; text: string; color: string }> = {
-  unknown: { icon: '📍', text: '', color: '' },
-  plenty:  { icon: '✅', text: 'Dá tempo tranquilo', color: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' },
-  go_now:  { icon: '🏃', text: 'Sai agora!',          color: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400' },
-  risky:   { icon: '⚠️', text: 'Bem apertado, pode perder', color: 'border-red-500/30 bg-red-500/10 text-red-400' },
+const STATUS_CONFIG: Record<DepartureStatus, { icon: ReactNode; text: string; color: string }> = {
+  unknown: { icon: null, text: '', color: '' },
+  plenty:  { icon: <CheckIcon size={20} />, text: 'Dá tempo tranquilo', color: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400' },
+  go_now:  { icon: <RunnerIcon size={20} />, text: 'Sai agora!',          color: 'border-yellow-500/30 bg-yellow-500/10 text-yellow-400' },
+  risky:   { icon: <WarningIcon size={20} />, text: 'Bem apertado, pode perder', color: 'border-red-500/30 bg-red-500/10 text-red-400' },
 };
 
 const RoutineCard: React.FC<RoutineCardProps> = ({
@@ -54,8 +55,8 @@ const RoutineCard: React.FC<RoutineCardProps> = ({
       <div className="absolute top-0 right-0 w-32 h-32 bg-yellow-400/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="flex items-center justify-between relative">
-        <p className="text-[9px] font-black uppercase tracking-[0.3em] text-yellow-400">
-          🕒 Seu trajeto agora
+        <p className="text-[9px] font-black uppercase tracking-[0.3em] text-yellow-400 flex items-center gap-1.5">
+          <ClockIcon size={12} /> Seu trajeto agora
         </p>
         <span className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext}`}>
           {routine.startTime}–{routine.endTime}
@@ -104,7 +105,7 @@ const RoutineCard: React.FC<RoutineCardProps> = ({
         </div>
       ) : (
         <div className={`border rounded-2xl px-4 py-3 flex items-center gap-3 ${status.color}`}>
-          <span className="text-lg shrink-0">{status.icon}</span>
+          <span className="shrink-0 flex items-center">{status.icon}</span>
           <div className="flex-1 min-w-0">
             <p className="font-black text-[11px] uppercase tracking-widest">{status.text}</p>
             <p className="text-[9px] font-bold opacity-80 mt-0.5">
