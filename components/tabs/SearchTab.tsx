@@ -13,6 +13,7 @@ import SaldoBaixoAviso from '../SaldoBaixoAviso';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import ProblemLinesPanel from '../ProblemLinesPanel';
+import NatalDoBemPanel from '../NatalDoBemPanel';
 import { VanishedBus } from '../../utils/vanishedBuses';
 import { BanIcon, ChatIcon, CompassIcon, PinIcon, SearchIcon, SignalIcon } from '../icons';
 
@@ -73,6 +74,8 @@ interface SearchTabProps {
   onDestFilterChange: (val: string) => void;
   onSearch: () => void;
   onReplayTour?: () => void;
+  /** Busca ao vivo de uma linha especial (ex.: Natal do Bem) num ponto confirmado. */
+  onNatalDoBemSearch?: (stopId: string, linha: string) => void;
   onHistorySearch: (id: string) => void;
   onNearbyStopSearch: (id: string) => void;
   onRequestLocation: () => void;
@@ -124,7 +127,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
   lightTheme, theme, cardProps, parseTime, getStopCoords, selectedStop,
   nearbyStops, locationStatus, favoritoSaldo,
   onStopIdChange, onLineFilterChange, onDestFilterChange,
-  onSearch, onReplayTour, onHistorySearch, onNearbyStopSearch, onRequestLocation,
+  onSearch, onReplayTour, onNatalDoBemSearch, onHistorySearch, onNearbyStopSearch, onRequestLocation,
   onToggleMiniMap, onCloseMiniMap,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') onSearch(); };
@@ -271,6 +274,9 @@ const SearchTab: React.FC<SearchTabProps> = ({
 
       {/* ── Linhas com problema hoje (só aparece quando há relatos) ─────── */}
       <ProblemLinesPanel theme={theme} />
+
+      {/* ── Natal do Bem (só aparece enquanto o evento está em operação) ── */}
+      <NatalDoBemPanel theme={theme} onVerHorarios={onNatalDoBemSearch} />
 
       {/* ── Seção de pontos próximos ────────────────────────────────────────── */}
       {showNearbySection && (
