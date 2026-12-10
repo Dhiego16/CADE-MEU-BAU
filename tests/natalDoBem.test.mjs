@@ -7,39 +7,56 @@ import {
   NATAL_DO_BEM_TARIFA,
   NATAL_DO_BEM_HORARIO_DIAS_UTEIS,
   NATAL_DO_BEM_HORARIO_FIM_SEMANA,
+  NATAL_DO_BEM_HORARIO_989_DIAS_UTEIS,
+  NATAL_DO_BEM_HORARIO_989_FIM_SEMANA,
   NATAL_DO_BEM_INTERVALO_DIAS_UTEIS_MIN,
   NATAL_DO_BEM_INTERVALO_FIM_SEMANA_MIN,
   isNatalDoBemAtivo,
   janelaNatalDoBemHoje,
+  janelaNatalDoBemHojeLinha,
 } from '../utils/natalDoBem.ts';
 
 // Datas com offset explícito de Brasília para não depender do fuso da máquina.
 // 2026-11-13 é sexta (1º dia); 2027-01-03 é domingo (último dia).
 
-test('dados oficiais: 990 e 991 com trajetos, embarque e tarifa de R$ 4,30', () => {
-  assert.equal(NATAL_DO_BEM_LINHAS.length, 2);
+test('dados oficiais: 989 gratuita, 990 e 991 com trajetos, embarque e tarifa de R$ 4,30', () => {
+  assert.equal(NATAL_DO_BEM_LINHAS.length, 3);
+  const l989 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '989');
   const l990 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '990');
   const l991 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '991');
-  assert.ok(l990 && l991);
+  assert.ok(l989 && l990 && l991);
+  assert.equal(l989.nome, 'T. Praça da Bíblia / Praça Cívica / Oscar Niemeyer');
+  assert.equal(l989.gratuita, true);
+  assert.equal(l989.embarque, 'Praça Cívica — ao lado do ponto do BRT nº 1401, Rua 82 (anel interno), abrigo provisório');
   assert.equal(l990.nome, 'T. Praça da Bíblia / Praça Cívica / Oscar Niemeyer');
+  assert.equal(l990.gratuita, false);
   assert.equal(l990.embarque, 'Plataforma A do Terminal Praça da Bíblia');
   assert.equal(l991.nome, 'T. Isidória / Flamboyant / Oscar Niemeyer');
+  assert.equal(l991.gratuita, false);
   assert.equal(l991.embarque, 'Plataforma B do Terminal Isidória');
   assert.equal(NATAL_DO_BEM_TARIFA, 4.30);
   assert.equal(NATAL_DO_BEM_INICIO, '2026-11-13');
   assert.equal(NATAL_DO_BEM_FIM, '2027-01-03');
 });
 
-test('horários oficiais: ter–sex 18h–23h; sáb/dom/feriados 16h–00h; intervalos RMTC', () => {
+test('horários oficiais: 990/991 ter–sex 18h–23h e 989 17h30–23h50; fins de semana', () => {
   assert.equal(NATAL_DO_BEM_HORARIO_DIAS_UTEIS, '18h às 23h');
   assert.equal(NATAL_DO_BEM_HORARIO_FIM_SEMANA, '16h à meia-noite');
+  assert.equal(NATAL_DO_BEM_HORARIO_989_DIAS_UTEIS, '17h30 às 23h50');
+  assert.equal(NATAL_DO_BEM_HORARIO_989_FIM_SEMANA, '16h às 23h50');
   assert.equal(NATAL_DO_BEM_INTERVALO_DIAS_UTEIS_MIN, 60);
   assert.equal(NATAL_DO_BEM_INTERVALO_FIM_SEMANA_MIN, 40);
+  const l989 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '989');
+  // A RMTC não publica Tabela de Frequência da 989: sem intervalo inventado.
+  assert.equal(l989.intervaloDiasUteisMin, null);
+  assert.equal(l989.intervaloFimSemanaMin, null);
 });
 
-test('ponto de busca ao vivo: 991 tem ponto confirmado; 990 não tem (sem dado inventado)', () => {
+test('ponto de busca ao vivo: 989 e 991 têm ponto confirmado; 990 não tem (sem dado inventado)', () => {
+  const l989 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '989');
   const l990 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '990');
   const l991 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '991');
+  assert.equal(l989.pontoBusca, '1401');
   assert.equal(l991.pontoBusca, '01417');
   assert.equal(l990.pontoBusca, null);
 });
@@ -66,4 +83,20 @@ test('janelaNatalDoBemHoje: exceções do evento (21/12 abre; 24/12 17h–21h; 3
   assert.equal(janelaNatalDoBemHoje(new Date('2026-12-24T12:00:00-03:00')), 'Hoje: 17h às 21h');
   // 2026-12-31 é quinta: espaço fechado, sem operação.
   assert.equal(janelaNatalDoBemHoje(new Date('2026-12-31T12:00:00-03:00')), 'Sem operação hoje');
+});
+
+test('janelaNatalDoBemHojeLinha: 989 usa as janelas próprias; 990 segue as pagas', () => {
+  const l989 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '989');
+  const l990 = NATAL_DO_BEM_LINHAS.find(l => l.numero === '990');
+  // Quinta 10/12: dia útil — 989 17h30–23h50, 990 18h–23h.
+  assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-10T12:00:00-03:00')), 'Hoje: 17h30 às 23h50');
+  assert.equal(janelaNatalDoBemHojeLinha(l990, new Date('2026-12-10T12:00:00-03:00')), 'Hoje: 18h às 23h');
+  // Sábado 12/12: fim de semana — 989 16h–23h50, 990 16h à meia-noite.
+  assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-12T12:00:00-03:00')), 'Hoje: 16h às 23h50');
+  assert.equal(janelaNatalDoBemHojeLinha(l990, new Date('2026-12-12T12:00:00-03:00')), 'Hoje: 16h à meia-noite');
+  // Segunda 21/12: abertura excepcional no horário habitual de cada linha.
+  assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-21T12:00:00-03:00')), 'Hoje: 17h30 às 23h50');
+  // 24/12: janela do evento para todas; 31/12: fechado para todas.
+  assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-24T12:00:00-03:00')), 'Hoje: 17h às 21h');
+  assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-31T12:00:00-03:00')), 'Sem operação hoje');
 });
