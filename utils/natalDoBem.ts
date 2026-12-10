@@ -24,6 +24,17 @@
 // edição 2026) e os intervalos da RMTC; a previsão ao vivo, quando houver
 // ônibus transmitindo, é a fonte final do horário do próximo ônibus.
 //
+// Exceções do evento (Agência Goiás, "Natal do Bem 2026 começa nesta
+// sexta-feira em Goiânia", seção "Natal do Bem – programação"):
+// https://agencia.go.gov.br/natal-do-bem-2026-comeca-nesta-sexta-feira-em-goiania/
+// - segunda 21/12/2026: abertura excepcional, no horário habitual;
+// - véspera de Natal 24/12: evento das 17h às 21h;
+// - 31/12: espaço fechado (sem evento).
+// As linhas 990/991 existem só para atender o evento, então a janela de
+// hoje segue essas exceções. Atenção: a RMTC/CMTC não publicou horário
+// específico das LINHAS para 24/12 — a janela de 17h às 21h é a do evento;
+// a previsão ao vivo é a fonte final nesse dia.
+//
 // Verificação ao vivo (2026-12-10, ~18h, quinta-feira):
 // - 991 aparece nas previsões da RMTC nos pontos 01417, 07675, 09121 e
 //   09742 (região do Flamboyant), nos dois sentidos — por isso o painel
@@ -102,12 +113,32 @@ export function isNatalDoBemAtivo(agora: Date = new Date()): boolean {
 }
 
 /**
+ * Exceções de funcionamento do evento (Agência Goiás, oficial):
+ * - 2026-12-21 (segunda): abertura excepcional, no horário habitual.
+ * - 2026-12-24 (quinta): evento das 17h às 21h.
+ * - 2026-12-31 (quinta): espaço fechado, sem evento.
+ */
+export const NATAL_DO_BEM_EXCECOES: Record<string, string> = {
+  '2026-12-21': NATAL_DO_BEM_HORARIO_DIAS_UTEIS,
+  '2026-12-24': '17h às 21h',
+};
+
+/** Dias sem operação por exceção do evento (31/12/2026: espaço fechado). */
+export const NATAL_DO_BEM_DIAS_FECHADOS = ['2026-12-31'];
+
+/**
  * Janela de operação de hoje, em Brasília: segunda-feira não há operação
- * (o evento funciona de terça a domingo); sábado e domingo usam a janela
- * de fim de semana; terça a sexta, a de dias úteis. Feriados seguem a
- * janela de fim de semana — o texto do painel já avisa isso.
+ * (o evento funciona de terça a domingo), exceto a abertura excepcional
+ * de 21/12; sábado e domingo usam a janela de fim de semana; terça a
+ * sexta, a de dias úteis; 24/12 segue o horário do evento (17h–21h) e
+ * 31/12 não há operação (espaço fechado). Feriados seguem a janela de
+ * fim de semana — o texto do painel já avisa isso.
  */
 export function janelaNatalDoBemHoje(agora: Date = new Date()): string {
+  const hoje = dataBrasilia(agora);
+  if (NATAL_DO_BEM_DIAS_FECHADOS.includes(hoje)) return 'Sem operação hoje';
+  const excecao = NATAL_DO_BEM_EXCECOES[hoje];
+  if (excecao) return `Hoje: ${excecao}`;
   const dia = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Sao_Paulo',
     weekday: 'short',
