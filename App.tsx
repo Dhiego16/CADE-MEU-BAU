@@ -773,6 +773,14 @@ const App: React.FC = () => {
             onLineFilterChange={setLineFilter}
             onDestFilterChange={setDestFilter}
             onSearch={() => { markSearchSource('manual'); handleSearch(); }}
+            onNatalDoBemSearch={(stopId, linha) => {
+              markSearchSource('manual');
+              setStopId(stopId);
+              setLineFilter(linha);
+              setDestFilter('');
+              handleSearch(stopId, linha);
+              haptic(40);
+            }}
             onReplayTour={() => { setTourStep(0); setActiveTab('search'); setShowTour(true); }}
             onHistorySearch={(id) => { markSearchSource('history'); setStopId(id); handleSearch(id); }}
             onToggleMiniMap={toggleMiniMap}
