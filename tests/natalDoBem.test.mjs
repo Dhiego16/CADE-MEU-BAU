@@ -58,3 +58,12 @@ test('janelaNatalDoBemHoje: segunda sem operação; quinta dia útil; sábado fi
   assert.equal(janelaNatalDoBemHoje(new Date('2026-12-12T12:00:00-03:00')), 'Hoje: 16h à meia-noite');
   assert.equal(janelaNatalDoBemHoje(new Date('2026-12-13T12:00:00-03:00')), 'Hoje: 16h à meia-noite');
 });
+
+test('janelaNatalDoBemHoje: exceções do evento (21/12 abre; 24/12 17h–21h; 31/12 fechado)', () => {
+  // 2026-12-21 é segunda: abertura excepcional no horário habitual.
+  assert.equal(janelaNatalDoBemHoje(new Date('2026-12-21T12:00:00-03:00')), 'Hoje: 18h às 23h');
+  // 2026-12-24 é quinta: evento das 17h às 21h.
+  assert.equal(janelaNatalDoBemHoje(new Date('2026-12-24T12:00:00-03:00')), 'Hoje: 17h às 21h');
+  // 2026-12-31 é quinta: espaço fechado, sem operação.
+  assert.equal(janelaNatalDoBemHoje(new Date('2026-12-31T12:00:00-03:00')), 'Sem operação hoje');
+});
