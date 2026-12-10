@@ -12,6 +12,21 @@
 //     Plataforma B do Terminal Isidória.
 //   - ter–sex 18h–23h; sáb, dom e feriados 16h–00h; tarifa R$ 4,30;
 //     operação de 13/11/2026 a 03/01/2027, de terça a domingo + feriados.
+// - Linha gratuita 989 (mesmo artigo "Veja como chegar", seção
+//   "Transporte gratuito"):
+//   - 989: T. Praça da Bíblia / Praça Cívica / Oscar Niemeyer; GRATUITA;
+//     ter–sex 17h30–23h50; sáb, dom e feriados 16h–23h50; viagem direta,
+//     sem paradas para embarque/desembarque no trajeto.
+//   - Embarque: ao lado do ponto do BRT nº 1401, na Rua 82, no anel
+//     interno da Praça Cívica, em abrigo provisório; entrada pela porta
+//     traseira, sem cobrança de tarifa.
+//   - A RMTC NÃO tem Tabela de Frequência da 989 (a página 989.html
+//     devolve 404, checado em 2026-12-10) — por isso a 989 não publica
+//     intervalo entre partidas neste app: nenhum intervalo foi confirmado.
+//   - O mesmo artigo cita outra rota gratuita, iniciativa do Flamboyant
+//     Shopping Center, com embarque no shopping e destino ao CCON — sem
+//     número de linha nem horários publicados. Ela aparece no painel só
+//     como nota, não como linha.
 // - Tabela de Frequência da RMTC (rmtcgoiania.com.br, lida em 2026-12-10):
 //   990 e 991 com primeira partida 18:00 e última 23:00 (dia útil),
 //   23:50 (sábado) e 23:30 (domingo/feriado); intervalo de 60 min em dias
@@ -39,6 +54,10 @@
 // - 991 aparece nas previsões da RMTC nos pontos 01417, 07675, 09121 e
 //   09742 (região do Flamboyant), nos dois sentidos — por isso o painel
 //   oferece "Ver horários ao vivo" para a 991 no ponto 01417.
+// - 989 aparece ao vivo no ponto 1401 (Praça Cívica): 989 → OSCAR
+//   NIEMEYER, 6 min, seguinte 36 min (checado 2026-12-10 18:23). O ponto
+//   1401 NÃO está em pontos.json (433 paradas), mas o botão do painel usa
+//   o número forçado direto na /api/ponto, então funciona mesmo assim.
 // - 990 NÃO apareceu em nenhum ponto da base do app: as paradas do trajeto
 //   (Praça Cívica / Av. Universitária / Av. Fued José Sebba) não estão em
 //   pontos.json, e o ponto do Terminal Praça da Bíblia (31507) não devolve
@@ -55,9 +74,24 @@ export interface LinhaNatalDoBem {
   nome: string;
   /** Onde embarcar (terminal + plataforma, conforme o comunicado da CMTC). */
   embarque: string;
+  /** true quando a linha é gratuita (989); false quando cobra R$ 4,30. */
+  gratuita: boolean;
+  /** Janela de operação em dias úteis (ter–sex) desta linha. */
+  horarioDiasUteis: string;
+  /** Janela de operação aos fins de semana e feriados desta linha. */
+  horarioFimSemana: string;
   /**
-   * Ponto da base do app com previsão ao vivo confirmada na RMTC para esta
-   * linha, ou null quando nenhum ponto conhecido devolve a linha ao vivo.
+   * Intervalo entre partidas em dias úteis (min), segundo a Tabela de
+   * Frequência da RMTC — null quando a RMTC não publica a tabela da linha
+   * (caso da 989: a página 989.html devolve 404).
+   */
+  intervaloDiasUteisMin: number | null;
+  /** Intervalo entre partidas aos fins de semana e feriados (min), ou null. */
+  intervaloFimSemanaMin: number | null;
+  /**
+   * Ponto com previsão ao vivo confirmada na RMTC para esta linha, ou null
+   * quando nenhum ponto conhecido devolve a linha ao vivo. Não precisa
+   * estar em pontos.json: o botão do painel busca o número forçado.
    */
   pontoBusca: string | null;
 }
@@ -76,6 +110,10 @@ export const NATAL_DO_BEM_TARIFA = TARIFA_INTEIRA;
 export const NATAL_DO_BEM_HORARIO_DIAS_UTEIS = '18h às 23h';
 /** Janela de operação aos fins de semana e feriados: 16h à meia-noite. */
 export const NATAL_DO_BEM_HORARIO_FIM_SEMANA = '16h à meia-noite';
+/** Janela da 989 gratuita em dias úteis (ter–sex): 17h30 às 23h50. */
+export const NATAL_DO_BEM_HORARIO_989_DIAS_UTEIS = '17h30 às 23h50';
+/** Janela da 989 gratuita aos fins de semana e feriados: 16h às 23h50. */
+export const NATAL_DO_BEM_HORARIO_989_FIM_SEMANA = '16h às 23h50';
 /** Intervalo entre partidas em dias úteis, segundo a Tabela de Frequência da RMTC. */
 export const NATAL_DO_BEM_INTERVALO_DIAS_UTEIS_MIN = 60;
 /** Intervalo entre partidas aos fins de semana e feriados, segundo a RMTC. */
@@ -83,15 +121,36 @@ export const NATAL_DO_BEM_INTERVALO_FIM_SEMANA_MIN = 40;
 
 export const NATAL_DO_BEM_LINHAS: LinhaNatalDoBem[] = [
   {
+    numero: '989',
+    nome: 'T. Praça da Bíblia / Praça Cívica / Oscar Niemeyer',
+    embarque: 'Praça Cívica — ao lado do ponto do BRT nº 1401, Rua 82 (anel interno), abrigo provisório',
+    gratuita: true,
+    horarioDiasUteis: NATAL_DO_BEM_HORARIO_989_DIAS_UTEIS,
+    horarioFimSemana: NATAL_DO_BEM_HORARIO_989_FIM_SEMANA,
+    intervaloDiasUteisMin: null,
+    intervaloFimSemanaMin: null,
+    pontoBusca: '1401',
+  },
+  {
     numero: '990',
     nome: 'T. Praça da Bíblia / Praça Cívica / Oscar Niemeyer',
     embarque: 'Plataforma A do Terminal Praça da Bíblia',
+    gratuita: false,
+    horarioDiasUteis: NATAL_DO_BEM_HORARIO_DIAS_UTEIS,
+    horarioFimSemana: NATAL_DO_BEM_HORARIO_FIM_SEMANA,
+    intervaloDiasUteisMin: NATAL_DO_BEM_INTERVALO_DIAS_UTEIS_MIN,
+    intervaloFimSemanaMin: NATAL_DO_BEM_INTERVALO_FIM_SEMANA_MIN,
     pontoBusca: null,
   },
   {
     numero: '991',
     nome: 'T. Isidória / Flamboyant / Oscar Niemeyer',
     embarque: 'Plataforma B do Terminal Isidória',
+    gratuita: false,
+    horarioDiasUteis: NATAL_DO_BEM_HORARIO_DIAS_UTEIS,
+    horarioFimSemana: NATAL_DO_BEM_HORARIO_FIM_SEMANA,
+    intervaloDiasUteisMin: NATAL_DO_BEM_INTERVALO_DIAS_UTEIS_MIN,
+    intervaloFimSemanaMin: NATAL_DO_BEM_INTERVALO_FIM_SEMANA_MIN,
     pontoBusca: '01417',
   },
 ];
@@ -114,36 +173,49 @@ export function isNatalDoBemAtivo(agora: Date = new Date()): boolean {
 
 /**
  * Exceções de funcionamento do evento (Agência Goiás, oficial):
- * - 2026-12-21 (segunda): abertura excepcional, no horário habitual.
- * - 2026-12-24 (quinta): evento das 17h às 21h.
+ * - 2026-12-21 (segunda): abertura excepcional, no horário habitual
+ *   (cada linha usa a sua janela de dia útil).
+ * - 2026-12-24 (quinta): evento das 17h às 21h (janela fixa p/ as linhas).
  * - 2026-12-31 (quinta): espaço fechado, sem evento.
  */
-export const NATAL_DO_BEM_EXCECOES: Record<string, string> = {
-  '2026-12-21': NATAL_DO_BEM_HORARIO_DIAS_UTEIS,
+export const NATAL_DO_BEM_EXCECOES_FIXAS: Record<string, string> = {
   '2026-12-24': '17h às 21h',
 };
+
+/** Dias de abertura excepcional (segundas que abrem): 21/12/2026. */
+export const NATAL_DO_BEM_DIAS_ABERTURA_EXCEPCIONAL = ['2026-12-21'];
 
 /** Dias sem operação por exceção do evento (31/12/2026: espaço fechado). */
 export const NATAL_DO_BEM_DIAS_FECHADOS = ['2026-12-31'];
 
 /**
- * Janela de operação de hoje, em Brasília: segunda-feira não há operação
- * (o evento funciona de terça a domingo), exceto a abertura excepcional
- * de 21/12; sábado e domingo usam a janela de fim de semana; terça a
- * sexta, a de dias úteis; 24/12 segue o horário do evento (17h–21h) e
- * 31/12 não há operação (espaço fechado). Feriados seguem a janela de
- * fim de semana — o texto do painel já avisa isso.
+ * Janela de operação de hoje, em Brasília, para as janelas dadas:
+ * segunda-feira não há operação (o evento funciona de terça a domingo),
+ * exceto a abertura excepcional de 21/12; sábado e domingo usam a janela
+ * de fim de semana; terça a sexta, a de dias úteis; 24/12 segue o horário
+ * do evento (17h–21h) e 31/12 não há operação (espaço fechado). Feriados
+ * seguem a janela de fim de semana — o texto do painel já avisa isso.
  */
-export function janelaNatalDoBemHoje(agora: Date = new Date()): string {
+function janelaHojePara(horarioDiasUteis: string, horarioFimSemana: string, agora: Date): string {
   const hoje = dataBrasilia(agora);
   if (NATAL_DO_BEM_DIAS_FECHADOS.includes(hoje)) return 'Sem operação hoje';
-  const excecao = NATAL_DO_BEM_EXCECOES[hoje];
-  if (excecao) return `Hoje: ${excecao}`;
+  const fixa = NATAL_DO_BEM_EXCECOES_FIXAS[hoje];
+  if (fixa) return `Hoje: ${fixa}`;
   const dia = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Sao_Paulo',
     weekday: 'short',
   }).format(agora);
-  if (dia === 'Mon') return 'Sem operação hoje';
-  if (dia === 'Sat' || dia === 'Sun') return `Hoje: ${NATAL_DO_BEM_HORARIO_FIM_SEMANA}`;
-  return `Hoje: ${NATAL_DO_BEM_HORARIO_DIAS_UTEIS}`;
+  if (dia === 'Mon' && !NATAL_DO_BEM_DIAS_ABERTURA_EXCEPCIONAL.includes(hoje)) return 'Sem operação hoje';
+  if (dia === 'Sat' || dia === 'Sun') return `Hoje: ${horarioFimSemana}`;
+  return `Hoje: ${horarioDiasUteis}`;
+}
+
+/** Janela de hoje das linhas pagas 990/991. */
+export function janelaNatalDoBemHoje(agora: Date = new Date()): string {
+  return janelaHojePara(NATAL_DO_BEM_HORARIO_DIAS_UTEIS, NATAL_DO_BEM_HORARIO_FIM_SEMANA, agora);
+}
+
+/** Janela de hoje de uma linha (a 989 tem janelas próprias). */
+export function janelaNatalDoBemHojeLinha(linha: LinhaNatalDoBem, agora: Date = new Date()): string {
+  return janelaHojePara(linha.horarioDiasUteis, linha.horarioFimSemana, agora);
 }
