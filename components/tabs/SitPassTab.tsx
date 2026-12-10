@@ -60,6 +60,8 @@ interface SitpassHook {
   } | null;
   favoritoLoading: boolean;
   favoritoErro: string | null;
+  /** true quando a última atualização do favorito falhou por servidor fora do ar */
+  favoritoServidorForaDoAr: boolean;
   favoritoAtualizadoAs: string | null;
   salvarComoFavorito: () => void;
   removerFavorito: () => void;
@@ -209,6 +211,13 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
             </div>
           )}
 
+          {sitpass.favoritoServidorForaDoAr && !sitpass.favoritoSaldo && (
+            <div className="border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 p-4 rounded-2xl flex items-start gap-3">
+              <img src="/alerta.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }} />
+              <p className="text-[9px] font-bold opacity-80">O servidor do SitPass está fora do ar. Tente novamente mais tarde.</p>
+            </div>
+          )}
+
           {sitpass.favoritoErro && !sitpass.favoritoSaldo && (
             <div className="border border-red-500/30 bg-red-500/10 text-red-400 p-4 rounded-2xl flex items-start gap-3">
               <img src="/alerta.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }} />
@@ -239,6 +248,12 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
                 <p className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} opacity-40`}>
                   Atualizado às {sitpass.favoritoAtualizadoAs}
                 </p>
+              )}
+              {sitpass.favoritoServidorForaDoAr && (
+                <div className="border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 p-4 rounded-2xl flex items-start gap-3">
+                  <img src="/alerta.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }} />
+                  <p className="text-[9px] font-bold opacity-80">O servidor do SitPass está fora do ar. O valor acima é o último saldo consultado.</p>
+                </div>
               )}
             </>
           )}
