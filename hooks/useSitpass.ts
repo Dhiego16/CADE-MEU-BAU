@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { SaldoData, SaldoHistorico } from '../types';
 import { formatCpf, isValidCpf } from '../utils';
-import { estadoConsultaVazio } from '../utils/sitpass';
+import { estadoConsultaVazio, isFalhaFavoritoIndisponivel, isFalhaIndisponibilidade, isStatusIndisponivel, MENSAGEM_SERVIDOR_FORA_DO_AR, resolverSaldoFavorito } from '../utils/sitpass';
 import { VAULT_RESTORED_EVENT } from '../utils/vault';
 
 const API_URL = 'https://sitpass.cj22233333.workers.dev';
@@ -78,6 +78,9 @@ export function useSitpass() {
   const [favoritoSaldo, setFavoritoSaldo] = useState<SaldoData | null>(null);
   const [favoritoLoading, setFavoritoLoading] = useState(false);
   const [favoritoErro, setFavoritoErro] = useState<string | null>(null);
+  // true quando a última atualização do favorito falhou por indisponibilidade
+  // do servidor — o saldo antigo fica na tela junto com o aviso.
+  const [favoritoServidorForaDoAr, setFavoritoServidorForaDoAr] = useState(false);
   const [favoritoAtualizadoAs, setFavoritoAtualizadoAs] = useState<string | null>(null);
 
   // ── Etapa 1: busca lista de cartões (função interna, recebe CPF já limpo) ──
@@ -103,7 +106,9 @@ export function useSitpass() {
       if (sessao !== sessaoRef.current) return;
 
       if (!res.ok) {
-        setCartoesErro(data.erro ?? 'Erro ao consultar cartões.');
+        // Servidor fora do ar (502/503/504) → só o aviso; qualquer outro erro
+        // da API (ex.: CPF sem cartões) mantém a mensagem que veio dela.
+        setCartoesErro(isStatusIndisponivel(res.status) ? MENSAGEM_SERVIDOR_FORA_DO_AR : (data.erro ?? 'Erro ao consultar cartões.'));
         return;
       }
 
@@ -118,8 +123,9 @@ export function useSitpass() {
     } catch (err: unknown) {
       clearTimeout(timeout);
       if (sessao !== sessaoRef.current) return; // abort da limpeza, sem erro na tela
-      const isAbort = err instanceof Error && err.name === 'AbortError';
-      setCartoesErro(isAbort ? 'Tempo esgotado. Tente novamente.' : 'Sem conexão. Tente novamente.');
+      // Sem conexão ou tempo esgotado → servidor fora do ar (só o aviso, sem
+      // valor na tela — a consulta manual limpa o saldo ao iniciar a busca).
+      setCartoesErro(isFalhaIndisponibilidade(err) ? MENSAGEM_SERVIDOR_FORA_DO_AR : 'Erro ao consultar cartões.');
     } finally {
       consultaControllersRef.current.delete(controller);
       if (sessao === sessaoRef.current) setCartoesLoading(false);
@@ -177,7 +183,7 @@ export function useSitpass() {
       if (sessao !== sessaoRef.current) return;
 
       if (!res.ok) {
-        setSaldoErro(data.erro ?? 'Erro ao consultar saldo.');
+        setSaldoErro(isStatusIndisponivel(res.status) ? MENSAGEM_SERVIDOR_FORA_DO_AR : (data.erro ?? 'Erro ao consultar saldo.'));
         return;
       }
 
@@ -196,8 +202,7 @@ export function useSitpass() {
     } catch (err: unknown) {
       clearTimeout(timeout);
       if (sessao !== sessaoRef.current) return; // abort da limpeza, sem erro na tela
-      const isAbort = err instanceof Error && err.name === 'AbortError';
-      setSaldoErro(isAbort ? 'Tempo esgotado. Tente novamente.' : 'Sem conexão. Tente novamente.');
+      setSaldoErro(isFalhaIndisponibilidade(err) ? MENSAGEM_SERVIDOR_FORA_DO_AR : 'Erro ao consultar saldo.');
     } finally {
       consultaControllersRef.current.delete(controller);
       if (sessao === sessaoRef.current) setSaldoLoading(false);
@@ -227,6 +232,7 @@ export function useSitpass() {
     setFavorito(novo);
     setFavoritoSaldo(saldoData);
     setFavoritoErro(null);
+    setFavoritoServidorForaDoAr(false);
     setFavoritoAtualizadoAs(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
   }, [saldoData, cpfSitpass]);
 
@@ -235,10 +241,15 @@ export function useSitpass() {
     setFavorito(null);
     setFavoritoSaldo(null);
     setFavoritoErro(null);
+    setFavoritoServidorForaDoAr(false);
     setFavoritoAtualizadoAs(null);
   }, []);
 
-  // Busca o saldo atualizado do cartão favorito salvo
+  // Busca o saldo atualizado do cartão favorito salvo.
+  // Regra do usuário (10/12): o valor exibido só troca quando o saldo de
+  // fato mudou; se o servidor cair, o valor antigo fica na tela junto com
+  // o aviso de servidor fora do ar. Erros da API (ex.: cartão inválido)
+  // não mostram o aviso de queda.
   const atualizarFavorito = useCallback(async (fav?: CartaoFavorito) => {
     const alvo = fav ?? favorito;
     if (!alvo) return;
@@ -255,16 +266,26 @@ export function useSitpass() {
       const data = await res.json();
 
       if (!res.ok) {
-        setFavoritoErro(data.erro ?? 'Erro ao atualizar cartão favorito.');
+        // 404 na atualização do favorito é indisponibilidade (o CPF já
+        // funcionava antes) — mantém o valor antigo + aviso de servidor
+        // fora do ar. Outro erro da API mantém a mensagem que veio dela.
+        const indisponivel = isFalhaFavoritoIndisponivel(res.status, data.erro);
+        setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: false, indisponivel }).saldo);
+        setFavoritoServidorForaDoAr(indisponivel);
+        setFavoritoErro(indisponivel ? null : (data.erro ?? 'Erro ao atualizar cartão favorito.'));
         return;
       }
 
-      setFavoritoSaldo(data);
+      setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: true, data }).saldo);
+      setFavoritoServidorForaDoAr(false);
+      setFavoritoErro(null);
       setFavoritoAtualizadoAs(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
     } catch (err: unknown) {
       clearTimeout(timeout);
-      const isAbort = err instanceof Error && err.name === 'AbortError';
-      setFavoritoErro(isAbort ? 'Tempo esgotado. Tente novamente.' : 'Sem conexão. Tente novamente.');
+      const indisponivel = isFalhaIndisponibilidade(err);
+      setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: false, indisponivel }).saldo);
+      setFavoritoServidorForaDoAr(indisponivel);
+      setFavoritoErro(indisponivel ? null : 'Erro ao atualizar cartão favorito.');
     } finally {
       setFavoritoLoading(false);
     }
@@ -313,6 +334,7 @@ export function useSitpass() {
     favoritoSaldo,
     favoritoLoading,
     favoritoErro,
+    favoritoServidorForaDoAr,
     favoritoAtualizadoAs,
     salvarComoFavorito,
     removerFavorito,
