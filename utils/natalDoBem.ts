@@ -219,3 +219,23 @@ export function janelaNatalDoBemHoje(agora: Date = new Date()): string {
 export function janelaNatalDoBemHojeLinha(linha: LinhaNatalDoBem, agora: Date = new Date()): string {
   return janelaHojePara(linha.horarioDiasUteis, linha.horarioFimSemana, agora);
 }
+
+/** Estado inicial do painel na Busca: recolhido — só a barrinha com o nome. */
+export const NATAL_DO_BEM_EXPANDIDO_INICIAL = false;
+
+/** Alterna o painel entre recolhido e expandido ao tocar na barrinha. */
+export function alternarPainelNatalDoBem(expandido: boolean): boolean {
+  return !expandido;
+}
+
+/**
+ * true quando a barrinha do Natal do Bem deve aparecer na Busca: só
+ * enquanto o evento está em operação e sem busca ativa. Assim que o
+ * usuário pesquisa um ponto (resultado na tela, busca carregando ou erro
+ * de busca), o balão some por completo — nem a barrinha aparece.
+ */
+export function mostrarPainelNatalDoBem(
+  { buscaAtiva, agora = new Date() }: { buscaAtiva: boolean; agora?: Date },
+): boolean {
+  return !buscaAtiva && isNatalDoBemAtivo(agora);
+}
