@@ -162,3 +162,9 @@ export const RunnerIcon = ({ size = 18, className }: IconProps) => (
     <path d="M12 13 8.5 16 6 20" />
   </svg>
 );
+
+export const ChevronDownIcon = ({ size = 16, className }: IconProps) => (
+  <svg {...svgProps(size, className)}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
