@@ -41,6 +41,7 @@ import SitPassTab from './components/tabs/SitPassTab';
 import MapTab from './components/tabs/MapTab';
 
 import { trackEvent, markSearchSource } from './utils/analytics';
+import { camposBuscaVazios } from './utils/limparBusca';
 import { Suggestion, suggestNow, recordUsage, normalizeStop } from './utils/usage';
 
 import PONTOS_DATA from './pontos.json';
@@ -147,6 +148,7 @@ const App: React.FC = () => {
     liveLineMap,
     mergeLines,
     handleSearch,
+    limparBusca,
     loadFavoritesSchedules,
     performSearch,
   } = useBusSearch();
@@ -281,6 +283,26 @@ const App: React.FC = () => {
     } catch { /* cancelado */ }
     haptic(30);
   }, []);
+
+  // ── Apagar ponto e linha volta ao início ───────────────────────────────
+  // Quando os dois campos da Busca ficam vazios, limpa o resultado e o
+  // filtro de destino: a tela inicial (pontos próximos + barrinha do Natal
+  // do Bem) reaparece. Não mexe em selectedStop (estado do mapa).
+  const handleStopIdChange = useCallback((val: string) => {
+    setStopId(val);
+    if (camposBuscaVazios(val, lineFilter)) {
+      limparBusca();
+      setDestFilter('');
+    }
+  }, [lineFilter, limparBusca]);
+
+  const handleLineFilterChange = useCallback((val: string) => {
+    setLineFilter(val);
+    if (camposBuscaVazios(stopId, val)) {
+      limparBusca();
+      setDestFilter('');
+    }
+  }, [stopId, limparBusca]);
 
   const goToSearchWithStop = useCallback((pontoId: string) => {
     markSearchSource('map');
@@ -769,8 +791,8 @@ const App: React.FC = () => {
             parseTime={parseTime}
             getStopCoords={getStopCoords}
             selectedStop={selectedStop}
-            onStopIdChange={setStopId}
-            onLineFilterChange={setLineFilter}
+            onStopIdChange={handleStopIdChange}
+            onLineFilterChange={handleLineFilterChange}
             onDestFilterChange={setDestFilter}
             onSearch={() => { markSearchSource('manual'); handleSearch(); }}
             onNatalDoBemSearch={(stopId, linha) => {
