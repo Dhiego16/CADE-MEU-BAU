@@ -280,6 +280,27 @@ export function useBusSearch() {
     }
   }, [stopId, lineFilter, performSearch, addToHistory, mergeLines, fetchLiveMap]);
 
+  // ─── Limpar busca: volta à tela inicial ─────────────────────────────────
+  // Apagar ponto e linha na Busca descarta o resultado na tela (pontos
+  // próximos + barrinha do Natal do Bem voltam, pois a SearchTab deriva
+  // tudo de busLines/isLoading/errorMsg). Não toca no histórico.
+  const limparBusca = useCallback(() => {
+    // Geração nova: qualquer busca em voo tem o resultado descartado.
+    searchGenerationRef.current += 1;
+    if (realtimeAbortRef.current) {
+      realtimeAbortRef.current.abort();
+    }
+    setBusLines([]);
+    setErrorMsg(null);
+    setVanishedLines([]);
+    setLiveLineMap({});
+    setSearchUpdatedAt(null);
+    setStaleData(false);
+    setIsLoading(false);
+    setCountdown(REFRESH_INTERVAL);
+    lastQueryRef.current = '';
+  }, []);
+
   // ─── FIX CRÍTICO: aceita favs como parâmetro ─────────────────────────────
   const loadFavoritesSchedules = useCallback(async (favs: FavoriteItem[]) => {
     if (favs.length === 0) return;
@@ -370,6 +391,7 @@ export function useBusSearch() {
     performSearch,
     mergeLines,
     handleSearch,
+    limparBusca,
     loadFavoritesSchedules,
   };
 }
