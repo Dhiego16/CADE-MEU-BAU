@@ -11,9 +11,12 @@ import {
   NATAL_DO_BEM_HORARIO_989_FIM_SEMANA,
   NATAL_DO_BEM_INTERVALO_DIAS_UTEIS_MIN,
   NATAL_DO_BEM_INTERVALO_FIM_SEMANA_MIN,
+  NATAL_DO_BEM_EXPANDIDO_INICIAL,
   isNatalDoBemAtivo,
   janelaNatalDoBemHoje,
   janelaNatalDoBemHojeLinha,
+  alternarPainelNatalDoBem,
+  mostrarPainelNatalDoBem,
 } from '../utils/natalDoBem.ts';
 
 // Datas com offset explícito de Brasília para não depender do fuso da máquina.
@@ -99,4 +102,24 @@ test('janelaNatalDoBemHojeLinha: 989 usa as janelas próprias; 990 segue as paga
   // 24/12: janela do evento para todas; 31/12: fechado para todas.
   assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-24T12:00:00-03:00')), 'Hoje: 17h às 21h');
   assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-31T12:00:00-03:00')), 'Sem operação hoje');
+});
+
+test('painel compacto: começa recolhido (só a barrinha) e alterna ao tocar', () => {
+  // Estado inicial: recolhido — só o nome aparece.
+  assert.equal(NATAL_DO_BEM_EXPANDIDO_INICIAL, false);
+  // Tocar na barrinha expande; tocar de novo recolhe.
+  assert.equal(alternarPainelNatalDoBem(false), true);
+  assert.equal(alternarPainelNatalDoBem(true), false);
+});
+
+test('mostrarPainelNatalDoBem: aparece sem busca no período; some com busca ativa ou fora do período', () => {
+  const dentro = new Date('2026-12-10T18:00:00-03:00');
+  // Sem busca e dentro do evento: a barrinha aparece.
+  assert.equal(mostrarPainelNatalDoBem({ buscaAtiva: false, agora: dentro }), true);
+  // Com busca ativa (resultado, carregando ou erro): some por completo.
+  assert.equal(mostrarPainelNatalDoBem({ buscaAtiva: true, agora: dentro }), false);
+  // Fora do período (após 03/01/2027): some mesmo sem busca.
+  const fora = new Date('2027-01-04T12:00:00-03:00');
+  assert.equal(mostrarPainelNatalDoBem({ buscaAtiva: false, agora: fora }), false);
+  assert.equal(mostrarPainelNatalDoBem({ buscaAtiva: true, agora: fora }), false);
 });
