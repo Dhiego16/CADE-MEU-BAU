@@ -134,6 +134,10 @@ const SearchTab: React.FC<SearchTabProps> = ({
 
   const showNearbySection = busLines.length === 0 && !isLoading && !errorMsg;
 
+  // Busca ativa: resultado na tela, busca carregando ou erro de busca.
+  // Enquanto houver, a barrinha do Natal do Bem some por completo.
+  const buscaAtiva = busLines.length > 0 || isLoading || !!errorMsg;
+
   // Sumidos deste ponto (e do filtro de destino, quando ativo).
   const currentStop = (selectedStop?.id ?? stopId).padStart(5, '0');
   const destQ = destFilter.trim().toUpperCase();
@@ -275,8 +279,8 @@ const SearchTab: React.FC<SearchTabProps> = ({
       {/* ── Linhas com problema hoje (só aparece quando há relatos) ─────── */}
       <ProblemLinesPanel theme={theme} />
 
-      {/* ── Natal do Bem (só aparece enquanto o evento está em operação) ── */}
-      <NatalDoBemPanel theme={theme} onVerHorarios={onNatalDoBemSearch} />
+      {/* ── Natal do Bem (só a barrinha; some com busca ativa) ─────────── */}
+      <NatalDoBemPanel theme={theme} onVerHorarios={onNatalDoBemSearch} buscaAtiva={buscaAtiva} />
 
       {/* ── Seção de pontos próximos ────────────────────────────────────────── */}
       {showNearbySection && (
