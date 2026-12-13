@@ -156,6 +156,13 @@ export async function deleteVaultDoc(uid: string): Promise<void> {
   await b.f.deleteDoc(vaultRef(b, uid));
 }
 
+/** Exclusão LGPD: apaga favoritos/trajetos e o cofre guardados na nuvem. */
+export async function deleteCloudData(uid: string): Promise<void> {
+  const b = await getBundle();
+  await b.f.deleteDoc(vaultRef(b, uid)).catch(() => { /* cofre pode não existir */ });
+  await b.f.deleteDoc(b.f.doc(b.db, 'users', uid));
+}
+
 export async function watchVaultDoc(uid: string, cb: (blob: VaultBlob | null) => void): Promise<() => void> {
   const b = await getBundle();
   return b.f.onSnapshot(vaultRef(b, uid), snap => {
