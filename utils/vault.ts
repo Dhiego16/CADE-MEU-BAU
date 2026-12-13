@@ -81,6 +81,7 @@ export function normalizePayload(p: Partial<VaultPayload> | null | undefined): V
         cartaoNumero: str(f.cartaoNumero),
         cartaoDescricao: str(f.cartaoDescricao),
         tipoParceria: str(f.tipoParceria),
+        crdSnr: typeof f.crdSnr === 'string' && f.crdSnr ? str(f.crdSnr, 30) : undefined,
       }
     : null;
   const s = p?.saldo as Partial<SaldoHistorico> | null | undefined;
