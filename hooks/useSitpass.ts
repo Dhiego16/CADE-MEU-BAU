@@ -1,74 +1,63 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { SaldoData, SaldoHistorico } from '../types';
-import { formatCpf, isValidCpf } from '../utils';
-import { estadoConsultaVazio, isFalhaFavoritoIndisponivel, isFalhaIndisponibilidade, isStatusIndisponivel, MENSAGEM_SERVIDOR_FORA_DO_AR, resolverSaldoFavorito, SITPASS_EM_MANUTENCAO } from '../utils/sitpass';
+import {
+  CartaoPortal,
+  SITPASS_EM_MANUTENCAO,
+  SITPASS_WORKER_URL,
+  cartoesAtivos,
+  escolherFavorito,
+  formatarSaldoPortal,
+  isFalhaIndisponibilidade,
+  isStatusIndisponivel,
+  MENSAGEM_SERVIDOR_FORA_DO_AR,
+  resolverSaldoFavorito,
+} from '../utils/sitpass';
+import { PortalCreds, clearPortalCreds, hasPortalCreds, loadPortalCreds, savePortalCreds } from '../utils/portalCreds';
 import { VAULT_RESTORED_EVENT } from '../utils/vault';
 
-const API_URL = 'https://sitpass.cj22233333.workers.dev';
 const FAVORITO_KEY = 'cade_meu_bau_sitpass_favorito';
+const SALDO_KEY = 'cade_meu_bau_saldo_historico';
 
-export interface CartaoInfo {
-  index: number;
-  tipoParceria: string;
-  cartaoDescricao: string;
-  cartaoNumero: string;
-}
-
-// Cartão SitPass salvo para uso pessoal — igual a uma "linha favorita",
-// sempre atualiza sozinho quando a aba abre, sem precisar digitar o CPF de novo.
+// Cartão SitPass salvo para uso pessoal — sempre atualiza sozinho quando o
+// app abre, sem precisar digitar CPF/senha de novo. No fluxo do Portal do
+// Bilhete Único, o cartão é identificado pelo crdSnr.
 export interface CartaoFavorito {
   cpf: string; // somente dígitos
-  cartaoIndex: number;
+  cartaoIndex: number; // legado da consulta antiga
   cartaoNumero: string;
   cartaoDescricao: string;
   tipoParceria: string;
+  crdSnr?: string; // identificação do cartão na API do portal
 }
 
+const horaAgora = (): string =>
+  new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** Cartão do portal → formato de saldo que o resto do app já entende. */
+const paraSaldoData = (cpf: string, cartao: CartaoPortal): SaldoData | null => {
+  const formatado = formatarSaldoPortal(cartao.saldo);
+  if (!formatado) return null;
+  return {
+    cpf,
+    tipoParceria: 'BILHETE_UNICO',
+    cartaoNumero: cartao.numero ?? '',
+    cartaoDescricao: cartao.descricao || 'Bilhete Único',
+    tipo_saldo: 'monetario',
+    // parseSaldoMonetario espera "1.234,56"
+    saldo: cartao.saldo!.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+    saldo_formatado: formatado,
+  };
+};
+
 export function useSitpass() {
-  const [cpfSitpass, setCpfSitpass] = useState('');
-  const [cpfError, setCpfError] = useState<string | null>(null);
-
-  // Etapa 1 — lista de cartões
-  const [cartoes, setCartoes] = useState<CartaoInfo[]>([]);
-  const [cartoesLoading, setCartoesLoading] = useState(false);
-  const [cartoesErro, setCartoesErro] = useState<string | null>(null);
-  // true quando o CPF consultado só retornou 1 cartão (pula direto pro saldo)
-  const [cartaoUnico, setCartaoUnico] = useState(false);
-
-  // Etapa 2 — saldo do cartão escolhido
-  const [saldoData, setSaldoData] = useState<SaldoData | null>(null);
-  const [saldoLoading, setSaldoLoading] = useState(false);
-  const [saldoErro, setSaldoErro] = useState<string | null>(null);
-  // guarda o índice do último cartão consultado, pra poder favoritar depois
-  const ultimoIndexRef = useRef<number>(0);
-
-  // Sessão da consulta transitória: cada limparConsulta() incrementa e
-  // respostas de consultas antigas são descartadas (não repovoam a tela).
-  const sessaoRef = useRef(0);
-  // Consultas em andamento (só as transitórias — o favorito não é abortado).
-  const consultaControllersRef = useRef(new Set<AbortController>());
-
-  // Limpa a consulta transitória (CPF digitado + resultado) ao sair da aba.
-  // Não toca favorito, cofre, histórico de CPFs nem último saldo. Aborta
-  // consultas em andamento e descarta respostas que chegarem depois.
-  const limparConsulta = useCallback(() => {
-    sessaoRef.current += 1;
-    consultaControllersRef.current.forEach(c => { try { c.abort(); } catch { /* */ } });
-    consultaControllersRef.current.clear();
-    const vazio = estadoConsultaVazio();
-    setCpfSitpass(vazio.cpf);
-    setCpfError(vazio.cpfError);
-    setCartoes(vazio.cartoes);
-    setCartoesErro(vazio.cartoesErro);
-    setCartaoUnico(vazio.cartaoUnico);
-    setSaldoData(vazio.saldoData);
-    setSaldoErro(vazio.saldoErro);
-    setCartoesLoading(false);
-    setSaldoLoading(false);
-  }, []);
+  // Conta do portal conectada neste aparelho (credenciais salvas cifradas)
+  const [conectado, setConectado] = useState<boolean>(() => hasPortalCreds());
+  const [cartoes, setCartoes] = useState<CartaoPortal[]>([]);
+  const [conectando, setConectando] = useState(false);
+  const [erroConexao, setErroConexao] = useState<string | null>(null);
 
   const [saldoHistorico, setSaldoHistorico] = useState<SaldoHistorico | null>(() => {
-    try { return JSON.parse(localStorage.getItem('cade_meu_bau_saldo_historico') || 'null'); } catch { return null; }
+    try { return JSON.parse(localStorage.getItem(SALDO_KEY) || 'null'); } catch { return null; }
   });
 
   // ── Cartão favorito (uso pessoal, persistente) ───────────────────────────
@@ -76,271 +65,206 @@ export function useSitpass() {
     try { return JSON.parse(localStorage.getItem(FAVORITO_KEY) || 'null'); } catch { return null; }
   });
   const [favoritoSaldo, setFavoritoSaldo] = useState<SaldoData | null>(null);
+  const [favoritoDataSaldo, setFavoritoDataSaldo] = useState<string | null>(null);
   const [favoritoLoading, setFavoritoLoading] = useState(false);
   const [favoritoErro, setFavoritoErro] = useState<string | null>(null);
-  // true quando a última atualização do favorito falhou por indisponibilidade
-  // do servidor — o saldo antigo fica na tela junto com o aviso.
+  // true quando a última atualização falhou por servidor fora do ar — o
+  // saldo antigo fica na tela junto com o aviso (regra do usuário, 10/12).
   const [favoritoServidorForaDoAr, setFavoritoServidorForaDoAr] = useState(false);
   const [favoritoAtualizadoAs, setFavoritoAtualizadoAs] = useState<string | null>(null);
+  const consultandoRef = useRef(false);
 
-  // ── Etapa 1: busca lista de cartões (função interna, recebe CPF já limpo) ──
-  const _consultarCartoesComCpf = useCallback(async (cpfLimpo: string) => {
-    if (SITPASS_EM_MANUTENCAO) return; // aba em manutenção: nenhuma consulta ao servidor
-    const sessao = sessaoRef.current;
-    setCartoesLoading(true);
-    setCartoesErro(null);
-    setCartoes([]);
-    setSaldoData(null);
-    setSaldoErro(null);
-    setCpfError(null);
-    setCartaoUnico(false);
-
-    const controller = new AbortController();
-    consultaControllersRef.current.add(controller);
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
-    try {
-      const res = await fetch(`${API_URL}/saldo?cpf=${cpfLimpo}`, { signal: controller.signal });
-      clearTimeout(timeout);
-      if (sessao !== sessaoRef.current) return; // consulta limpa no meio — descarta
-      const data = await res.json();
-      if (sessao !== sessaoRef.current) return;
-
-      if (!res.ok) {
-        // Servidor fora do ar (502/503/504) → só o aviso; qualquer outro erro
-        // da API (ex.: CPF sem cartões) mantém a mensagem que veio dela.
-        setCartoesErro(isStatusIndisponivel(res.status) ? MENSAGEM_SERVIDOR_FORA_DO_AR : (data.erro ?? 'Erro ao consultar cartões.'));
-        return;
-      }
-
-      // Se só tem 1 cartão, já pula direto para o saldo e marca como único
-      // (não faz sentido mostrar depois um botão de "consultar de novo")
-      if (data.total === 1) {
-        setCartaoUnico(true);
-        await _buscarSaldo(cpfLimpo, 0);
-      } else {
-        setCartoes(data.cartoes);
-      }
-    } catch (err: unknown) {
-      clearTimeout(timeout);
-      if (sessao !== sessaoRef.current) return; // abort da limpeza, sem erro na tela
-      // Sem conexão ou tempo esgotado → servidor fora do ar (só o aviso, sem
-      // valor na tela — a consulta manual limpa o saldo ao iniciar a busca).
-      setCartoesErro(isFalhaIndisponibilidade(err) ? MENSAGEM_SERVIDOR_FORA_DO_AR : 'Erro ao consultar cartões.');
-    } finally {
-      consultaControllersRef.current.delete(controller);
-      if (sessao === sessaoRef.current) setCartoesLoading(false);
+  const aplicarResultado = useCallback((cpf: string, lista: CartaoPortal[]) => {
+    setCartoes(lista);
+    const escolhido = escolherFavorito(lista, favorito?.crdSnr);
+    if (!escolhido) {
+      setFavoritoErro('Nenhum cartão ativo encontrado nesta conta do portal.');
+      return;
     }
-  }, []); // eslint-disable-line
+    const novoFavorito: CartaoFavorito = {
+      cpf,
+      cartaoIndex: 0,
+      cartaoNumero: escolhido.numero ?? '',
+      cartaoDescricao: escolhido.descricao || 'Bilhete Único',
+      tipoParceria: 'BILHETE_UNICO',
+      crdSnr: escolhido.crdSnr ?? undefined,
+    };
+    try { localStorage.setItem(FAVORITO_KEY, JSON.stringify(novoFavorito)); } catch { /* */ }
+    setFavorito(novoFavorito);
 
-  const handleCpfChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const formatted = formatCpf(e.target.value);
-    setCpfSitpass(formatted);
-    setCpfError(null);
-    // limpa resultados anteriores ao editar CPF
-    setCartoes([]);
-    setSaldoData(null);
-    setSaldoErro(null);
-    setCartoesErro(null);
-    setCartaoUnico(false);
-
-    const cpfLimpo = formatted.replace(/\D/g, '');
-    // Assim que o CPF estiver completo (11 dígitos), valida e já dispara a busca
-    if (cpfLimpo.length === 11) {
-      if (isValidCpf(cpfLimpo)) {
-        _consultarCartoesComCpf(cpfLimpo);
-      } else {
-        setCpfError('CPF inválido. Verifique os dígitos.');
-      }
-    }
-  }, [_consultarCartoesComCpf]);
-
-  // Mantido como fallback manual (botão "Consultar Saldo" / tecla Enter)
-  const consultarCartoes = useCallback(() => {
-    const cpfLimpo = cpfSitpass.replace(/\D/g, '');
-    if (!cpfLimpo) { setCpfError('Digite seu CPF.'); return; }
-    if (cpfLimpo.length !== 11) { setCpfError('CPF incompleto.'); return; }
-    if (!isValidCpf(cpfLimpo)) { setCpfError('CPF inválido. Verifique os dígitos.'); return; }
-    _consultarCartoesComCpf(cpfLimpo);
-  }, [cpfSitpass, _consultarCartoesComCpf]);
-
-  // ── Etapa 2: busca saldo do cartão escolhido ─────────────────────────────
-  const _buscarSaldo = useCallback(async (cpfLimpo: string, cartaoIndex: number) => {
-    if (SITPASS_EM_MANUTENCAO) return; // aba em manutenção: nenhuma consulta ao servidor
-    const sessao = sessaoRef.current;
-    ultimoIndexRef.current = cartaoIndex;
-    setSaldoLoading(true);
-    setSaldoErro(null);
-    setSaldoData(null);
-
-    const controller = new AbortController();
-    consultaControllersRef.current.add(controller);
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
-    try {
-      const res = await fetch(`${API_URL}/saldo?cpf=${cpfLimpo}&cartaoIndex=${cartaoIndex}`, { signal: controller.signal });
-      clearTimeout(timeout);
-      if (sessao !== sessaoRef.current) return; // consulta limpa no meio — descarta
-      const data = await res.json();
-      if (sessao !== sessaoRef.current) return;
-
-      if (!res.ok) {
-        setSaldoErro(isStatusIndisponivel(res.status) ? MENSAGEM_SERVIDOR_FORA_DO_AR : (data.erro ?? 'Erro ao consultar saldo.'));
-        return;
-      }
-
-      setSaldoData(data);
-      setCartoes([]); // limpa seleção
-
+    const saldoData = paraSaldoData(cpf, escolhido);
+    if (saldoData) {
+      setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: true, data: saldoData }).saldo);
+      setFavoritoDataSaldo(escolhido.dataSaldo);
+      setFavoritoAtualizadoAs(horaAgora());
       const agora = new Date();
       const historico: SaldoHistorico = {
-        saldo_formatado: data.saldo_formatado,
-        cartaoDescricao: data.cartaoDescricao,
+        saldo_formatado: saldoData.saldo_formatado,
+        cartaoDescricao: saldoData.cartaoDescricao,
         data: agora.toLocaleDateString('pt-BR'),
-        hora: agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+        hora: horaAgora(),
       };
       setSaldoHistorico(historico);
-      localStorage.setItem('cade_meu_bau_saldo_historico', JSON.stringify(historico));
+      try { localStorage.setItem(SALDO_KEY, JSON.stringify(historico)); } catch { /* */ }
+    }
+    setFavoritoErro(null);
+    setFavoritoServidorForaDoAr(false);
+  }, [favorito?.crdSnr]);
+
+  /**
+   * Consulta o portal via Worker. Retorna a lista de cartões ou lança
+   * { indisponivel, mensagem } — indisponivel=true só para queda de
+   * servidor/rede (o saldo antigo fica na tela com aviso).
+   */
+  const consultarPortal = useCallback(async (creds: PortalCreds): Promise<CartaoPortal[]> => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const res = await fetch(`${SITPASS_WORKER_URL}/saldo-portal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cpf: creds.cpf, senha: creds.senha }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        throw {
+          indisponivel: isStatusIndisponivel(res.status),
+          mensagem: data?.erro ?? 'Não foi possível consultar o portal. Tente novamente.',
+        };
+      }
+      return Array.isArray(data.cartoes) ? data.cartoes : [];
     } catch (err: unknown) {
       clearTimeout(timeout);
-      if (sessao !== sessaoRef.current) return; // abort da limpeza, sem erro na tela
-      setSaldoErro(isFalhaIndisponibilidade(err) ? MENSAGEM_SERVIDOR_FORA_DO_AR : 'Erro ao consultar saldo.');
-    } finally {
-      consultaControllersRef.current.delete(controller);
-      if (sessao === sessaoRef.current) setSaldoLoading(false);
+      if (err && typeof err === 'object' && 'mensagem' in err) throw err;
+      throw {
+        indisponivel: isFalhaIndisponibilidade(err),
+        mensagem: isFalhaIndisponibilidade(err)
+          ? MENSAGEM_SERVIDOR_FORA_DO_AR
+          : 'Não foi possível consultar o portal. Tente novamente.',
+      };
     }
   }, []);
 
-  // chamado quando o usuário toca num cartão da lista
-  const selecionarCartao = useCallback((index: number) => {
-    const cpfLimpo = cpfSitpass.replace(/\D/g, '');
-    _buscarSaldo(cpfLimpo, index);
-  }, [cpfSitpass, _buscarSaldo]);
+  /** Conecta a conta do portal (formulário da aba) e já consulta o saldo. */
+  const conectar = useCallback(async (cpf: string, senha: string, salvar: boolean): Promise<boolean> => {
+    if (SITPASS_EM_MANUTENCAO || conectando) return false;
+    const creds: PortalCreds = { cpf: cpf.replace(/\D/g, ''), senha };
+    setConectando(true);
+    setErroConexao(null);
+    try {
+      const lista = await consultarPortal(creds);
+      if (salvar) {
+        const salvou = await savePortalCreds(creds);
+        setConectado(salvou);
+        if (!salvou) setErroConexao('Saldo consultado, mas não foi possível salvar a conta neste aparelho.');
+      }
+      aplicarResultado(creds.cpf, lista);
+      return true;
+    } catch (err) {
+      const e = err as { mensagem?: string };
+      setErroConexao(e.mensagem ?? 'Não foi possível consultar o portal. Tente novamente.');
+      return false;
+    } finally {
+      setConectando(false);
+    }
+  }, [conectando, consultarPortal, aplicarResultado]);
 
-  // ── Favorito: salvar / remover / atualizar ───────────────────────────────
+  /** Atualiza o saldo com as credenciais salvas (abertura do app / botão). */
+  const atualizarFavorito = useCallback(async () => {
+    if (SITPASS_EM_MANUTENCAO || consultandoRef.current) return;
+    const creds = await loadPortalCreds();
+    if (!creds) { setConectado(false); return; }
+    consultandoRef.current = true;
+    setFavoritoLoading(true);
+    try {
+      const lista = await consultarPortal(creds);
+      aplicarResultado(creds.cpf, lista);
+    } catch (err) {
+      const e = err as { indisponivel?: boolean; mensagem?: string };
+      // Regra do usuário (10/12): queda do servidor mantém o último saldo
+      // na tela junto com o aviso; outro erro mostra a mensagem do portal.
+      setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: false, indisponivel: !!e.indisponivel }).saldo);
+      setFavoritoServidorForaDoAr(!!e.indisponivel);
+      setFavoritoErro(e.indisponivel ? null : (e.mensagem ?? 'Não foi possível atualizar o saldo.'));
+    } finally {
+      consultandoRef.current = false;
+      setFavoritoLoading(false);
+    }
+  }, [consultarPortal, aplicarResultado]);
 
-  // Marca o cartão consultado agora (saldoData atual) como favorito
-  const salvarComoFavorito = useCallback(() => {
-    if (!saldoData) return;
-    const cpfLimpo = cpfSitpass.replace(/\D/g, '');
-    const novo: CartaoFavorito = {
-      cpf: cpfLimpo,
-      cartaoIndex: ultimoIndexRef.current,
-      cartaoNumero: saldoData.cartaoNumero,
-      cartaoDescricao: saldoData.cartaoDescricao,
-      tipoParceria: saldoData.tipoParceria,
+  /** Troca o cartão favorito entre os ativos já consultados. */
+  const selecionarFavorito = useCallback((crdSnr: string) => {
+    const escolhido = cartoesAtivos(cartoes).find(c => c.crdSnr === crdSnr);
+    if (!escolhido || !favorito) return;
+    const novoFavorito: CartaoFavorito = {
+      ...favorito,
+      cartaoNumero: escolhido.numero ?? '',
+      cartaoDescricao: escolhido.descricao || 'Bilhete Único',
+      crdSnr: escolhido.crdSnr ?? undefined,
     };
-    try { localStorage.setItem(FAVORITO_KEY, JSON.stringify(novo)); } catch { /* */ }
-    setFavorito(novo);
-    setFavoritoSaldo(saldoData);
-    setFavoritoErro(null);
-    setFavoritoServidorForaDoAr(false);
-    setFavoritoAtualizadoAs(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-  }, [saldoData, cpfSitpass]);
+    try { localStorage.setItem(FAVORITO_KEY, JSON.stringify(novoFavorito)); } catch { /* */ }
+    setFavorito(novoFavorito);
+    const saldoData = paraSaldoData(favorito.cpf, escolhido);
+    if (saldoData) {
+      setFavoritoSaldo(saldoData);
+      setFavoritoDataSaldo(escolhido.dataSaldo);
+      setFavoritoAtualizadoAs(horaAgora());
+    }
+  }, [cartoes, favorito]);
 
-  const removerFavorito = useCallback(() => {
+  /** Desconecta a conta do portal neste aparelho (apaga credenciais e favorito). */
+  const desconectar = useCallback(async () => {
+    await clearPortalCreds();
     try { localStorage.removeItem(FAVORITO_KEY); } catch { /* */ }
+    setConectado(false);
+    setCartoes([]);
     setFavorito(null);
     setFavoritoSaldo(null);
+    setFavoritoDataSaldo(null);
     setFavoritoErro(null);
     setFavoritoServidorForaDoAr(false);
     setFavoritoAtualizadoAs(null);
+    setErroConexao(null);
   }, []);
 
-  // Busca o saldo atualizado do cartão favorito salvo.
-  // Regra do usuário (10/12): o valor exibido só troca quando o saldo de
-  // fato mudou; se o servidor cair, o valor antigo fica na tela junto com
-  // o aviso de servidor fora do ar. Erros da API (ex.: cartão inválido)
-  // não mostram o aviso de queda.
-  const atualizarFavorito = useCallback(async (fav?: CartaoFavorito) => {
-    if (SITPASS_EM_MANUTENCAO) return; // aba em manutenção: nenhuma consulta ao servidor
-    const alvo = fav ?? favorito;
-    if (!alvo) return;
-
-    setFavoritoLoading(true);
-    setFavoritoErro(null);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
-
-    try {
-      const res = await fetch(`${API_URL}/saldo?cpf=${alvo.cpf}&cartaoIndex=${alvo.cartaoIndex}`, { signal: controller.signal });
-      clearTimeout(timeout);
-      const data = await res.json();
-
-      if (!res.ok) {
-        // 404 na atualização do favorito é indisponibilidade (o CPF já
-        // funcionava antes) — mantém o valor antigo + aviso de servidor
-        // fora do ar. Outro erro da API mantém a mensagem que veio dela.
-        const indisponivel = isFalhaFavoritoIndisponivel(res.status, data.erro);
-        setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: false, indisponivel }).saldo);
-        setFavoritoServidorForaDoAr(indisponivel);
-        setFavoritoErro(indisponivel ? null : (data.erro ?? 'Erro ao atualizar cartão favorito.'));
-        return;
-      }
-
-      setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: true, data }).saldo);
-      setFavoritoServidorForaDoAr(false);
-      setFavoritoErro(null);
-      setFavoritoAtualizadoAs(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
-    } catch (err: unknown) {
-      clearTimeout(timeout);
-      const indisponivel = isFalhaIndisponibilidade(err);
-      setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: false, indisponivel }).saldo);
-      setFavoritoServidorForaDoAr(indisponivel);
-      setFavoritoErro(indisponivel ? null : 'Erro ao atualizar cartão favorito.');
-    } finally {
-      setFavoritoLoading(false);
-    }
-  }, [favorito]);
-
-  // Assim que a aba/app abre, se já existe cartão favorito salvo, atualiza sozinho
+  // Ao abrir o app com conta conectada, atualiza o saldo sozinho
   useEffect(() => {
-    if (favorito) atualizarFavorito(favorito);
+    if (conectado) void atualizarFavorito();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // O cofre na nuvem restaurou dados neste aparelho: relê favorito e último saldo
+  // O cofre na nuvem restaurou dados neste aparelho: relê favorito e saldo
   useEffect(() => {
     const reload = () => {
-      try { setSaldoHistorico(JSON.parse(localStorage.getItem('cade_meu_bau_saldo_historico') || 'null')); } catch { setSaldoHistorico(null); }
-      let fav: CartaoFavorito | null = null;
-      try { fav = JSON.parse(localStorage.getItem(FAVORITO_KEY) || 'null'); } catch { fav = null; }
-      setFavorito(fav);
-      if (fav) void atualizarFavorito(fav);
-      else { setFavoritoSaldo(null); setFavoritoErro(null); setFavoritoAtualizadoAs(null); }
+      try { setSaldoHistorico(JSON.parse(localStorage.getItem(SALDO_KEY) || 'null')); } catch { setSaldoHistorico(null); }
+      try { setFavorito(JSON.parse(localStorage.getItem(FAVORITO_KEY) || 'null')); } catch { setFavorito(null); }
+      setConectado(hasPortalCreds());
     };
     window.addEventListener(VAULT_RESTORED_EVENT, reload);
     return () => window.removeEventListener(VAULT_RESTORED_EVENT, reload);
-  }, [atualizarFavorito]);
+  }, []);
 
   return {
-    cpfSitpass,
-    setCpfSitpass,
-    saldoHistorico,
-    cpfError,
-    // etapa 1
+    // conta do portal
+    conectado,
+    conectando,
+    erroConexao,
+    conectar,
+    desconectar,
     cartoes,
-    cartoesLoading,
-    cartoesErro,
-    cartaoUnico,
-    consultarSaldo: consultarCartoes, // mantém mesmo nome para o botão não mudar
-    // etapa 2
-    saldoData,
-    saldoLoading,
-    saldoErro,
-    selecionarCartao,
-    handleCpfChange,
-    limparConsulta, // zera CPF + resultado ao sair da aba (favorito e cofre intactos)
-    // favorito
+    cartoesAtivos: cartoesAtivos(cartoes),
+    selecionarFavorito,
+    // favorito / saldo (formato que o resto do app já usa)
     favorito,
     favoritoSaldo,
+    favoritoDataSaldo,
     favoritoLoading,
     favoritoErro,
     favoritoServidorForaDoAr,
     favoritoAtualizadoAs,
-    salvarComoFavorito,
-    removerFavorito,
     atualizarFavorito,
+    saldoHistorico,
   };
 }
