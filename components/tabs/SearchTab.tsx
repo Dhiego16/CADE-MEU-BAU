@@ -15,6 +15,7 @@ import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import ProblemLinesPanel from '../ProblemLinesPanel';
 import NatalDoBemPanel from '../NatalDoBemPanel';
+import SugerirPonto from '../SugerirPonto';
 import { VanishedBus } from '../../utils/vanishedBuses';
 import { BanIcon, ChatIcon, CompassIcon, PinIcon, SearchIcon, SignalIcon } from '../icons';
 
@@ -390,6 +391,9 @@ const SearchTab: React.FC<SearchTabProps> = ({
           )}
         </div>
       )}
+
+      {/* ── Sugerir um ponto (contribuição da comunidade) ─────────────────── */}
+      <SugerirPonto theme={theme} lightTheme={lightTheme} />
 
       {/* Error */}
       {errorMsg && (() => {
