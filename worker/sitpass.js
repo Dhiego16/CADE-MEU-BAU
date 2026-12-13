@@ -26,23 +26,67 @@ const HEADERS_PORTAL = {
   'Origin': PORTAL,
 };
 
+// Quem pode chamar este Worker pelo navegador: o app publicado, o app
+// Android/iOS (Capacitor) e o ambiente local de desenvolvimento. Sem isso,
+// qualquer site poderia usar o Worker para testar CPF e senha no portal.
+const ORIGENS_PERMITIDAS = new Set([
+  'https://cademeubau.vercel.app',
+  'https://localhost', // Capacitor Android
+  'capacitor://localhost', // Capacitor iOS
+]);
+
+export function origemPermitida(origin) {
+  if (!origin) return false;
+  if (ORIGENS_PERMITIDAS.has(origin)) return true;
+  return /^http:\/\/localhost(:\d+)?$/.test(origin); // dev local
+}
+
+function corsHeaders(request) {
+  const origin = request.headers.get('Origin');
+  if (!origemPermitida(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin',
+  };
+}
+
+// Limite de consultas por IP na rota do portal: sem isso, um script poderia
+// usar o Worker para testar senhas em massa e o portal bloquearia o IP do
+// Worker para todo mundo. Contagem aproximada no KV (janela de 10 minutos).
+const LIMITE_CONSULTAS = 15;
+const JANELA_SEGUNDOS = 600;
+
+async function excedeuLimite(request, env) {
+  const kv = env?.ALERTS_KV;
+  if (!kv) return false;
+  const ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+  const chave = `rl:saldo-portal:${ip}`;
+  try {
+    const atual = Number(await kv.get(chave)) || 0;
+    if (atual >= LIMITE_CONSULTAS) return true;
+    await kv.put(chave, String(atual + 1), { expirationTtl: JANELA_SEGUNDOS });
+    return false;
+  } catch {
+    return false; // KV fora do ar não pode derrubar a consulta
+  }
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
 
-    // CORS preflight
+    // CORS preflight (só origens do app)
     if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
-        },
-      });
+      return new Response(null, { headers: corsHeaders(request) });
     }
 
     // ── Rota nova: saldo via Portal do Bilhete Único ─────────────────────
     if (url.pathname === '/saldo-portal' && request.method === 'POST') {
+      if (await excedeuLimite(request, env)) {
+        return json({ erro: 'Muitas consultas seguidas. Aguarde alguns minutos e tente de novo.' }, 429, request);
+      }
       return saldoPortal(request);
     }
 
@@ -188,17 +232,17 @@ async function saldoPortal(request) {
   try {
     corpo = await request.json();
   } catch {
-    return json({ erro: 'Pedido inválido.' }, 400);
+    return json({ erro: 'Pedido inválido.' }, 400, request);
   }
 
   const cpfLimpo = String(corpo?.cpf ?? '').replace(/\D/g, '');
   const senha = typeof corpo?.senha === 'string' ? corpo.senha : '';
 
   if (cpfLimpo.length !== 11) {
-    return json({ erro: 'CPF inválido. Digite 11 dígitos.' }, 400);
+    return json({ erro: 'CPF inválido. Digite 11 dígitos.' }, 400, request);
   }
   if (!senha) {
-    return json({ erro: 'Senha do portal não informada.' }, 400);
+    return json({ erro: 'Senha do portal não informada.' }, 400, request);
   }
 
   try {
@@ -216,7 +260,7 @@ async function saldoPortal(request) {
         : '';
       return json({
         erro: detalhe || 'CPF ou senha não conferem com os dados cadastrados no portal.',
-      }, 401);
+      }, 401, request);
     }
 
     const headersAuth = { ...HEADERS_PORTAL, Authorization: `Bearer ${login.data.token}` };
@@ -226,7 +270,7 @@ async function saldoPortal(request) {
     const lista = await resCartoes.json().catch(() => null);
 
     if (!resCartoes.ok || !lista?.success || !Array.isArray(lista.data)) {
-      return json({ erro: 'Não foi possível listar os cartões no portal.' }, 502);
+      return json({ erro: 'Não foi possível listar os cartões no portal.' }, 502, request);
     }
 
     // 3) Saldo de cada cartão ativo (bloqueado não tem saldo a consultar)
@@ -261,9 +305,9 @@ async function saldoPortal(request) {
       });
     }
 
-    return json({ ok: true, total: cartoes.length, cartoes }, 200);
+    return json({ ok: true, total: cartoes.length, cartoes }, 200, request);
   } catch (err) {
-    return json({ erro: 'Não foi possível falar com o portal do SitPass. Tente novamente mais tarde.' }, 502);
+    return json({ erro: 'Não foi possível falar com o portal do SitPass. Tente novamente mais tarde.' }, 502, request);
   }
 }
 
@@ -303,12 +347,12 @@ function extractField(html, name) {
   return m ? m[1] : '';
 }
 
-function json(data, status = 200) {
+function json(data, status = 200, request = null) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
+      ...(request ? corsHeaders(request) : {}),
     },
   });
 }
