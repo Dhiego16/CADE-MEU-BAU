@@ -4,6 +4,7 @@ import { CloudSync } from '../hooks/useCloudSync';
 import { haptic } from '../utils';
 import { termoJaAceito, registrarAceite } from '../utils/termos';
 import TermoPrivacidade from './TermoPrivacidade';
+import { confirmar } from '../utils/popup';
 
 interface CloudSyncCardProps {
   cloud: CloudSync;
@@ -98,11 +99,15 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
         </button>
       </div>
       <button
-        onClick={() => {
+        onClick={async () => {
           haptic(30);
-          if (window.confirm('Apagar favoritos, trajetos e o cofre guardados na nuvem e sair da conta? Os dados continuam neste aparelho.')) {
-            void cloud.deleteCloudData();
-          }
+          const ok = await confirmar({
+            titulo: 'Apagar dados da nuvem',
+            mensagem: 'Apagar favoritos, trajetos e o cofre guardados na nuvem e sair da conta? Os dados continuam neste aparelho.',
+            textoConfirmar: 'Apagar',
+            perigo: true,
+          });
+          if (ok) void cloud.deleteCloudData();
         }}
         disabled={cloud.busy}
         className="text-[8px] font-black uppercase tracking-widest text-red-400/70 active:text-red-400 disabled:opacity-50"
