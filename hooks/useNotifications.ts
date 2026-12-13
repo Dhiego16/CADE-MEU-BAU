@@ -3,6 +3,7 @@ import { BusLine, FavoriteItem } from '../types';
 import { haptic } from '../utils';
 import { registerAlert, unregisterAlert } from './usePushNotifications';
 import { checkDelay } from '../utils/delayAlerts';
+import { avisar } from '../utils/popup';
 
 export function useNotifications() {
   const [activeAlerts, setActiveAlerts] = useState<Record<string, number>>(() => {
@@ -75,7 +76,7 @@ export function useNotifications() {
   const setAlert = useCallback(async (lineKey: string, minutes: number) => {
     const granted = await requestNotifPermission();
     if (!granted) {
-      alert('Permissão de notificação negada. Ative nas configurações do navegador.');
+      void avisar('Permissão de notificação negada. Ative nas configurações do navegador.', 'Notificações');
       return;
     }
 
@@ -87,7 +88,7 @@ export function useNotifications() {
 
     // Confirmação imediata
     await sendNotification(
-      'Alerta configurado!',
+      '🚍 Alerta configurado!',
       `Você será avisado quando o baú estiver a ${minutes} min — mesmo com o app fechado.`
     );
 
@@ -121,7 +122,7 @@ export function useNotifications() {
         const msg = isNow
           ? `O baú ${line.number} está chegando AGORA no ponto ${line.stopSource}!`
           : `O baú ${line.number} chega em ${mins} min no ponto ${line.stopSource}!`;
-        await sendNotification('Baú chegando!', msg);
+        await sendNotification('🚍 Baú chegando!', msg);
         haptic([100, 50, 100]);
         removeAlert(key);
       }
