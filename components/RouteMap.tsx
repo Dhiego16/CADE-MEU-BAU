@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ThemeTokens, LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
+import { escapeHtml } from '../utils/escapeHtml';
 import { trajetoMapa, type OpcaoRota, type PontoTrajeto } from '../utils/planejador';
 
 export interface RouteMapProps {
@@ -77,13 +78,13 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
       numero += 1;
       const cor = COR_PAPEL[ponto.papel];
       const icone = L.divIcon({
-        html: `<div style="width:28px;height:28px;background:${cor};border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#000;font-weight:900;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,0.4);">${numero}</div>`,
+        html: `<div style="width:28px;height:28px;background:${escapeHtml(cor)};border-radius:50%;border:2px solid #fff;display:flex;align-items:center;justify-content:center;color:#000;font-weight:900;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,0.4);">${escapeHtml(numero)}</div>`,
         className: '', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14],
       });
       const rotulo = ROTULO_PAPEL[ponto.papel];
       const marcador = L.marker([ponto.lat, ponto.lng], { icon: icone, zIndexOffset: 800 })
         .addTo(map)
-        .bindPopup(`<b>${rotulo}</b><br>${nomeLimpo(ponto)}${ponto.id ? `<br>Ponto nº ${ponto.id}` : ''}`);
+        .bindPopup(`<b>${escapeHtml(rotulo)}</b><br>${escapeHtml(nomeLimpo(ponto))}${ponto.id ? `<br>Ponto nº ${escapeHtml(ponto.id)}` : ''}`);
       camadasRef.current.push(marcador);
     }
 
