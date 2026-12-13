@@ -5,6 +5,8 @@ import {
   MENSAGEM_MANUTENCAO_SITPASS,
   MENSAGEM_MANUTENCAO_DADOS_SALVOS,
   URL_PORTAL_BILHETE_UNICO,
+  SITPASS_WORKER_URL,
+  formatarSaldoPortal,
 } from '../utils/sitpass.ts';
 
 // Manutenção da aba SitPass (13/12/2026): o site do SitPass mudou e o
@@ -30,4 +32,20 @@ test('mensagem garante que os dados salvos continuam guardados', () => {
 
 test('alternativa oficial é o Portal do Bilhete Único', () => {
   assert.equal(URL_PORTAL_BILHETE_UNICO, 'https://bilheteunico.sitpass.com.br/');
+});
+
+test('nova consulta passa pelo Worker SitPass', () => {
+  assert.equal(SITPASS_WORKER_URL, 'https://sitpass.cj22233333.workers.dev');
+});
+
+test('saldo numérico do portal vira moeda brasileira', () => {
+  assert.equal(formatarSaldoPortal(12.9).replace(/\u00a0/g, ' '), 'R$ 12,90');
+  assert.equal(formatarSaldoPortal(0).replace(/\u00a0/g, ' '), 'R$ 0,00');
+  assert.equal(formatarSaldoPortal(1234.56).replace(/\u00a0/g, ' '), 'R$ 1.234,56');
+});
+
+test('saldo ausente ou inválido não inventa valor', () => {
+  assert.equal(formatarSaldoPortal(null), null);
+  assert.equal(formatarSaldoPortal(undefined), null);
+  assert.equal(formatarSaldoPortal(NaN), null);
 });
