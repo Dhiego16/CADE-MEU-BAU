@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { haptic } from '../utils';
-import { MoonIcon, SignalIcon, SunIcon, WarningIcon } from './icons';
 
 interface AppHeaderProps {
   theme: ThemeTokens;
@@ -16,6 +15,10 @@ interface AppHeaderProps {
   alertCount: number;
   onOpenAlerts: () => void;
   onToggleTheme: () => void;
+  /** Foto do perfil Google (null = deslogado, mostra ícone de pessoa). */
+  userPhoto: string | null;
+  userInitial: string | null;
+  onOpenAccount: () => void;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
@@ -31,6 +34,9 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   alertCount,
   onOpenAlerts,
   onToggleTheme,
+  userPhoto,
+  userInitial,
+  onOpenAccount,
 }) => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showOfflineBanner, setShowOfflineBanner] = useState(false);
@@ -114,7 +120,27 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full text-lg transition-transform active:scale-90 ${textColor}`}
             aria-label="Alternar tema"
           >
-            {lightTheme ? <MoonIcon size={20} /> : <SunIcon size={20} />}
+            {lightTheme ? '🌙' : '☀️'}
+          </button>
+
+          {/* Botão flutuante: conta (foto do perfil ou ícone de pessoa) */}
+          <button
+            onClick={() => { onOpenAccount(); haptic(30); }}
+            className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center overflow-hidden rounded-full transition-transform active:scale-90`}
+            aria-label="Minha conta"
+          >
+            {userPhoto ? (
+              <img src={userPhoto} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+            ) : userInitial ? (
+              <span className="flex h-full w-full items-center justify-center bg-yellow-400 font-black text-black">
+                {userInitial}
+              </span>
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={textColor} aria-hidden>
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+              </svg>
+            )}
           </button>
         </div>
       </div>
@@ -131,10 +157,10 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             animation: 'slideUp 0.3s ease-out',
           }}
         >
-          <span className="text-[10px] font-black uppercase tracking-widest text-white animate-pulse inline-flex items-center gap-1.5">
+          <span className="text-[10px] font-black uppercase tracking-widest text-white animate-pulse">
             {!isOnline
-              ? <><SignalIcon size={11} /> Sem conexão — os dados podem estar desatualizados</>
-              : <><WarningIcon size={11} /> Previsões indisponíveis agora — mostrando o último resultado</>}
+              ? '📡 Sem conexão — os dados podem estar desatualizados'
+              : '⚠️ Previsões indisponíveis agora — mostrando o último resultado'}
           </span>
         </div>
       )}
