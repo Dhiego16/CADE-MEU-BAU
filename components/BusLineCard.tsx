@@ -211,7 +211,7 @@ const BusLineCard = memo(({
           </div>
           <div className="min-w-0 flex flex-col justify-center">
             {favItem?.nickname && (
-              <span className="text-[9px] font-black text-yellow-400 uppercase tracking-widest mb-0.5">
+              <span className="text-[9px] font-black text-yellow-400 uppercase tracking-widest mb-0.5 flex items-center gap-1">
                 <img src="/editar.png" alt="" style={{width:14, height:14, objectFit:"contain"}} /> {favItem.nickname}
               </span>
             )}
@@ -220,8 +220,8 @@ const BusLineCard = memo(({
               <span className={`font-black text-[13px] uppercase ${theme.destText} leading-tight break-words`}>{line.destination}</span>
             </div>
             {line.stopSource && (
-              <div className={`text-[8px] font-bold ${theme.stopBadge} uppercase tracking-widest mb-1`}>
-                <img src="/localizacao.png" alt="" style={{width:12, height:12, objectFit:"contain"}} /> PONTO {line.stopSource}
+              <div className={`text-[8px] font-bold ${theme.stopBadge} uppercase tracking-widest mb-1 flex items-center gap-1`}>
+                <img src="/localizacao.png" alt="" style={{width:12, height:12, objectFit:"contain"}} /> <span>PONTO {line.stopSource}</span>
               </div>
             )}
             {source === 'unknown' ? (
