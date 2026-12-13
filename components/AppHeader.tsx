@@ -125,6 +125,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
           {/* Botão flutuante: conta (foto do perfil ou ícone de pessoa) */}
           <button
+            data-tour="account-button"
             onClick={() => { onOpenAccount(); haptic(30); }}
             className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center overflow-hidden rounded-full transition-transform active:scale-90`}
             aria-label="Minha conta"
