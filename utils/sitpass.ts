@@ -96,3 +96,23 @@ export function resolverSaldoFavorito(
     servidorForaDoAr: false,
   };
 }
+
+// ── Manutenção da aba SitPass (13/12/2026) ───────────────────────────────────
+// O site do SitPass mudou e o endpoint antigo de consulta de saldo
+// (/servicosonline/consultasaldo/cartoes) saiu do ar — o Worker recebe 404.
+// A consulta nova fica no Portal do Bilhete Único
+// (bilheteunico.sitpass.com.br), ainda em investigação. Enquanto a flag
+// estiver ligada: a aba mostra a tela de manutenção, nenhuma consulta é
+// feita ao servidor, e favorito, cofre, histórico de CPFs e último saldo
+// ficam intactos. Para reativar: voltar a flag para false depois de
+// apontar o Worker para o novo caminho de consulta.
+// Testado em tests/sitpassManutencao.test.mjs.
+export const SITPASS_EM_MANUTENCAO = true;
+
+export const MENSAGEM_MANUTENCAO_SITPASS =
+  'O site do SitPass mudou e a consulta de saldo saiu do ar. Estamos buscando um novo caminho para trazer seu saldo de volta.';
+
+export const MENSAGEM_MANUTENCAO_DADOS_SALVOS =
+  'Seu cartão favorito e seus dados salvos continuam guardados aqui.';
+
+export const URL_PORTAL_BILHETE_UNICO = 'https://bilheteunico.sitpass.com.br/';
