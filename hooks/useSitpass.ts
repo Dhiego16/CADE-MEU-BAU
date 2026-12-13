@@ -130,6 +130,7 @@ export function useSitpass() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
         throw {
+          status: res.status,
           indisponivel: isStatusIndisponivel(res.status),
           mensagem: data?.erro ?? 'Não foi possível consultar o portal. Tente novamente.',
         };
@@ -182,7 +183,19 @@ export function useSitpass() {
       const lista = await consultarPortal(creds);
       aplicarResultado(creds.cpf, lista);
     } catch (err) {
-      const e = err as { indisponivel?: boolean; mensagem?: string };
+      const e = err as { status?: number; indisponivel?: boolean; mensagem?: string };
+      if (e.status === 401) {
+        // A senha salva não confere mais (trocada no portal, por exemplo).
+        // Para de tentar sozinho para não travar a conta por excesso de
+        // tentativas: apaga as credenciais e volta para o formulário.
+        await clearPortalCreds();
+        setConectado(false);
+        setCartoes([]);
+        setFavoritoErro(null);
+        setFavoritoServidorForaDoAr(false);
+        setErroConexao('A senha salva não confere mais com o portal. Conecte de novo com a senha atual.');
+        return;
+      }
       // Regra do usuário (10/12): queda do servidor mantém o último saldo
       // na tela junto com o aviso; outro erro mostra a mensagem do portal.
       setFavoritoSaldo(prev => resolverSaldoFavorito(prev, { ok: false, indisponivel: !!e.indisponivel }).saldo);
