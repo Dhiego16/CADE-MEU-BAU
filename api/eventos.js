@@ -2,8 +2,9 @@
 // existem nos planos pagos). Guarda APENAS contagens por dia — e, dentro do documento
 // do dia, por hora (Brasília) — sem id de aparelho, sem IP, sem nada que identifique alguém.
 //
-//   POST /api/eventos   { ev: [ { e: "search", p: { line: "110", stop: "09005", src: "nearby" } }, ... ] }
-//   GET  /api/eventos?dias=7&key=<EVENTOS_KEY>   → totais, por dia, por hora e rankings (só você)
+//   POST   /api/eventos   { ev: [ { e: "search", p: { line: "110", stop: "09005", src: "nearby" } }, ... ] }
+//   GET    /api/eventos?dias=7&key=<EVENTOS_KEY>   → totais, por dia, por hora e rankings (só você)
+//   DELETE /api/eventos?key=<EVENTOS_KEY>          → apaga todos os registros de uso (só você)
 //
 // Env vars na Vercel: FIREBASE_SERVICE_ACCOUNT e EVENTOS_KEY (uma senha longa à sua escolha).
 
@@ -82,7 +83,7 @@ function topN(map, n = 10) {
 export function makeHandler(getDb, getIncrement) {
   return async function handler(req, res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Eventos-Key');
     if (req.method === 'OPTIONS') return res.status(200).end();
 
@@ -150,6 +151,29 @@ export function makeHandler(getDb, getIncrement) {
       } catch (err) {
         console.error('eventos GET:', err?.message);
         return res.status(500).json({ erro: 'Falha ao ler os eventos.' });
+      }
+    }
+
+    // ── Zerar os registros de uso (só com a chave) ─────────────────────────
+    // Apaga só a coleção `eventos` (contagens por dia). As coleções
+    // operacionais (lotacao, nao_passou, predicoes) não são tocadas.
+    if (req.method === 'DELETE') {
+      const expected = process.env.EVENTOS_KEY;
+      if (!expected) return res.status(503).json({ erro: 'EVENTOS_KEY não configurada.' });
+      const provided = req.query?.key ?? req.headers?.['x-eventos-key'] ?? '';
+      if (!provided || !safeEqual(provided, expected)) return res.status(401).json({ erro: 'Não autorizado.' });
+
+      try {
+        const db = await getDb();
+        const refs = await db.collection('eventos').listDocuments();
+        for (let i = 0; i < refs.length; i += 100) {
+          await Promise.all(refs.slice(i, i + 100).map(ref => ref.delete()));
+        }
+        res.setHeader('Cache-Control', 'no-store');
+        return res.json({ ok: true, apagados: refs.length });
+      } catch (err) {
+        console.error('eventos DELETE:', err?.message);
+        return res.status(500).json({ erro: 'Falha ao apagar os eventos.' });
       }
     }
 
