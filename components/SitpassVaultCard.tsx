@@ -6,6 +6,7 @@ import { MIN_PASSPHRASE } from '../utils/vault';
 import { haptic } from '../utils';
 import { termoJaAceito, registrarAceite } from '../utils/termos';
 import TermoPrivacidade from './TermoPrivacidade';
+import { confirmar } from '../utils/popup';
 
 interface Props {
   vault: SitpassVault;
@@ -99,9 +100,15 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
           <button onClick={() => { haptic(30); void vault.lock(); }} className={ghost}>Bloquear</button>
         </div>
         <button
-          onClick={() => {
+          onClick={async () => {
             haptic(30);
-            if (window.confirm('Apagar os cartões da nuvem? Eles continuam neste aparelho, mas deixam de sincronizar.')) void vault.reset();
+            const ok = await confirmar({
+              titulo: 'Apagar da nuvem',
+              mensagem: 'Apagar os cartões da nuvem? Eles continuam neste aparelho, mas deixam de sincronizar.',
+              textoConfirmar: 'Apagar',
+              perigo: true,
+            });
+            if (ok) void vault.reset();
           }}
           className="text-[8px] font-black uppercase tracking-widest text-red-400/70 active:text-red-400"
         >
@@ -133,8 +140,14 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
           <button type="submit" disabled={vault.busy || !pass} className={btn}>{vault.busy ? 'Abrindo…' : 'Desbloquear'}</button>
           <button
             type="button"
-            onClick={() => {
-              if (window.confirm('Esqueceu a senha? Não há como recuperá-la. Dá para apagar o cofre da nuvem e criar outro (os dados continuam neste aparelho).')) void vault.reset();
+            onClick={async () => {
+              const ok = await confirmar({
+                titulo: 'Esqueceu a senha?',
+                mensagem: 'Não há como recuperá-la. Dá para apagar o cofre da nuvem e criar outro (os dados continuam neste aparelho).',
+                textoConfirmar: 'Apagar e recriar',
+                perigo: true,
+              });
+              if (ok) void vault.reset();
             }}
             className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} underline underline-offset-2`}
           >
