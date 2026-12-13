@@ -7,6 +7,10 @@ const post = (handler, body, ip = newIp()) => {
   const res = fakeRes();
   return handler({ method: 'POST', headers: { 'x-forwarded-for': ip }, body }, res).then(() => res);
 };
+const del = (handler, query = {}, headers = {}) => {
+  const res = fakeRes();
+  return handler({ method: 'DELETE', query, headers }, res).then(() => res);
+};
 const get = (handler, query = {}, headers = {}) => {
   const res = fakeRes();
   return handler({ method: 'GET', query, headers }, res).then(() => res);
@@ -124,4 +128,44 @@ test('GET exige a chave e devolve totais e rankings', async () => {
 
   delete process.env.EVENTOS_KEY;
   assert.equal((await get(h, { key: 'qualquer' })).statusCode, 503);
+});
+
+test('DELETE sem a chave dá 401 e não apaga nada', async () => {
+  process.env.EVENTOS_KEY = 'segredo-bem-longo';
+  const db = fakeDb();
+  const h = makeHandler(async () => db, async () => fakeInc);
+  await post(h, { ev: [{ e: 'search', p: { line: '110', stop: '09005' } }] });
+  db.store.set('eventos/2026-12-10', { eventos: { search: 5 } });
+
+  assert.equal((await del(h, {})).statusCode, 401);
+  assert.equal((await del(h, { key: 'errada' })).statusCode, 401);
+  assert.equal(db.store.size, 2); // nada foi apagado
+
+  delete process.env.EVENTOS_KEY;
+  assert.equal((await del(h, { key: 'qualquer' })).statusCode, 503);
+  assert.equal(db.store.size, 2);
+});
+
+test('DELETE com a chave apaga só os registros de uso e devolve a contagem', async () => {
+  process.env.EVENTOS_KEY = 'segredo-bem-longo';
+  const db = fakeDb();
+  const h = makeHandler(async () => db, async () => fakeInc);
+  await post(h, { ev: [{ e: 'search', p: { line: '110', stop: '09005' } }] });
+  db.store.set('eventos/2026-12-10', { eventos: { search: 5 } });
+  db.store.set('eventos/2026-12-11', { eventos: { search: 7 } });
+  // Coleções operacionais não são registros de uso: ficam intactas.
+  db.store.set('lotacao/2026-12-11', { nivel: 2 });
+  db.store.set('nao_passou/2026-12-11', { total: 1 });
+
+  const ok = await del(h, { key: 'segredo-bem-longo' });
+  assert.equal(ok.statusCode, 200);
+  assert.deepEqual(ok.body, { ok: true, apagados: 3 });
+  assert.deepEqual([...db.store.keys()].sort(), ['lotacao/2026-12-11', 'nao_passou/2026-12-11']);
+
+  // De novo, já zerado: apaga zero e continua ok (via header também).
+  const deNovo = await del(h, {}, { 'x-eventos-key': 'segredo-bem-longo' });
+  assert.equal(deNovo.statusCode, 200);
+  assert.deepEqual(deNovo.body, { ok: true, apagados: 0 });
+
+  delete process.env.EVENTOS_KEY;
 });
