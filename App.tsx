@@ -814,6 +814,9 @@ const App: React.FC = () => {
             nearbyStops={nearbyStops}
             locationStatus={locationStatus}
             favoritoSaldo={sitpass.favoritoSaldo}
+            sitpassConectado={sitpass.conectado}
+            sitpassTemCartaoSalvo={!!sitpass.favorito || !!sitpass.favoritoSaldo}
+            onVerSaldoSitpass={() => setActiveTab('sitpass')}
             onRequestLocation={requestLocation}
             onNearbyStopSearch={(id) => {
               markSearchSource('nearby');
