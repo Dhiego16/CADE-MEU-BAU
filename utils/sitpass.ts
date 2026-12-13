@@ -100,14 +100,12 @@ export function resolverSaldoFavorito(
 // ── Manutenção da aba SitPass (13/12/2026) ───────────────────────────────────
 // O site do SitPass mudou e o endpoint antigo de consulta de saldo
 // (/servicosonline/consultasaldo/cartoes) saiu do ar — o Worker recebe 404.
-// A consulta nova fica no Portal do Bilhete Único
-// (bilheteunico.sitpass.com.br), ainda em investigação. Enquanto a flag
-// estiver ligada: a aba mostra a tela de manutenção, nenhuma consulta é
-// feita ao servidor, e favorito, cofre, histórico de CPFs e último saldo
-// ficam intactos. Para reativar: voltar a flag para false depois de
-// apontar o Worker para o novo caminho de consulta.
+// A consulta nova é pelo Portal do Bilhete Único (CPF + senha da conta do
+// usuário), testada e funcionando em 13/12/2026; a manutenção foi desligada
+// no mesmo dia. A flag fica como chave de emergência: ligada, a aba volta
+// para a tela de manutenção e nenhuma consulta é feita.
 // Testado em tests/sitpassManutencao.test.mjs.
-export const SITPASS_EM_MANUTENCAO = true;
+export const SITPASS_EM_MANUTENCAO = false;
 
 export const MENSAGEM_MANUTENCAO_SITPASS =
   'O site do SitPass mudou e a consulta de saldo saiu do ar. Estamos buscando um novo caminho para trazer seu saldo de volta.';
@@ -129,4 +127,33 @@ export const SITPASS_WORKER_URL = 'https://sitpass.cj22233333.workers.dev';
 export const formatarSaldoPortal = (saldo: number | null | undefined): string | null => {
   if (typeof saldo !== 'number' || !Number.isFinite(saldo)) return null;
   return saldo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+};
+
+/** Cartão como a API do portal devolve (via Worker /saldo-portal). */
+export interface CartaoPortal {
+  descricao: string;
+  numero: string | null;
+  cdId: string | null;
+  crdSnr: string | null;
+  nrVia: number | null;
+  situacao: string | null;
+  saldo: number | null;
+  dataSaldo: string | null;
+}
+
+/**
+ * O portal lista todas as vias já emitidas para o CPF; as antigas vêm
+ * BLOQUEADO e sem saldo. Para a tela, só os ATIVO interessam.
+ */
+export const cartoesAtivos = (cartoes: CartaoPortal[]): CartaoPortal[] =>
+  cartoes.filter(c => c.situacao === 'ATIVO');
+
+/** Cartão favorito entre os ativos: o escolhido (crdSnr) ou o primeiro ativo. */
+export const escolherFavorito = (
+  cartoes: CartaoPortal[],
+  crdSnrFavorito: string | null | undefined,
+): CartaoPortal | null => {
+  const ativos = cartoesAtivos(cartoes);
+  if (ativos.length === 0) return null;
+  return ativos.find(c => c.crdSnr != null && c.crdSnr === crdSnrFavorito) ?? ativos[0];
 };
