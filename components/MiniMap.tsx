@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ThemeTokens, LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
+import { escapeHtml } from '../utils/escapeHtml';
 
 const normDestino = (s: string): string =>
   s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '').trim();
@@ -105,7 +106,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
         });
         busMarkerRef.current = L.marker([maisProximo.lat, maisProximo.lng], { icon: busIcon })
           .addTo(map)
-          .bindPopup(`<b>Linha ${lineNumber}</b><br>${maisProximo.destino || destination}`);
+          .bindPopup(`<b>Linha ${escapeHtml(lineNumber)}</b><br>${escapeHtml(maisProximo.destino || destination)}`);
       }
 
       // Centraliza o mapa entre ponto e ônibus
@@ -158,7 +159,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
       });
       stopMarkerRef.current = L.marker([stopLat, stopLng], { icon: stopIcon })
         .addTo(map)
-        .bindPopup(stopNome);
+        .bindPopup(escapeHtml(stopNome));
 
       leafletMapRef.current = map;
       if (isMountedRef.current) setMapReady(true);
