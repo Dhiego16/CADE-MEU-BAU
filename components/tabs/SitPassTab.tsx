@@ -2,7 +2,14 @@ import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { ThemeTokens } from '../../types';
 import { haptic } from '../../utils';
 import { ICONS } from '../../utils/icons';
-import { TARIFA_INTEIRA, parseSaldoMonetario } from '../../utils/sitpass';
+import {
+  TARIFA_INTEIRA,
+  parseSaldoMonetario,
+  SITPASS_EM_MANUTENCAO,
+  MENSAGEM_MANUTENCAO_SITPASS,
+  MENSAGEM_MANUTENCAO_DADOS_SALVOS,
+  URL_PORTAL_BILHETE_UNICO,
+} from '../../utils/sitpass';
 import { VAULT_RESTORED_EVENT } from '../../utils/vault';
 import SitpassVaultCard from '../SitpassVaultCard';
 import { CloudSync } from '../../hooks/useCloudSync';
@@ -66,6 +73,13 @@ interface SitpassHook {
   salvarComoFavorito: () => void;
   removerFavorito: () => void;
   atualizarFavorito: () => void;
+  /** Último saldo consultado (persistente) — exibido na tela de manutenção. */
+  saldoHistorico: {
+    saldo_formatado: string;
+    cartaoDescricao: string;
+    data: string;
+    hora: string;
+  } | null;
 }
 
 interface SitPassTabProps {
@@ -172,6 +186,52 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
   }, []);
 
   const isLoading = sitpass.cartoesLoading || sitpass.saldoLoading;
+
+  // ── Manutenção (13/12/2026): site do SitPass mudou, consulta fora do ar ──
+  // Nenhuma consulta é feita; favorito, cofre e último saldo ficam intactos.
+  if (SITPASS_EM_MANUTENCAO) {
+    const ultimoSaldo = sitpass.favoritoSaldo?.saldo_formatado ?? sitpass.saldoHistorico?.saldo_formatado ?? null;
+    return (
+      <div className="page-enter space-y-5">
+        <SitpassVaultCard vault={vault} cloud={cloud} theme={theme} lightTheme={lightTheme} />
+
+        <div className={`${theme.card} border rounded-[2.5rem] p-6 space-y-4`} style={{ animation: 'slideUp 0.3s ease-out' }}>
+          <div className="flex flex-col items-center text-center space-y-3 py-2">
+            <img src="/alerta.png" alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
+            <p className={`font-black text-base uppercase tracking-widest ${theme.text}`}>SitPass em manutenção</p>
+            <p className={`text-[11px] font-bold leading-relaxed ${theme.subtext}`}>{MENSAGEM_MANUTENCAO_SITPASS}</p>
+            <p className={`text-[11px] font-bold leading-relaxed ${theme.subtext}`}>{MENSAGEM_MANUTENCAO_DADOS_SALVOS}</p>
+          </div>
+
+          {ultimoSaldo && (
+            <div className={`border ${lightTheme ? 'border-gray-200 bg-gray-50' : 'border-white/10 bg-white/5'} rounded-2xl p-4 flex items-center justify-between gap-3`}>
+              <div className="min-w-0">
+                <p className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext} opacity-60`}>Último saldo consultado</p>
+                {sitpass.saldoHistorico && (
+                  <p className={`text-[9px] font-bold ${theme.subtext} opacity-60`}>
+                    {sitpass.saldoHistorico.cartaoDescricao} · {sitpass.saldoHistorico.data} às {sitpass.saldoHistorico.hora}
+                  </p>
+                )}
+              </div>
+              <span className="text-2xl font-black text-yellow-400 shrink-0">{ultimoSaldo}</span>
+            </div>
+          )}
+
+          <p className={`text-[10px] font-bold leading-relaxed ${theme.subtext} text-center`}>
+            Enquanto isso, o saldo aparece no validador do ônibus, nos pontos de recarga e no Portal do Bilhete Único.
+          </p>
+          <a
+            href={URL_PORTAL_BILHETE_UNICO}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block w-full text-center bg-yellow-400 text-black py-4 rounded-2xl font-black btn-active uppercase text-xs tracking-[0.2em] shadow-[0_10px_30px_rgba(251,191,36,0.3)] transition-all"
+          >
+            Abrir Portal do Bilhete Único
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
