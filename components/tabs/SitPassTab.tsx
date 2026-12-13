@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { ThemeTokens } from '../../types';
-import { haptic } from '../../utils';
+import { haptic, formatCpf } from '../../utils';
 import { ICONS } from '../../utils/icons';
 import {
   TARIFA_INTEIRA,
@@ -9,6 +9,8 @@ import {
   MENSAGEM_MANUTENCAO_SITPASS,
   MENSAGEM_MANUTENCAO_DADOS_SALVOS,
   URL_PORTAL_BILHETE_UNICO,
+  SITPASS_WORKER_URL,
+  formatarSaldoPortal,
 } from '../../utils/sitpass';
 import { VAULT_RESTORED_EVENT } from '../../utils/vault';
 import SitpassVaultCard from '../SitpassVaultCard';
@@ -111,6 +113,50 @@ const agora = (): string => {
 
 const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightTheme, theme }) => {
   const [consultadoAs, setConsultadoAs] = useState<string | null>(null);
+
+  // Teste da nova consulta via Portal do Bilhete Único (fase de manutenção):
+  // CPF + senha criados pelo usuário no portal. A senha não é salva em
+  // lugar nenhum — vai só nesta consulta e é descartada.
+  const [cpfPortal, setCpfPortal] = useState('');
+  const [senhaPortal, setSenhaPortal] = useState('');
+  const [testandoPortal, setTestandoPortal] = useState(false);
+  const [erroPortal, setErroPortal] = useState<string | null>(null);
+  const [resultadoPortal, setResultadoPortal] = useState<{
+    cartoes: Array<{
+      descricao: string | null;
+      numero: string | number | null;
+      saldo: number | null;
+      dataSaldo: string | null;
+      bruto: unknown;
+    }>;
+  } | null>(null);
+
+  const testarPortal = useCallback(async () => {
+    const cpfLimpo = cpfPortal.replace(/\D/g, '');
+    if (cpfLimpo.length !== 11 || !senhaPortal || testandoPortal) return;
+    setTestandoPortal(true);
+    setErroPortal(null);
+    setResultadoPortal(null);
+    try {
+      const res = await fetch(`${SITPASS_WORKER_URL}/saldo-portal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cpf: cpfLimpo, senha: senhaPortal }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setErroPortal(data?.erro ?? 'Não foi possível consultar o portal. Tente novamente.');
+      } else {
+        setResultadoPortal(data);
+        haptic(30);
+      }
+    } catch {
+      setErroPortal('Não foi possível falar com o servidor de consulta. Tente novamente.');
+    } finally {
+      setTestandoPortal(false);
+      setSenhaPortal('');
+    }
+  }, [cpfPortal, senhaPortal, testandoPortal]);
 
   // Ao sair da aba o componente desmonta: limpa o CPF digitado e o resultado
   // da consulta (saldo etc.) — ao voltar, a tela está limpa. Favorito, cofre
@@ -228,6 +274,78 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
           >
             Abrir Portal do Bilhete Único
           </a>
+
+          {/* Teste da nova consulta: CPF + senha do portal, sem salvar nada */}
+          <div className={`border-t ${lightTheme ? 'border-gray-200' : 'border-white/10'} pt-4 space-y-3`}>
+            <p className={`font-black text-[10px] uppercase tracking-widest ${theme.text}`}>Testar a nova consulta</p>
+            <p className={`text-[10px] font-bold leading-relaxed ${theme.subtext}`}>
+              Já criou sua conta no Portal do Bilhete Único? Digite o CPF e a senha do portal para testar.
+              A senha não é salva — ela é usada só nesta consulta e descartada.
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="CPF 000.000.000-00"
+              value={cpfPortal}
+              onChange={e => setCpfPortal(formatCpf(e.target.value))}
+              maxLength={14}
+              autoComplete="off"
+              className={`w-full ${theme.input} border rounded-2xl px-4 py-3 font-black outline-none transition-all placeholder:text-slate-700 focus:border-yellow-400`}
+            />
+            <input
+              type="password"
+              placeholder="Senha do portal"
+              value={senhaPortal}
+              onChange={e => setSenhaPortal(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && testarPortal()}
+              autoComplete="off"
+              className={`w-full ${theme.input} border rounded-2xl px-4 py-3 font-black outline-none transition-all placeholder:text-slate-700 focus:border-yellow-400`}
+            />
+            <button
+              onClick={testarPortal}
+              disabled={testandoPortal || cpfPortal.replace(/\D/g, '').length !== 11 || !senhaPortal}
+              className="w-full bg-yellow-400 text-black py-4 rounded-2xl font-black btn-active uppercase text-xs tracking-[0.2em] shadow-[0_10px_30px_rgba(251,191,36,0.3)] disabled:opacity-50 transition-all"
+            >
+              {testandoPortal ? 'Consultando...' : 'Consultar saldo'}
+            </button>
+
+            {erroPortal && (
+              <div className="border border-red-500/30 bg-red-500/10 text-red-400 p-4 rounded-2xl flex items-start gap-3">
+                <img src="/alerta.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain', flexShrink: 0 }} />
+                <p className="text-[10px] font-bold opacity-80">{erroPortal}</p>
+              </div>
+            )}
+
+            {resultadoPortal && (
+              <div className="space-y-2">
+                {resultadoPortal.cartoes.length === 0 && (
+                  <p className={`text-[10px] font-bold ${theme.subtext}`}>Login funcionou, mas nenhum cartão foi encontrado nesta conta.</p>
+                )}
+                {resultadoPortal.cartoes.map((c, i) => (
+                  <div key={i} className={`border ${lightTheme ? 'border-gray-200 bg-gray-50' : 'border-white/10 bg-white/5'} rounded-2xl p-4 flex items-center justify-between gap-3`}>
+                    <div className="min-w-0">
+                      <p className={`font-black text-sm uppercase ${theme.saldoText} truncate`}>{c.descricao ?? 'Bilhete Único'}</p>
+                      <p className={`text-[9px] font-bold ${theme.subtext}`}>
+                        {c.numero != null ? `Nº ${c.numero}` : ''}
+                        {c.dataSaldo ? ` · saldo de ${new Date(c.dataSaldo).toLocaleDateString('pt-BR')}` : ''}
+                      </p>
+                    </div>
+                    <span className="text-2xl font-black text-yellow-400 shrink-0">
+                      {formatarSaldoPortal(c.saldo) ?? '—'}
+                    </span>
+                  </div>
+                ))}
+                <details>
+                  <summary className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext} opacity-60 cursor-pointer`}>
+                    Detalhes técnicos do teste
+                  </summary>
+                  <pre className={`text-[9px] ${theme.subtext} whitespace-pre-wrap break-all mt-2`}>
+                    {JSON.stringify(resultadoPortal, null, 2)}
+                  </pre>
+                </details>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );
