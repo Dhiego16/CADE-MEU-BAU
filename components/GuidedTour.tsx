@@ -55,7 +55,15 @@ export const TOUR_STEPS: TourStep[] = [
     tab: 'sitpass',
     icon: '/sitpass.png',
     title: 'SitPass',
-    desc: 'Consulte o saldo do cartão e receba aviso quando estiver abaixo do valor da passagem.',
+    desc: 'Conecte sua conta do Portal do Bilhete Único para ver o saldo do cartão e receber aviso quando estiver abaixo do valor da passagem.',
+  },
+  {
+    id: 'account',
+    target: '[data-tour="account-button"]',
+    tab: null,
+    icon: '/pessoas.png',
+    title: 'Sua conta',
+    desc: 'Toque na sua foto (ou no ícone de pessoa) para entrar com o Google: favoritos, trajetos e cartões ficam guardados na nuvem, protegidos, em qualquer aparelho.',
   },
   {
     id: 'alerts',
