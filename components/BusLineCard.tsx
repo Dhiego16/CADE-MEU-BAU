@@ -15,6 +15,7 @@ import {
 } from '../utils/crowdStore';
 import { trackEvent } from '../utils/analytics';
 import NaoPassouRow from './NaoPassouRow';
+import { temParadasDaLinha } from '../utils/paradasLinha';
 
 const CONF_LABEL = { alta: 'alta', media: 'média', baixa: 'baixa' } as const;
 const CONF_DOTS = { alta: 3, media: 2, baixa: 1 } as const;
@@ -165,6 +166,8 @@ export interface BusLineCardProps {
   onShowAlertModal: (key: string) => void;
   onShare: (stopId: string, lineNumber: string) => void;
   onStartTrip?: (line: BusLine) => void;
+  /** Abre a aba Mapa com os marcadores das paradas conhecidas da linha. */
+  onVerParadasLinha?: (line: BusLine) => void;
   /** true = veículo da linha transmitindo agora; false = sem veículo ao vivo; null/undefined = ainda sem saber. */
   isLive?: boolean | null;
 }
@@ -173,7 +176,7 @@ const BusLineCard = memo(({
   line, isRemoving = false, staggerIndex = 0,
   stopId, favorites, activeAlerts, lightTheme: _lightTheme, theme,
   onToggleFavorite, onStartLongPress, onCancelLongPress,
-  onRemoveAlert, onShowAlertModal, onShare, onStartTrip, isLive = null,
+  onRemoveAlert, onShowAlertModal, onShare, onStartTrip, onVerParadasLinha, isLive = null,
 }: BusLineCardProps) => {
   const sId = line.stopSource ?? stopId;
   const key = `${sId}::${line.number}`;
@@ -286,6 +289,15 @@ const BusLineCard = memo(({
         </div>
       </div>
       {insight && <PredictionBadge insight={insight} subtextClass={theme.subtext} />}
+      {onVerParadasLinha && temParadasDaLinha(line.number) && (
+        <button
+          onClick={e => { e.stopPropagation(); haptic(40); onVerParadasLinha(line); }}
+          className="self-center flex items-center gap-2 border border-yellow-400/30 bg-yellow-400/10 text-yellow-400 rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+        >
+          <img src="/mapa.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+          Ver paradas no mapa
+        </button>
+      )}
       <CrowdRow cardKey={key} lineNumber={line.number} stopId={sId} subtextClass={theme.subtext} />
       <NaoPassouRow cardKey={key} lineNumber={line.number} stopId={sId} subtextClass={theme.subtext} />
     </div>
