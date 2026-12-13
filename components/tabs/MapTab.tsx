@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { BusLine, ThemeTokens, LeafletLib, LeafletMap, LeafletMarker, PontoDataWithMarker } from '../../types';
 import { haptic } from '../../utils';
+import { escapeHtml } from '../../utils/escapeHtml';
 import MiniMap from '../MiniMap';
 import PONTOS_DATA from '../../pontos.json';
 import { loadLeaflet } from '../../utils/leaflet';
@@ -245,7 +246,7 @@ const MapTab: React.FC<MapTabProps> = ({
     paradas.forEach(parada => {
       const marker = L.marker([parada.lat, parada.lng], { icon: paradaIcon, zIndexOffset: 1000 })
         .addTo(map)
-        .bindPopup(`<strong>${parada.nome}</strong><br/>Ponto nº ${parada.id} · linha ${linhaNoMapa.numero}<br/>Toque no marcador para ver os horários deste ponto.`)
+        .bindPopup(`<strong>${escapeHtml(parada.nome)}</strong><br/>Ponto nº ${escapeHtml(parada.id)} · linha ${escapeHtml(linhaNoMapa.numero)}<br/>Toque no marcador para ver os horários deste ponto.`)
         .on('click', () => {
           onSelectStop({ id: parada.id, nome: parada.nome });
           onBuscarLinhas(parada.id);
