@@ -276,10 +276,13 @@ const MapTab: React.FC<MapTabProps> = ({
       {/* Skeleton do mapa enquanto não carregou */}
       {!mapLoaded && <MapSkeleton theme={theme} light={lightTheme} />}
 
+      {/* Faixas do topo do mapa, empilhadas para não se cobrirem */}
+      <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-col gap-2 pointer-events-none">
+
       {/* Badge de localização sendo buscada */}
       {mapLoaded && locating && (
         <div
-          className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2 px-4 py-2 rounded-2xl border border-blue-500/30 bg-blue-500/10"
+          className="self-center flex items-center gap-2 px-4 py-2 rounded-2xl border border-blue-500/30 bg-blue-500/10"
           style={{ backdropFilter: 'blur(8px)' }}
         >
           <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
@@ -292,8 +295,8 @@ const MapTab: React.FC<MapTabProps> = ({
       {/* Paradas da linha marcadas no mapa */}
       {linhaNoMapa && mapLoaded && (
         <div
-          className="absolute top-3 left-3 z-[1000] flex items-center gap-3 pl-4 pr-2 py-2 rounded-2xl border border-yellow-400/40 bg-black/70 text-white"
-          style={{ backdropFilter: 'blur(8px)', maxWidth: 'calc(100% - 24px)' }}
+          className="self-start max-w-full pointer-events-auto flex items-center gap-3 pl-4 pr-2 py-2 rounded-2xl border border-yellow-400/40 bg-black/70 text-white"
+          style={{ backdropFilter: 'blur(8px)' }}
         >
           <img src="/mapa.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} className="shrink-0" />
           <div className="min-w-0">
@@ -313,6 +316,19 @@ const MapTab: React.FC<MapTabProps> = ({
           </button>
         </div>
       )}
+
+      {/* Location error */}
+      {locationError && (
+        <div
+          className="border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 px-4 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+          style={{ backdropFilter: 'blur(8px)' }}
+        >
+          <PinIcon size={12} className="shrink-0" /> Localização negada — mostrando Senador Canedo
+        </div>
+      )}
+
+      </div>
+
 
       {/* Map onboarding */}
       {showMapOnboarding && mapLoaded && (
@@ -344,16 +360,6 @@ const MapTab: React.FC<MapTabProps> = ({
               Entendi!
             </button>
           </div>
-        </div>
-      )}
-
-      {/* Location error */}
-      {locationError && (
-        <div
-          className="absolute top-3 left-3 right-3 z-[1000] border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 px-4 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
-          style={{ backdropFilter: 'blur(8px)' }}
-        >
-          <PinIcon size={12} className="shrink-0" /> Localização negada — mostrando Senador Canedo
         </div>
       )}
 
