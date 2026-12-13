@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cartoesAtivos, escolherFavorito } from '../utils/sitpass.ts';
 import { encryptCreds, decryptCreds } from '../utils/portalCreds.ts';
+import { origemPermitida } from '../worker/sitpass.js';
 
 // Consulta pelo Portal do Bilhete Único (13/12/2026): o portal lista todas
 // as vias já emitidas para o CPF — as antigas vêm BLOQUEADO e sem saldo.
@@ -74,4 +75,15 @@ test('credenciais do portal: chave errada não abre', async () => {
   const outra = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const blob = await encryptCreds(key, { cpf: '12345678901', senha: 'x' });
   await assert.rejects(() => decryptCreds(outra, blob));
+});
+
+test('Worker só aceita chamadas das origens do app', () => {
+  assert.equal(origemPermitida('https://cademeubau.vercel.app'), true);
+  assert.equal(origemPermitida('https://localhost'), true); // Capacitor Android
+  assert.equal(origemPermitida('capacitor://localhost'), true); // Capacitor iOS
+  assert.equal(origemPermitida('http://localhost:5173'), true); // dev local
+  assert.equal(origemPermitida('https://site-qualquer.com'), false);
+  assert.equal(origemPermitida('https://cademeubau.vercel.app.evil.com'), false);
+  assert.equal(origemPermitida(null), false);
+  assert.equal(origemPermitida(undefined), false);
 });
