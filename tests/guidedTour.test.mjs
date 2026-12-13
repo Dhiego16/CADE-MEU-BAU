@@ -48,9 +48,9 @@ function render(step) {
 }
 
 test('tour tem 6 passos na ordem pedida, cada um com alvo e aba', () => {
-  assert.equal(TOUR_STEPS.length, 6);
-  assert.deepEqual(TOUR_STEPS.map(s => s.id), ['search', 'favs', 'route', 'map', 'sitpass', 'alerts']);
-  assert.deepEqual(TOUR_STEPS.map(s => s.tab), ['search', 'favs', 'route', 'map', 'sitpass', null]);
+  assert.equal(TOUR_STEPS.length, 7);
+  assert.deepEqual(TOUR_STEPS.map(s => s.id), ['search', 'favs', 'route', 'map', 'sitpass', 'account', 'alerts']);
+  assert.deepEqual(TOUR_STEPS.map(s => s.tab), ['search', 'favs', 'route', 'map', 'sitpass', null, null]);
   for (const s of TOUR_STEPS) {
     assert.match(s.target, /^\[data-tour="[^"]+"\]$/);
     assert.ok(s.title.length > 0 && s.desc.length > 0);
@@ -70,6 +70,7 @@ test('os alvos data-tour existem de verdade nos componentes', () => {
   }
   const header = readFileSync(join(root, 'components/AppHeader.tsx'), 'utf8');
   assert.ok(header.includes('data-tour="alerts-bell"'), 'AppHeader sem data-tour alerts-bell');
+  assert.ok(header.includes('data-tour="account-button"'), 'AppHeader sem data-tour account-button');
   const search = readFileSync(join(root, 'components/tabs/SearchTab.tsx'), 'utf8');
   assert.ok(search.includes('data-tour="search-field"'), 'SearchTab sem data-tour search-field');
   assert.ok(search.includes('Ver o tour novamente'), 'SearchTab sem botão para rever o tour');
@@ -82,8 +83,8 @@ test('passo 0: balão da Busca, sem Voltar, com Próximo e Pular', () => {
   assert.ok(html.includes('Pular tour'));
   assert.ok(!html.includes('Voltar'));
   assert.ok(!html.includes('Vamos lá!'));
-  assert.ok(html.includes('Passo 1 de 6'));
-  assert.equal((html.match(/h-1\.5 rounded-full/g) || []).length, 6);
+  assert.ok(html.includes('Passo 1 de 7'));
+  assert.equal((html.match(/h-1\.5 rounded-full/g) || []).length, 7);
   assert.ok(!EMOJI.test(html), 'emoji no balão do passo 0');
 });
 
@@ -92,17 +93,24 @@ test('passo do meio: tem Voltar e Próximo', () => {
   assert.ok(html.includes('Rota'));
   assert.ok(html.includes('Voltar'));
   assert.ok(html.includes('Próximo'));
-  assert.ok(html.includes('Passo 3 de 6'));
+  assert.ok(html.includes('Passo 3 de 7'));
+  assert.ok(!EMOJI.test(html));
+});
+
+test('passo da conta: destaca o botão de perfil no topo', () => {
+  const html = render(5);
+  assert.ok(html.includes('Sua conta'));
+  assert.ok(html.includes('Passo 6 de 7'));
   assert.ok(!EMOJI.test(html));
 });
 
 test('último passo: Vamos lá! no lugar de Próximo, com Voltar', () => {
-  const html = render(5);
+  const html = render(6);
   assert.ok(html.includes('Alertas'));
   assert.ok(html.includes('Vamos lá!'));
   assert.ok(!html.includes('Próximo'));
   assert.ok(html.includes('Voltar'));
-  assert.ok(html.includes('Passo 6 de 6'));
+  assert.ok(html.includes('Passo 7 de 7'));
   assert.ok(!EMOJI.test(html));
 });
 
