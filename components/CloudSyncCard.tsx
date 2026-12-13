@@ -24,6 +24,7 @@ const ago = (t: number | null): string => {
 const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme }) => {
   const [, setTick] = useState(0);
   const [termoAceito, setTermoAceito] = useState<boolean>(() => termoJaAceito('conta'));
+  const [menuAberto, setMenuAberto] = useState(false);
   useEffect(() => {
     if (!cloud.user) return;
     const id = setInterval(() => setTick(t => t + 1), 15000);
@@ -67,54 +68,99 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
     : cloud.status === 'error' ? 'Falha ao sincronizar'
     : `Sincronizado ${ago(cloud.lastSyncAt)}`.trim();
 
+  const avatar = cloud.user.photo ? (
+    <img src={cloud.user.photo} alt="" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full shrink-0" />
+  ) : (
+    <span className="w-9 h-9 rounded-full bg-yellow-400 text-black font-black flex items-center justify-center shrink-0">
+      {first.charAt(0).toUpperCase()}
+    </span>
+  );
+
+  // Logado: sem botões na tela — tocar na foto/nome abre as opções da conta.
   return (
-    <div className={`${theme.card} border ${border} rounded-2xl p-3 space-y-2`}>
-      <div className="flex items-center gap-3">
-        {cloud.user.photo ? (
-          <img src={cloud.user.photo} alt="" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full shrink-0" />
-        ) : (
-          <span className="w-9 h-9 rounded-full bg-yellow-400 text-black font-black flex items-center justify-center shrink-0">
-            {first.charAt(0).toUpperCase()}
-          </span>
-        )}
+    <>
+      <button
+        onClick={() => { haptic(20); setMenuAberto(true); }}
+        className={`${theme.card} border ${border} rounded-2xl p-3 w-full flex items-center gap-3 text-left active:scale-[0.99] transition-transform`}
+        aria-label="Opções da conta"
+      >
+        {avatar}
         <div className="flex-1 min-w-0">
           <p className="font-black text-[10px] uppercase tracking-widest truncate">{first}</p>
           <p className={`text-[9px] font-bold mt-0.5 ${cloud.status === 'error' ? 'text-red-400' : theme.subtext}`}>
             ☁️ {statusText}
           </p>
         </div>
-        {cloud.status === 'error' && (
-          <button
-            onClick={() => { haptic(30); cloud.retry(); }}
-            className="text-[8px] font-black uppercase tracking-widest text-yellow-400 border border-yellow-400/40 px-3 py-2 rounded-xl active:scale-95 transition-transform"
-          >
-            Tentar de novo
-          </button>
-        )}
-        <button
-          onClick={() => { haptic(30); void cloud.signOut(); }}
-          className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} border ${border} px-3 py-2 rounded-xl active:scale-95 transition-transform`}
-        >
-          Sair
-        </button>
-      </div>
-      <button
-        onClick={async () => {
-          haptic(30);
-          const ok = await confirmar({
-            titulo: 'Apagar dados da nuvem',
-            mensagem: 'Apagar favoritos, trajetos e o cofre guardados na nuvem e sair da conta? Os dados continuam neste aparelho.',
-            textoConfirmar: 'Apagar',
-            perigo: true,
-          });
-          if (ok) void cloud.deleteCloudData();
-        }}
-        disabled={cloud.busy}
-        className="text-[8px] font-black uppercase tracking-widest text-red-400/70 active:text-red-400 disabled:opacity-50"
-      >
-        Apagar dados da nuvem
+        <span className={`text-sm font-black ${theme.subtext} shrink-0`} aria-hidden>›</span>
       </button>
-    </div>
+
+      {menuAberto && (
+        <div
+          className="fixed inset-0 z-[190] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+          onClick={() => setMenuAberto(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Opções da conta"
+        >
+          <div
+            className={`${theme.card} border rounded-[2rem] p-6 w-full max-w-sm space-y-4`}
+            style={{ animation: 'slideUp 0.25s ease-out' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              {avatar}
+              <div className="flex-1 min-w-0">
+                <p className="font-black text-[11px] uppercase tracking-widest truncate">{cloud.user.name || first}</p>
+                <p className={`text-[10px] font-bold truncate ${theme.subtext}`}>{cloud.user.email}</p>
+                <p className={`text-[9px] font-bold mt-0.5 ${cloud.status === 'error' ? 'text-red-400' : theme.subtext}`}>
+                  ☁️ {statusText}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {cloud.status === 'error' && (
+                <button
+                  onClick={() => { haptic(30); setMenuAberto(false); cloud.retry(); }}
+                  className={`w-full border ${border} ${theme.text} py-3.5 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.2em] transition-all`}
+                >
+                  Tentar sincronizar de novo
+                </button>
+              )}
+              <button
+                onClick={() => { haptic(30); setMenuAberto(false); void cloud.signOut(); }}
+                className={`w-full border ${border} ${theme.text} py-3.5 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.2em] transition-all`}
+              >
+                Sair da conta
+              </button>
+              <button
+                onClick={async () => {
+                  haptic(30);
+                  setMenuAberto(false);
+                  const ok = await confirmar({
+                    titulo: 'Apagar dados da nuvem',
+                    mensagem: 'Apagar favoritos, trajetos e o cofre guardados na nuvem e sair da conta? Os dados continuam neste aparelho.',
+                    textoConfirmar: 'Apagar',
+                    perigo: true,
+                  });
+                  if (ok) void cloud.deleteCloudData();
+                }}
+                disabled={cloud.busy}
+                className="w-full border border-red-500/40 text-red-400 py-3.5 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.2em] transition-all disabled:opacity-50"
+              >
+                Apagar dados da nuvem
+              </button>
+              <button
+                onClick={() => setMenuAberto(false)}
+                className={`w-full py-2 text-[10px] font-black uppercase tracking-widest ${theme.subtext}`}
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 
