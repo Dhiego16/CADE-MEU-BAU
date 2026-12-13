@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { FavoriteItem, RoutineItem } from '../types';
 import {
   isCloudConfigured, CloudUser, CloudData,
-  watchAuth, signInGoogle, signOutCloud, readCloud, writeCloud, watchCloud, mergeData,
+  watchAuth, signInGoogle, signOutCloud, readCloud, writeCloud, watchCloud, mergeData, deleteCloudData,
 } from '../utils/cloud';
 
 const ENABLED_KEY = 'cade_meu_bau_cloud_enabled';
@@ -20,6 +20,8 @@ export interface CloudSync {
   busy: boolean;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Exclusão LGPD: apaga os dados da nuvem e sai da conta. */
+  deleteCloudData: () => Promise<boolean>;
   retry: () => void;
 }
 
@@ -149,5 +151,25 @@ export function useCloudSync(
 
   const retry = useCallback(() => setAttempt(n => n + 1), []);
 
-  return { configured: isCloudConfigured, user, status, lastSyncAt, busy, signIn, signOut, retry };
+  const apagarDadosNuvem = useCallback(async (): Promise<boolean> => {
+    if (!user || busy) return false;
+    setBusy(true);
+    try {
+      // Para de ouvir/enviar antes de apagar, senão a mescla reenvia tudo.
+      unsubCloud.current?.();
+      unsubCloud.current = null;
+      ready.current = false;
+      if (pushTimer.current) { clearTimeout(pushTimer.current); pushTimer.current = null; }
+      await deleteCloudData(user.uid);
+      await signOut();
+      return true;
+    } catch {
+      setStatus('error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [user, busy, signOut]);
+
+  return { configured: isCloudConfigured, user, status, lastSyncAt, busy, signIn, signOut, deleteCloudData: apagarDadosNuvem, retry };
 }
