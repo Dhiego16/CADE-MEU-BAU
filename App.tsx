@@ -222,6 +222,13 @@ const App: React.FC = () => {
   const displayedBusLines = useMemo(() => processLines(busLines), [busLines, processLines]);
   const displayedFavLines = useMemo(() => processLines(favoriteBusLines), [favoriteBusLines, processLines]);
 
+  // ── Paradas da linha no mapa (marcadores, sem traçado) ────────────────────
+  const [linhaNoMapa, setLinhaNoMapa] = useState<{ numero: string; destino: string } | null>(null);
+  const verParadasLinha = useCallback((numero: string, destino: string) => {
+    setLinhaNoMapa({ numero, destino });
+    setActiveTab('map');
+  }, []);
+
   const cardProps = useMemo(() => ({
     stopId, favorites,
     activeAlerts: notifications.activeAlerts,
@@ -242,7 +249,8 @@ const App: React.FC = () => {
       const coords = getStopCoords(sId);
       tripMode.startTrip(line, sId, coords.nome, coords.lat, coords.lng);
     },
-  }), [stopId, favorites, notifications.activeAlerts, lightTheme, theme, toggleFavorite, startLongPress, cancelLongPress, notifications.removeAlert, notifications.setShowAlertModal, tripMode.startTrip]);
+    onVerParadasLinha: (line: BusLine) => verParadasLinha(line.number, line.destination),
+  }), [stopId, favorites, notifications.activeAlerts, lightTheme, theme, toggleFavorite, startLongPress, cancelLongPress, notifications.removeAlert, notifications.setShowAlertModal, tripMode.startTrip, verParadasLinha]);
 
   const groupedFavLines = displayedFavLines.reduce<Record<string, BusLine[]>>((acc, line) => {
     const key = line.stopSource ?? 'desconhecido';
@@ -887,6 +895,9 @@ const App: React.FC = () => {
         onLocationError={() => setLocationError(true)}
         onSelectStop={handleSelectStop}
         onBuscarLinhas={buscarLinhasPontoInterno}
+        linhaNoMapa={linhaNoMapa}
+        onVerParadasLinha={verParadasLinha}
+        onFecharLinhaNoMapa={() => setLinhaNoMapa(null)}
         onDismissOnboarding={() => {
           setShowMapOnboarding(false);
           localStorage.setItem('cade_meu_bau_map_onboarding_done', 'true');
