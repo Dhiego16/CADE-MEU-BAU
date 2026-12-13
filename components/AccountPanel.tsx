@@ -42,7 +42,8 @@ const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClos
       </div>
 
       <CloudSyncCard cloud={cloud} theme={theme} lightTheme={lightTheme} />
-      <SitpassVaultCard vault={vault} cloud={cloud} theme={theme} lightTheme={lightTheme} />
+      {/* Sem login, o card da conta já cobre a entrada; o cofre aparece depois de entrar. */}
+      {cloud.user && <SitpassVaultCard vault={vault} cloud={cloud} theme={theme} lightTheme={lightTheme} />}
     </div>
   </div>
 );
