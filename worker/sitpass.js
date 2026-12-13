@@ -229,16 +229,17 @@ async function saldoPortal(request) {
       return json({ erro: 'Não foi possível listar os cartões no portal.' }, 502);
     }
 
-    // 3) Saldo de cada cartão
+    // 3) Saldo de cada cartão ativo (bloqueado não tem saldo a consultar)
     const cartoes = [];
     for (const item of lista.data) {
       const cartao = item?.cartaoSitpass ?? item;
       const cdId = cartao?.cdId;
       const crdSnr = cartao?.crdSnr;
+      const situacao = cartao?.situacao ?? null;
       let saldo = null;
       let dataSaldo = null;
 
-      if (cdId != null && crdSnr != null) {
+      if (situacao === 'ATIVO' && cdId != null && crdSnr != null) {
         const params = new URLSearchParams({ cdId: String(cdId), crdSnr: String(crdSnr) });
         const resSaldo = await fetch(`${API}/cartao/saldo?${params}`, { headers: headersAuth });
         const dadosSaldo = await resSaldo.json().catch(() => null);
@@ -249,14 +250,14 @@ async function saldoPortal(request) {
       }
 
       cartoes.push({
-        descricao: cartao?.descricao ?? item?.descricao ?? null,
-        numero: cartao?.numero ?? cartao?.crdSnr ?? null,
+        descricao: cartao?.descricao ?? item?.descricao ?? 'Bilhete Único',
+        numero: cartao?.numero ?? null,
         cdId: cdId ?? null,
         crdSnr: crdSnr ?? null,
+        nrVia: cartao?.nrVia ?? null,
+        situacao,
         saldo,
         dataSaldo,
-        // Fase de teste: objeto bruto do portal para conhecermos os campos.
-        bruto: item,
       });
     }
 
