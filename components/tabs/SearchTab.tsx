@@ -285,6 +285,12 @@ const SearchTab: React.FC<SearchTabProps> = ({
         )}
       </div>
 
+      {/* ── Sugerir um ponto (contribuição da comunidade) ─────────────────── */}
+      {/* Logo abaixo da busca/buscas recentes, acima do Natal do Bem e dos
+          pontos próximos: visível na tela inicial sem rolar. Some com busca
+          ativa para não competir com os resultados. */}
+      {!buscaAtiva && <SugerirPonto theme={theme} lightTheme={lightTheme} />}
+
       {/* ── Linhas com problema hoje (só aparece quando há relatos) ─────── */}
       <ProblemLinesPanel theme={theme} />
 
@@ -391,9 +397,6 @@ const SearchTab: React.FC<SearchTabProps> = ({
           )}
         </div>
       )}
-
-      {/* ── Sugerir um ponto (contribuição da comunidade) ─────────────────── */}
-      <SugerirPonto theme={theme} lightTheme={lightTheme} />
 
       {/* Error */}
       {errorMsg && (() => {
