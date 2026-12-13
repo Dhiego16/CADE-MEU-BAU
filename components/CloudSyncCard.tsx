@@ -43,7 +43,7 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
           <div className="flex-1 min-w-0">
             <p className="font-black text-[10px] uppercase tracking-widest">Guarde seus favoritos na nuvem</p>
             <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
-              Entre com o Google para ter favoritos e trajetos em qualquer aparelho.
+              Entre com o Google para ter favoritos, trajetos e cartões em qualquer aparelho.
             </p>
             {cloud.status === 'error' && (
               <p className="text-[9px] font-bold mt-1 text-red-400">Não foi possível entrar. Tente de novo.</p>
