@@ -13,6 +13,8 @@ import {
   CartaoPortal,
 } from '../../utils/sitpass';
 import SitpassVaultCard from '../SitpassVaultCard';
+import TermoPrivacidade from '../TermoPrivacidade';
+import { termoJaAceito, registrarAceite } from '../../utils/termos';
 import { CloudSync } from '../../hooks/useCloudSync';
 import { SitpassVault } from '../../hooks/useSitpassVault';
 
@@ -66,21 +68,8 @@ const dataLegivel = (iso: string | null): string | null => {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('pt-BR');
 };
 
-// Aviso da mudança de consulta (dez/2026) + termo de uso e privacidade.
-// O aceite fica registrado no aparelho com a versão do termo.
+// Aviso da mudança de consulta (dez/2026), dispensável.
 const AVISO_MUDANCA_KEY = 'cade_sitpass_aviso_mudanca_v1';
-const TERMO_ACEITE_KEY = 'cade_sitpass_termo_aceite';
-const TERMO_VERSAO = '2026-12-13';
-
-const TERMO_TEXTO = [
-  'O Cadê Meu Baú é um aplicativo independente, sem vínculo com o SitPass, a Redemob ou o Portal do Bilhete Único.',
-  'Para mostrar seu saldo, o app usa o site oficial do SitPass (Portal do Bilhete Único, bilheteunico.sitpass.com.br) com o CPF e a senha que você mesmo criou lá. A consulta é feita em seu nome, como se você estivesse acessando o portal.',
-  'Dados usados: seu CPF, a senha do portal, o número do cartão e o saldo. A finalidade é somente consultar e exibir o saldo do seu cartão.',
-  'Sua senha fica criptografada apenas neste aparelho e nunca é enviada para a nuvem do app. Nosso servidor intermediário apenas repassa a consulta ao portal oficial por conexão segura e não grava sua senha. O número do cartão favorito e o último saldo ficam neste aparelho e, se você ativar o cofre na nuvem, são guardados criptografados com a sua senha do cofre.',
-  'Base legal (LGPD): seu consentimento, dado ao aceitar este termo e conectar a conta. Você pode revogar a qualquer momento tocando em "Desconectar conta deste aparelho", o que apaga a senha e os dados da conta salvos aqui.',
-  'Seus direitos (LGPD): acessar, corrigir e excluir seus dados. Como a senha e a conta ficam só no seu aparelho, a exclusão é imediata ao desconectar. A conta do portal em si é administrada pelo SitPass/Redemob, nos canais oficiais deles.',
-  'O saldo exibido é o último registrado no sistema do SitPass e pode não refletir usos ou recargas muito recentes. Confira sempre no validador do ônibus.',
-];
 
 const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightTheme, theme }) => {
   const [cpf, setCpf] = useState('');
@@ -90,10 +79,7 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
   const [avisoVisivel, setAvisoVisivel] = useState<boolean>(() => {
     try { return !localStorage.getItem(AVISO_MUDANCA_KEY); } catch { return true; }
   });
-  const [termoAceito, setTermoAceito] = useState<boolean>(() => {
-    try { return JSON.parse(localStorage.getItem(TERMO_ACEITE_KEY) || 'null')?.versao === TERMO_VERSAO; } catch { return false; }
-  });
-  const [termoAberto, setTermoAberto] = useState(false);
+  const [termoAceito, setTermoAceito] = useState<boolean>(() => termoJaAceito('sitpass'));
 
   const fecharAviso = useCallback(() => {
     try { localStorage.setItem(AVISO_MUDANCA_KEY, '1'); } catch { /* */ }
@@ -103,9 +89,7 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
 
   const conectar = useCallback(async () => {
     if (cpf.replace(/\D/g, '').length !== 11 || !senha || !termoAceito || sitpass.conectando) return;
-    try {
-      localStorage.setItem(TERMO_ACEITE_KEY, JSON.stringify({ versao: TERMO_VERSAO, em: new Date().toISOString() }));
-    } catch { /* */ }
+    registrarAceite('sitpass');
     const ok = await sitpass.conectar(cpf, senha, salvarConta);
     setSenha('');
     if (ok) haptic(30);
@@ -352,37 +336,7 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, vault, cloud, lightThe
               o saldo no portal oficial. Nada é enviado para a nuvem do app.
             </p>
 
-            <div className="space-y-2">
-              <label className="flex items-start gap-3 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={termoAceito}
-                  onChange={e => setTermoAceito(e.target.checked)}
-                  className="w-5 h-5 mt-0.5 accent-yellow-400 shrink-0"
-                />
-                <span className={`text-[11px] font-bold leading-relaxed ${theme.subtext}`}>
-                  Li e aceito o termo de uso e privacidade (LGPD), incluindo o uso do site
-                  oficial do SitPass para consultar meu saldo.
-                </span>
-              </label>
-              <button
-                onClick={() => setTermoAberto(v => !v)}
-                className="text-[10px] font-black uppercase tracking-widest text-yellow-400 underline underline-offset-2"
-              >
-                {termoAberto ? 'Ocultar o termo' : 'Ler o termo completo'}
-              </button>
-              {termoAberto && (
-                <div className={`border ${bordaSuave} rounded-2xl p-4 space-y-2 max-h-64 overflow-y-auto`}>
-                  <p className={`font-black text-[10px] uppercase tracking-widest ${theme.text}`}>
-                    Termo de uso e privacidade — saldo SitPass
-                  </p>
-                  {TERMO_TEXTO.map((paragrafo, i) => (
-                    <p key={i} className={`text-[10px] font-bold leading-relaxed ${theme.subtext}`}>{paragrafo}</p>
-                  ))}
-                  <p className={`text-[9px] font-bold ${theme.subtext} opacity-60`}>Versão {TERMO_VERSAO}</p>
-                </div>
-              )}
-            </div>
+            <TermoPrivacidade termoId="sitpass" aceito={termoAceito} onChange={setTermoAceito} theme={theme} lightTheme={lightTheme} />
 
             <button
               onClick={conectar}
