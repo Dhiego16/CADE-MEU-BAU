@@ -10,6 +10,9 @@
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { getRealDb, getRealIncrement } from './_db.js';
+import { dayId, lerUso } from './_uso.js';
+
+export { dayId };
 
 const EVENTS = new Set([
   'search', 'favorite_add', 'favorite_remove', 'trip_start', 'trip_cancel', 'tab_view',
@@ -40,9 +43,6 @@ function rateLimited(ip) {
   r.n += 1;
   return r.n > RATE_MAX_BATCHES;
 }
-
-/** Dia (AAAA-MM-DD) no horário de Brasília (UTC-3). */
-export const dayId = (ts = Date.now()) => new Date(ts - 3 * 3600 * 1000).toISOString().slice(0, 10);
 
 /** Hora ("00".."23") no horário de Brasília (UTC-3). */
 export const hourId = (ts = Date.now()) => new Date(ts - 3 * 3600 * 1000).toISOString().slice(11, 13);
@@ -75,10 +75,6 @@ export function aggregate(events, now = Date.now()) {
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const safeEqual = (a, b) => timingSafeEqual(sha(a), sha(b));
-
-function topN(map, n = 10) {
-  return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, n).map(([nome, total]) => ({ nome, total }));
-}
 
 export function makeHandler(getDb, getIncrement) {
   return async function handler(req, res) {
@@ -124,30 +120,9 @@ export function makeHandler(getDb, getIncrement) {
       const dias = Math.min(60, Math.max(1, parseInt(req.query?.dias, 10) || 7));
       try {
         const db = await getDb();
-        const ids = Array.from({ length: dias }, (_, i) => dayId(Date.now() - i * 24 * 3600 * 1000));
-        const snaps = await db.getAll(...ids.map(id => db.collection('eventos').doc(id)));
-        const porDia = {};
-        const total = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {}, horas: {} };
-        snaps.forEach((snap, i) => {
-          if (!snap.exists) return;
-          const d = snap.data();
-          porDia[ids[i]] = d.eventos ?? {};
-          for (const g of Object.keys(total)) {
-            for (const [k, n] of Object.entries(d[g] ?? {})) bump(total[g], k, Number(n) || 0);
-          }
-        });
+        const uso = await lerUso(db, dias);
         res.setHeader('Cache-Control', 'no-store');
-        return res.json({
-          dias,
-          totais: total.eventos,
-          porDia,
-          porHora: total.horas,
-          topLinhas: topN(total.linhas),
-          topPontos: topN(total.pontos),
-          abas: total.abas,
-          origensDeBusca: total.origens,
-          lotacao: total.lotacao,
-        });
+        return res.json(uso);
       } catch (err) {
         console.error('eventos GET:', err?.message);
         return res.status(500).json({ erro: 'Falha ao ler os eventos.' });
