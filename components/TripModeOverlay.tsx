@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { TripTarget, UserLocation, RouteInfo } from '../hooks/useTripMode';
 import { haptic } from '../utils';
+import { escapeHtml } from '../utils/escapeHtml';
 import { LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
 import { TargetIcon } from './icons';
@@ -236,7 +237,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
         } as object);
         busMarkerRef.current = L.marker(trackedPos, { icon: busIcon, zIndexOffset: 1000 })
           .addTo(map)
-          .bindPopup(`Linha ${tripTarget.lineNumber}`);
+          .bindPopup(`Linha ${escapeHtml(tripTarget.lineNumber)}`);
         busPosRef.current = trackedPos;
       }
 
@@ -293,7 +294,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
       const stopIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [32, 32], iconAnchor: [16, 32] });
       stopMarkerRef.current = L.marker([tripTarget.stopLat, tripTarget.stopLng], { icon: stopIcon })
         .addTo(map)
-        .bindPopup(tripTarget.stopNome);
+        .bindPopup(escapeHtml(tripTarget.stopNome));
 
       // Se o usuário arrastar o mapa, para de reenquadrar sozinho (aparece "Centralizar")
       map.on('dragstart', () => { followingRef.current = false; setFollowing(false); });
