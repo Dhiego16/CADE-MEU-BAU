@@ -17,8 +17,8 @@ import {
 // por um novo caminho, a flag volta para false e este teste deve ser
 // atualizado junto.
 
-test('aba SitPass está em manutenção', () => {
-  assert.equal(SITPASS_EM_MANUTENCAO, true);
+test('aba SitPass fora de manutenção: consulta pelo portal no ar', () => {
+  assert.equal(SITPASS_EM_MANUTENCAO, false);
 });
 
 test('mensagem de manutenção explica a queda sem prometer prazo', () => {
