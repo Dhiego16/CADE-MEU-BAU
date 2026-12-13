@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { SaldoData, SaldoHistorico } from '../types';
 import { formatCpf, isValidCpf } from '../utils';
-import { estadoConsultaVazio, isFalhaFavoritoIndisponivel, isFalhaIndisponibilidade, isStatusIndisponivel, MENSAGEM_SERVIDOR_FORA_DO_AR, resolverSaldoFavorito } from '../utils/sitpass';
+import { estadoConsultaVazio, isFalhaFavoritoIndisponivel, isFalhaIndisponibilidade, isStatusIndisponivel, MENSAGEM_SERVIDOR_FORA_DO_AR, resolverSaldoFavorito, SITPASS_EM_MANUTENCAO } from '../utils/sitpass';
 import { VAULT_RESTORED_EVENT } from '../utils/vault';
 
 const API_URL = 'https://sitpass.cj22233333.workers.dev';
@@ -85,6 +85,7 @@ export function useSitpass() {
 
   // ── Etapa 1: busca lista de cartões (função interna, recebe CPF já limpo) ──
   const _consultarCartoesComCpf = useCallback(async (cpfLimpo: string) => {
+    if (SITPASS_EM_MANUTENCAO) return; // aba em manutenção: nenhuma consulta ao servidor
     const sessao = sessaoRef.current;
     setCartoesLoading(true);
     setCartoesErro(null);
@@ -165,6 +166,7 @@ export function useSitpass() {
 
   // ── Etapa 2: busca saldo do cartão escolhido ─────────────────────────────
   const _buscarSaldo = useCallback(async (cpfLimpo: string, cartaoIndex: number) => {
+    if (SITPASS_EM_MANUTENCAO) return; // aba em manutenção: nenhuma consulta ao servidor
     const sessao = sessaoRef.current;
     ultimoIndexRef.current = cartaoIndex;
     setSaldoLoading(true);
@@ -251,6 +253,7 @@ export function useSitpass() {
   // o aviso de servidor fora do ar. Erros da API (ex.: cartão inválido)
   // não mostram o aviso de queda.
   const atualizarFavorito = useCallback(async (fav?: CartaoFavorito) => {
+    if (SITPASS_EM_MANUTENCAO) return; // aba em manutenção: nenhuma consulta ao servidor
     const alvo = fav ?? favorito;
     if (!alvo) return;
 
