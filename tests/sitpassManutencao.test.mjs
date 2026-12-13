@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  SITPASS_EM_MANUTENCAO,
+  MENSAGEM_MANUTENCAO_SITPASS,
+  MENSAGEM_MANUTENCAO_DADOS_SALVOS,
+  URL_PORTAL_BILHETE_UNICO,
+} from '../utils/sitpass.ts';
+
+// Manutenção da aba SitPass (13/12/2026): o site do SitPass mudou e o
+// endpoint antigo de consulta (/servicosonline/consultasaldo/cartoes)
+// saiu do ar (404 no Worker). Com a flag ligada, a aba mostra a tela de
+// manutenção e nenhuma consulta é feita ao servidor; favorito, cofre,
+// histórico de CPFs e último saldo ficam intactos. Ao religar a consulta
+// por um novo caminho, a flag volta para false e este teste deve ser
+// atualizado junto.
+
+test('aba SitPass está em manutenção', () => {
+  assert.equal(SITPASS_EM_MANUTENCAO, true);
+});
+
+test('mensagem de manutenção explica a queda sem prometer prazo', () => {
+  assert.match(MENSAGEM_MANUTENCAO_SITPASS, /site do SitPass mudou/);
+  assert.match(MENSAGEM_MANUTENCAO_SITPASS, /consulta de saldo saiu do ar/);
+});
+
+test('mensagem garante que os dados salvos continuam guardados', () => {
+  assert.match(MENSAGEM_MANUTENCAO_DADOS_SALVOS, /continuam guardados/);
+});
+
+test('alternativa oficial é o Portal do Bilhete Único', () => {
+  assert.equal(URL_PORTAL_BILHETE_UNICO, 'https://bilheteunico.sitpass.com.br/');
+});
