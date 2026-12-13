@@ -40,6 +40,7 @@ import FavsTab from './components/tabs/FavsTab';
 import SitPassTab from './components/tabs/SitPassTab';
 import MapTab from './components/tabs/MapTab';
 import PopupHost from './components/PopupHost';
+import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
 
 import { trackEvent, markSearchSource } from './utils/analytics';
@@ -131,6 +132,7 @@ const App: React.FC = () => {
   const notifications = useNotifications();
   const recurringAlertsHook = useRecurringAlerts();
   const [showAlertsPanel, setShowAlertsPanel] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
   const sitpass = useSitpass();
   const { nearbyStops, locationStatus, requestLocation } = useNearbyStops();
 
@@ -695,7 +697,20 @@ const App: React.FC = () => {
         alertCount={Object.keys(notifications.activeAlerts).length + recurringAlertsHook.recurringAlerts.length}
         onOpenAlerts={() => setShowAlertsPanel(true)}
         onToggleTheme={toggleTheme}
+        userPhoto={cloud.user?.photo ?? null}
+        userInitial={cloud.user ? (cloud.user.name || cloud.user.email).charAt(0).toUpperCase() : null}
+        onOpenAccount={() => setShowAccount(true)}
       />
+
+      {showAccount && (
+        <AccountPanel
+          cloud={cloud}
+          vault={vault}
+          theme={theme}
+          lightTheme={lightTheme}
+          onClose={() => setShowAccount(false)}
+        />
+      )}
 
       {/* ── Pull-to-refresh indicator ───────────────────────────────────────── */}
       {pulling && (
@@ -819,7 +834,6 @@ const App: React.FC = () => {
             isFavoritesLoading={isFavoritesLoading}
             updatedAt={favsUpdatedAt}
             staleData={staleData}
-            cloud={cloud}
             destFilter={destFilter}
             stopId={stopId}
             removingFavKey={removingFavKey}
@@ -837,8 +851,6 @@ const App: React.FC = () => {
         {activeTab === 'sitpass' && (
           <SitPassTab
             sitpass={sitpass}
-            vault={vault}
-            cloud={cloud}
             lightTheme={lightTheme}
             theme={theme}
           />
