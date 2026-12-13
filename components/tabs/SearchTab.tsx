@@ -10,6 +10,7 @@ import StopSearchAutocomplete from '../StopSearchAutocomplete';
 import RoutineCard from '../RoutineCard';
 import { DepartureStatus } from '../../hooks/useRoutineTracking';
 import SaldoBaixoAviso from '../SaldoBaixoAviso';
+import SitpassLembreteBusca from '../SitpassLembreteBusca';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import ProblemLinesPanel from '../ProblemLinesPanel';
@@ -81,6 +82,12 @@ interface SearchTabProps {
   onRequestLocation: () => void;
   onToggleMiniMap: (config: MiniMapConfig) => void;
   onCloseMiniMap: () => void;
+  /** Já conectou no Portal do Bilhete Único neste aparelho. */
+  sitpassConectado: boolean;
+  /** Já tem cartão SitPass salvo/favorito no app. */
+  sitpassTemCartaoSalvo: boolean;
+  /** Leva direto pra aba SitPass (balão de lembrete do saldo). */
+  onVerSaldoSitpass: () => void;
 }
 
 // ── Card de ponto próximo ─────────────────────────────────────────────────────
@@ -129,6 +136,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
   onStopIdChange, onLineFilterChange, onDestFilterChange,
   onSearch, onReplayTour, onNatalDoBemSearch, onHistorySearch, onNearbyStopSearch, onRequestLocation,
   onToggleMiniMap, onCloseMiniMap,
+  sitpassConectado, sitpassTemCartaoSalvo, onVerSaldoSitpass,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') onSearch(); };
 
@@ -416,6 +424,15 @@ const SearchTab: React.FC<SearchTabProps> = ({
       {!isLoading && busLines.length > 0 && (
         <UpdatedAgo updatedAt={updatedAt} theme={theme} failing={errorMsg === 'offline'} />
       )}
+
+      {/* Lembrete do saldo SitPass: só com resultados e sem cartão salvo */}
+      <SitpassLembreteBusca
+        temResultados={!isLoading && displayedBusLines.length > 0}
+        conectadoPortal={sitpassConectado}
+        temCartaoSalvo={sitpassTemCartaoSalvo}
+        theme={theme}
+        onVerSaldo={onVerSaldoSitpass}
+      />
 
       {/* Lines */}
       {!isLoading && (
