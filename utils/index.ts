@@ -1,3 +1,5 @@
+import { avisar } from './popup';
+
 // ─── Feedback tátil ──────────────────────────────────────────────────────────
 export const haptic = (ms: number | number[] = 50) => {
   try { navigator.vibrate?.(ms); } catch { /* ignore */ }
@@ -8,10 +10,10 @@ export const shareLine = async (stopId: string, lineNumber: string) => {
   const url = `${window.location.origin}?ponto=${stopId}&linha=${lineNumber}`;
   try {
     if (navigator.share) {
-      await navigator.share({ title: 'Cadê meu Baú?', text: `Linha ${lineNumber} — Ponto ${stopId}`, url });
+      await navigator.share({ title: 'Cadê meu Baú?', text: `🚍 Linha ${lineNumber} — Ponto ${stopId}`, url });
     } else {
       await navigator.clipboard.writeText(url);
-      alert('Link copiado!');
+      void avisar('Link copiado!');
     }
   } catch { /* cancelado */ }
 };
