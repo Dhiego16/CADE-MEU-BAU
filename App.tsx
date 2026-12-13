@@ -42,6 +42,7 @@ import MapTab from './components/tabs/MapTab';
 import PopupHost from './components/PopupHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
+import { camposBuscaVazios } from './utils/limparBusca';
 
 import { trackEvent, markSearchSource } from './utils/analytics';
 import { Suggestion, suggestNow, recordUsage, normalizeStop } from './utils/usage';
@@ -151,6 +152,7 @@ const App: React.FC = () => {
     liveLineMap,
     mergeLines,
     handleSearch,
+    limparBusca,
     loadFavoritesSchedules,
     performSearch,
   } = useBusSearch();
@@ -179,6 +181,22 @@ const App: React.FC = () => {
     trackEvent(wasFav ? 'favorite_remove' : 'favorite_add', { line: line.number, stop: sId });
     favoritesHook.toggleFavorite(line, setFavoriteBusLines);
   }, [favoritesHook, setFavoriteBusLines, favorites, stopId]);
+
+  // Apagar o número do ponto volta à tela inicial da Busca: limpa também
+  // o filtro de linha e o de destino, e descarta os resultados na tela
+  // (pontos próximos + barrinha do Natal do Bem reaparecem, pois a
+  // SearchTab deriva tudo de busLines/isLoading/errorMsg). Só dispara
+  // quando o campo fica vazio — digitar normalmente não limpa nada, e as
+  // buscas programáticas (histórico, próximos, Natal do Bem, nome) usam
+  // setStopId direto, sem passar por aqui.
+  const handleStopIdChange = useCallback((val: string) => {
+    setStopId(val);
+    if (camposBuscaVazios(val, '')) {
+      setLineFilter('');
+      setDestFilter('');
+      limparBusca();
+    }
+  }, [setStopId, setLineFilter, limparBusca]);
 
   const loadFavoritesWithCurrentFavs = useCallback(() => {
     loadFavoritesSchedules(favorites);
@@ -795,7 +813,7 @@ const App: React.FC = () => {
             parseTime={parseTime}
             getStopCoords={getStopCoords}
             selectedStop={selectedStop}
-            onStopIdChange={setStopId}
+            onStopIdChange={handleStopIdChange}
             onLineFilterChange={setLineFilter}
             onDestFilterChange={setDestFilter}
             onSearch={() => { markSearchSource('manual'); handleSearch(); }}
