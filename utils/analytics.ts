@@ -70,14 +70,21 @@ export function isOptedOut(): boolean {
   try { return localStorage.getItem(OPT_OUT_KEY) === '1'; } catch { return false; }
 }
 
+/** Liga/desliga a exclusão neste aparelho (interruptor no painel Minha conta). */
+export function setOptOut(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(OPT_OUT_KEY, '1');
+    else localStorage.removeItem(OPT_OUT_KEY);
+  } catch { /* sem localStorage: ignora */ }
+}
+
 /** Lê ?semcontar da URL, liga/desliga a exclusão e limpa o parâmetro do endereço. */
 export function applyOptOutFromUrl(): void {
   try {
     const url = new URL(window.location.href);
     const v = url.searchParams.get('semcontar');
     if (v === null) return;
-    if (v === '0') localStorage.removeItem(OPT_OUT_KEY);
-    else localStorage.setItem(OPT_OUT_KEY, '1');
+    setOptOut(v !== '0');
     url.searchParams.delete('semcontar');
     window.history.replaceState(null, '', url.pathname + url.search + url.hash);
   } catch { /* sem localStorage: ignora */ }
