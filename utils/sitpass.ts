@@ -116,3 +116,17 @@ export const MENSAGEM_MANUTENCAO_DADOS_SALVOS =
   'Seu cartão favorito e seus dados salvos continuam guardados aqui.';
 
 export const URL_PORTAL_BILHETE_UNICO = 'https://bilheteunico.sitpass.com.br/';
+
+// ── Nova consulta via Portal do Bilhete Único ────────────────────────────────
+// O portal pede CPF + senha de conta criada pelo próprio usuário. O app
+// manda as credenciais para o Worker (POST /saldo-portal), que faz login
+// na API do portal, lista os cartões e devolve o saldo de cada um. A
+// senha não é gravada no servidor; no aparelho, só entra no cofre
+// criptografado quando o usuário optar por salvar.
+export const SITPASS_WORKER_URL = 'https://sitpass.cj22233333.workers.dev';
+
+/** Saldo numérico da API do portal → "R$ 1.234,56". null quando não veio. */
+export const formatarSaldoPortal = (saldo: number | null | undefined): string | null => {
+  if (typeof saldo !== 'number' || !Number.isFinite(saldo)) return null;
+  return saldo.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+};
