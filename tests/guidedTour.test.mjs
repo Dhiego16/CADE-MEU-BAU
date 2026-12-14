@@ -59,6 +59,15 @@ test('tour tem 6 passos na ordem pedida, cada um com alvo e aba', () => {
   }
 });
 
+test('o ícone de cada passo existe de verdade em public/ (sem imagem quebrada)', () => {
+  for (const s of TOUR_STEPS) {
+    assert.ok(
+      existsSync(join(root, 'public', s.icon)),
+      `ícone do passo ${s.id} não existe: public${s.icon}`,
+    );
+  }
+});
+
 test('usa a mesma chave do tutorial antigo (quem já viu não vê de novo)', () => {
   assert.equal(TOUR_DONE_KEY, 'cade_meu_bau_onboarding_done');
 });
