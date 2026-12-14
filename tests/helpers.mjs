@@ -10,7 +10,10 @@ export function fakeDb() {
     }
     return out;
   };
-  const ref = (col, id) => ({ col, id, path: `${col}/${id}` });
+  const ref = (col, id) => ({
+    col, id, path: `${col}/${id}`,
+    delete: async () => { store.delete(`${col}/${id}`); },
+  });
   const snap = (r) => ({ exists: store.has(r.path), data: () => store.get(r.path) });
   const db = {
     store,
@@ -24,7 +27,7 @@ export function fakeDb() {
       }),
       listDocuments: async () => [...store.keys()]
         .filter(k => k.startsWith(`${col}/`))
-        .map(path => ({ col, id: path.slice(col.length + 1), path })),
+        .map(path => ref(col, path.slice(col.length + 1))),
     }),
     // Como o Firestore de verdade: getAll() sem argumento é erro, não lista vazia.
     getAll: async (...refs) => {

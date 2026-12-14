@@ -42,6 +42,7 @@ import MapTab from './components/tabs/MapTab';
 import PopupHost from './components/PopupHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
+import { camposBuscaVazios } from './utils/limparBusca';
 
 import { trackEvent, markSearchSource } from './utils/analytics';
 import { Suggestion, suggestNow, recordUsage, normalizeStop } from './utils/usage';
@@ -151,6 +152,7 @@ const App: React.FC = () => {
     liveLineMap,
     mergeLines,
     handleSearch,
+    limparBusca,
     loadFavoritesSchedules,
     performSearch,
   } = useBusSearch();
@@ -179,6 +181,22 @@ const App: React.FC = () => {
     trackEvent(wasFav ? 'favorite_remove' : 'favorite_add', { line: line.number, stop: sId });
     favoritesHook.toggleFavorite(line, setFavoriteBusLines);
   }, [favoritesHook, setFavoriteBusLines, favorites, stopId]);
+
+  // Apagar o número do ponto volta à tela inicial da Busca: limpa também
+  // o filtro de linha e o de destino, e descarta os resultados na tela
+  // (pontos próximos + barrinha do Natal do Bem reaparecem, pois a
+  // SearchTab deriva tudo de busLines/isLoading/errorMsg). Só dispara
+  // quando o campo fica vazio — digitar normalmente não limpa nada, e as
+  // buscas programáticas (histórico, próximos, Natal do Bem, nome) usam
+  // setStopId direto, sem passar por aqui.
+  const handleStopIdChange = useCallback((val: string) => {
+    setStopId(val);
+    if (camposBuscaVazios(val, '')) {
+      setLineFilter('');
+      setDestFilter('');
+      limparBusca();
+    }
+  }, [setStopId, setLineFilter, limparBusca]);
 
   const loadFavoritesWithCurrentFavs = useCallback(() => {
     loadFavoritesSchedules(favorites);
@@ -222,6 +240,13 @@ const App: React.FC = () => {
   const displayedBusLines = useMemo(() => processLines(busLines), [busLines, processLines]);
   const displayedFavLines = useMemo(() => processLines(favoriteBusLines), [favoriteBusLines, processLines]);
 
+  // ── Paradas da linha no mapa (marcadores, sem traçado) ────────────────────
+  const [linhaNoMapa, setLinhaNoMapa] = useState<{ numero: string; destino: string } | null>(null);
+  const verParadasLinha = useCallback((numero: string, destino: string) => {
+    setLinhaNoMapa({ numero, destino });
+    setActiveTab('map');
+  }, []);
+
   const cardProps = useMemo(() => ({
     stopId, favorites,
     activeAlerts: notifications.activeAlerts,
@@ -242,7 +267,8 @@ const App: React.FC = () => {
       const coords = getStopCoords(sId);
       tripMode.startTrip(line, sId, coords.nome, coords.lat, coords.lng);
     },
-  }), [stopId, favorites, notifications.activeAlerts, lightTheme, theme, toggleFavorite, startLongPress, cancelLongPress, notifications.removeAlert, notifications.setShowAlertModal, tripMode.startTrip]);
+    onVerParadasLinha: (line: BusLine) => verParadasLinha(line.number, line.destination),
+  }), [stopId, favorites, notifications.activeAlerts, lightTheme, theme, toggleFavorite, startLongPress, cancelLongPress, notifications.removeAlert, notifications.setShowAlertModal, tripMode.startTrip, verParadasLinha]);
 
   const groupedFavLines = displayedFavLines.reduce<Record<string, BusLine[]>>((acc, line) => {
     const key = line.stopSource ?? 'desconhecido';
@@ -787,7 +813,7 @@ const App: React.FC = () => {
             parseTime={parseTime}
             getStopCoords={getStopCoords}
             selectedStop={selectedStop}
-            onStopIdChange={setStopId}
+            onStopIdChange={handleStopIdChange}
             onLineFilterChange={setLineFilter}
             onDestFilterChange={setDestFilter}
             onSearch={() => { markSearchSource('manual'); handleSearch(); }}
@@ -806,6 +832,9 @@ const App: React.FC = () => {
             nearbyStops={nearbyStops}
             locationStatus={locationStatus}
             favoritoSaldo={sitpass.favoritoSaldo}
+            sitpassConectado={sitpass.conectado}
+            sitpassTemCartaoSalvo={!!sitpass.favorito || !!sitpass.favoritoSaldo}
+            onVerSaldoSitpass={() => setActiveTab('sitpass')}
             onRequestLocation={requestLocation}
             onNearbyStopSearch={(id) => {
               markSearchSource('nearby');
@@ -887,6 +916,9 @@ const App: React.FC = () => {
         onLocationError={() => setLocationError(true)}
         onSelectStop={handleSelectStop}
         onBuscarLinhas={buscarLinhasPontoInterno}
+        linhaNoMapa={linhaNoMapa}
+        onVerParadasLinha={verParadasLinha}
+        onFecharLinhaNoMapa={() => setLinhaNoMapa(null)}
         onDismissOnboarding={() => {
           setShowMapOnboarding(false);
           localStorage.setItem('cade_meu_bau_map_onboarding_done', 'true');

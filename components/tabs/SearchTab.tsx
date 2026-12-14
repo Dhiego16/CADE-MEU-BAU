@@ -10,10 +10,12 @@ import StopSearchAutocomplete from '../StopSearchAutocomplete';
 import RoutineCard from '../RoutineCard';
 import { DepartureStatus } from '../../hooks/useRoutineTracking';
 import SaldoBaixoAviso from '../SaldoBaixoAviso';
+import SitpassLembreteBusca from '../SitpassLembreteBusca';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import ProblemLinesPanel from '../ProblemLinesPanel';
 import NatalDoBemPanel from '../NatalDoBemPanel';
+import SugerirPonto from '../SugerirPonto';
 import { VanishedBus } from '../../utils/vanishedBuses';
 import { BanIcon, ChatIcon, CompassIcon, PinIcon, SearchIcon, SignalIcon } from '../icons';
 
@@ -81,6 +83,12 @@ interface SearchTabProps {
   onRequestLocation: () => void;
   onToggleMiniMap: (config: MiniMapConfig) => void;
   onCloseMiniMap: () => void;
+  /** Já conectou no Portal do Bilhete Único neste aparelho. */
+  sitpassConectado: boolean;
+  /** Já tem cartão SitPass salvo/favorito no app. */
+  sitpassTemCartaoSalvo: boolean;
+  /** Leva direto pra aba SitPass (balão de lembrete do saldo). */
+  onVerSaldoSitpass: () => void;
 }
 
 // ── Card de ponto próximo ─────────────────────────────────────────────────────
@@ -129,6 +137,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
   onStopIdChange, onLineFilterChange, onDestFilterChange,
   onSearch, onReplayTour, onNatalDoBemSearch, onHistorySearch, onNearbyStopSearch, onRequestLocation,
   onToggleMiniMap, onCloseMiniMap,
+  sitpassConectado, sitpassTemCartaoSalvo, onVerSaldoSitpass,
 }) => {
   const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter') onSearch(); };
 
@@ -276,6 +285,12 @@ const SearchTab: React.FC<SearchTabProps> = ({
         )}
       </div>
 
+      {/* ── Sugerir um ponto (contribuição da comunidade) ─────────────────── */}
+      {/* Logo abaixo da busca/buscas recentes, acima do Natal do Bem e dos
+          pontos próximos: visível na tela inicial sem rolar. Some com busca
+          ativa para não competir com os resultados. */}
+      {!buscaAtiva && <SugerirPonto theme={theme} lightTheme={lightTheme} />}
+
       {/* ── Linhas com problema hoje (só aparece quando há relatos) ─────── */}
       <ProblemLinesPanel theme={theme} />
 
@@ -416,6 +431,15 @@ const SearchTab: React.FC<SearchTabProps> = ({
       {!isLoading && busLines.length > 0 && (
         <UpdatedAgo updatedAt={updatedAt} theme={theme} failing={errorMsg === 'offline'} />
       )}
+
+      {/* Lembrete do saldo SitPass: só com resultados e sem cartão salvo */}
+      <SitpassLembreteBusca
+        temResultados={!isLoading && displayedBusLines.length > 0}
+        conectadoPortal={sitpassConectado}
+        temCartaoSalvo={sitpassTemCartaoSalvo}
+        theme={theme}
+        onVerSaldo={onVerSaldoSitpass}
+      />
 
       {/* Lines */}
       {!isLoading && (

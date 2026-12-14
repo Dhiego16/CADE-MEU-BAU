@@ -1,10 +1,12 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { BusLine, ThemeTokens, LeafletLib, LeafletMap, LeafletMarker, PontoDataWithMarker } from '../../types';
 import { haptic } from '../../utils';
+import { escapeHtml } from '../../utils/escapeHtml';
 import MiniMap from '../MiniMap';
 import PONTOS_DATA from '../../pontos.json';
 import { loadLeaflet } from '../../utils/leaflet';
 import { BulbIcon, LinkIcon, PinIcon, SearchIcon, SignalIcon, WalkingIcon } from '../icons';
+import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
 
 interface MiniMapConfig {
   key: string;
@@ -40,6 +42,10 @@ interface MapTabProps {
   onLocationError: () => void;
   onSelectStop: (stop: { id: string; nome: string }) => void;
   onBuscarLinhas: (pontoId: string) => void;
+  /** Linha cujas paradas conhecidas estão marcadas no mapa (sem traçado). */
+  linhaNoMapa: { numero: string; destino: string } | null;
+  onVerParadasLinha: (numero: string, destino: string) => void;
+  onFecharLinhaNoMapa: () => void;
   onDismissOnboarding: () => void;
   mapRef: React.RefObject<HTMLDivElement | null>;
   leafletMapRef: React.RefObject<LeafletMap | null>;
@@ -113,6 +119,7 @@ const MapTab: React.FC<MapTabProps> = ({
   parseTime, onToggleMiniMap, onCloseMiniMap, onCloseStop,
   onGoToSearch, onShareStop, onMapReady, onLocationError,
   onSelectStop, onBuscarLinhas, onDismissOnboarding,
+  linhaNoMapa, onVerParadasLinha, onFecharLinhaNoMapa,
   mapRef, leafletMapRef, markersRef, pontosDataRef, leafletLoadingRef,
   userLocationRef, filtrarMarkersPorRaioRef,
 }) => {
@@ -214,6 +221,44 @@ const MapTab: React.FC<MapTabProps> = ({
     };
   }, [activeTab]); // eslint-disable-line
 
+  // ── Paradas da linha como marcadores (sem traçado) ────────────────────────
+  // A ordem real das paradas não é conhecida (levantamento do /api/ponto),
+  // então nada de linha ligando os marcadores — só os pontos no mapa.
+  const paradasLinha = linhaNoMapa ? paradasDaLinha(linhaNoMapa.numero) : [];
+  const linhaMarkersRef = useRef<LeafletMarker[]>([]);
+
+  useEffect(() => {
+    const limpar = () => {
+      linhaMarkersRef.current.forEach(m => m.remove());
+      linhaMarkersRef.current = [];
+    };
+    if (activeTab !== 'map' || !linhaNoMapa || !mapLoaded || !leafletMapRef.current) {
+      limpar();
+      return;
+    }
+    const L = (window as unknown as { L: LeafletLib }).L;
+    const map = leafletMapRef.current;
+    const paradas = paradasDaLinha(linhaNoMapa.numero);
+    const paradaIcon = L.divIcon({
+      html: `<div style="width:30px;height:30px;background:#facc15;border:3px solid #111827;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.45);"><img src="/ponto.png" alt="" style="width:16px;height:16px;object-fit:contain;transform:rotate(45deg);" /></div>`,
+      className: '', iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30],
+    });
+    paradas.forEach(parada => {
+      const marker = L.marker([parada.lat, parada.lng], { icon: paradaIcon, zIndexOffset: 1000 })
+        .addTo(map)
+        .bindPopup(`<strong>${escapeHtml(parada.nome)}</strong><br/>Ponto nº ${escapeHtml(parada.id)} · linha ${escapeHtml(linhaNoMapa.numero)}<br/>Toque no marcador para ver os horários deste ponto.`)
+        .on('click', () => {
+          onSelectStop({ id: parada.id, nome: parada.nome });
+          onBuscarLinhas(parada.id);
+          haptic(40);
+        });
+      linhaMarkersRef.current.push(marker);
+    });
+    const limites = limitesDasParadas(paradas);
+    if (limites) map.fitBounds(limites, { padding: [48, 48] });
+    return limpar;
+  }, [activeTab, linhaNoMapa, mapLoaded]); // eslint-disable-line
+
   const getColor = (t: string) => {
     if (!t || t === 'SEM PREVISÃO') return 'bg-slate-800 text-slate-500';
     if (t.toLowerCase().includes('agora')) return 'bg-red-600 text-white';
@@ -232,10 +277,13 @@ const MapTab: React.FC<MapTabProps> = ({
       {/* Skeleton do mapa enquanto não carregou */}
       {!mapLoaded && <MapSkeleton theme={theme} light={lightTheme} />}
 
+      {/* Faixas do topo do mapa, empilhadas para não se cobrirem */}
+      <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-col gap-2 pointer-events-none">
+
       {/* Badge de localização sendo buscada */}
       {mapLoaded && locating && (
         <div
-          className="absolute top-3 left-1/2 -translate-x-1/2 z-[1000] flex items-center gap-2 px-4 py-2 rounded-2xl border border-blue-500/30 bg-blue-500/10"
+          className="self-center flex items-center gap-2 px-4 py-2 rounded-2xl border border-blue-500/30 bg-blue-500/10"
           style={{ backdropFilter: 'blur(8px)' }}
         >
           <div className="w-3 h-3 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
@@ -244,6 +292,44 @@ const MapTab: React.FC<MapTabProps> = ({
           </span>
         </div>
       )}
+
+      {/* Paradas da linha marcadas no mapa */}
+      {linhaNoMapa && mapLoaded && (
+        <div
+          className="self-start max-w-full pointer-events-auto flex items-center gap-3 pl-4 pr-2 py-2 rounded-2xl border border-yellow-400/40 bg-black/70 text-white"
+          style={{ backdropFilter: 'blur(8px)' }}
+        >
+          <img src="/mapa.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} className="shrink-0" />
+          <div className="min-w-0">
+            <p className="text-[10px] font-black uppercase tracking-widest text-yellow-400 truncate">
+              Linha {linhaNoMapa.numero}{linhaNoMapa.destino ? ` · ${linhaNoMapa.destino}` : ''}
+            </p>
+            <p className="text-[9px] font-bold text-white/70">
+              {paradasLinha.length} paradas conhecidas marcadas · toque numa parada para ver os horários
+            </p>
+          </div>
+          <button
+            onClick={() => { onFecharLinhaNoMapa(); haptic(30); }}
+            className="shrink-0 p-1.5 rounded-xl bg-white/10 border border-white/15 active:scale-95 transition-all"
+            aria-label="Fechar paradas da linha"
+          >
+            <img src="/fechar.png" alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
+          </button>
+        </div>
+      )}
+
+      {/* Location error */}
+      {locationError && (
+        <div
+          className="border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 px-4 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
+          style={{ backdropFilter: 'blur(8px)' }}
+        >
+          <PinIcon size={12} className="shrink-0" /> Localização negada — mostrando Senador Canedo
+        </div>
+      )}
+
+      </div>
+
 
       {/* Map onboarding */}
       {showMapOnboarding && mapLoaded && (
@@ -275,16 +361,6 @@ const MapTab: React.FC<MapTabProps> = ({
               Entendi!
             </button>
           </div>
-        </div>
-      )}
-
-      {/* Location error */}
-      {locationError && (
-        <div
-          className="absolute top-3 left-3 right-3 z-[1000] border border-yellow-500/30 bg-yellow-500/10 text-yellow-400 px-4 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-2"
-          style={{ backdropFilter: 'blur(8px)' }}
-        >
-          <PinIcon size={12} className="shrink-0" /> Localização negada — mostrando Senador Canedo
         </div>
       )}
 
@@ -417,6 +493,14 @@ const MapTab: React.FC<MapTabProps> = ({
                           <img src="/onibus_realtime.png" alt="Ao vivo" style={{ width: 18, height: 18, objectFit: 'contain' }} />
                         </button>
                       )}
+                      <button
+                        onClick={() => { haptic(40); onVerParadasLinha(line.number, line.destination); }}
+                        className="rounded-xl p-2 transition-all active:scale-95 border bg-yellow-400/15 border-yellow-400/30"
+                        aria-label={`Ver paradas da linha ${line.number} no mapa`}
+                        title="Ver paradas da linha no mapa"
+                      >
+                        <img src="/mapa.png" alt="Paradas no mapa" style={{ width: 18, height: 18, objectFit: 'contain' }} />
+                      </button>
                     </div>
                   </div>
 

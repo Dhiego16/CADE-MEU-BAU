@@ -21,6 +21,18 @@
 // ponto, em minutos). Com ele, o disparo acontece quando o ETA do ônibus
 // fica menor ou igual ao tempo de caminhada — é a hora de sair de casa.
 // Sem ele, vale o `thresholdMinutes` escolhido na criação.
+//
+// "Sugerir um ponto" (POST /sugerir-ponto): contribuição da comunidade
+// para expandir a base de pontos. A sugestão validada fica na fila de
+// moderação do KV com chave `sugestao:<timestamp>:<id>` (JSON com
+// numero, lat, lng, referencia, criadoEm) — sem expiração. Moderação v1
+// é manual: listar as chaves com esse prefixo no namespace ALERTS_KV
+// (ex.: cloudflare.py kv-list), conferir cada sugestão e, aprovada,
+// adicionar ao pontos.json do repo e apagar a chave. ATENÇÃO: a
+// referência é texto livre de estranhos (dado hostil) — ao aprovar,
+// monte o `nome` do ponto só com texto limpo (a limpeza daqui já tira
+// marcação/aspas/controle e limita a 80 chars) e nunca renderize esse
+// texto como HTML (popup do Leaflet injeta HTML).
 
 const ALERT_TTL_SECONDS = 21600; // 6h
 
@@ -61,6 +73,130 @@ function json(data, status = 200) {
       'Access-Control-Allow-Origin': '*',
     },
   });
+}
+
+// ── "Sugerir um ponto" ────────────────────────────────────────────────────
+// Diferente dos alertas, esta rota só aceita chamadas das origens do app
+// (mesma lista do Worker do SitPass): é escrita pública no KV, então
+// qualquer site chamando daqui viraria spam na fila de moderação.
+const ORIGENS_SUGERIR_PONTO = new Set([
+  'https://cademeubau.vercel.app',
+  'https://localhost', // Capacitor Android
+  'capacitor://localhost', // Capacitor iOS
+]);
+
+export function origemPermitidaSugestao(origin) {
+  if (!origin) return false;
+  if (ORIGENS_SUGERIR_PONTO.has(origin)) return true;
+  return /^http:\/\/localhost(:\d+)?$/.test(origin); // dev local
+}
+
+function corsSugestao(request) {
+  const origin = request.headers.get('Origin');
+  if (!origemPermitidaSugestao(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Vary': 'Origin',
+  };
+}
+
+function jsonSugestao(data, status, request) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...corsSugestao(request) },
+  });
+}
+
+// Grande Goiânia — mesmo bbox de api/_osmPontos.js (REGIAO).
+const REGIAO_SUGERIR_PONTO = { latMin: -17.15, latMax: -16.30, lngMin: -49.70, lngMax: -48.80 };
+
+/**
+ * Valida e limpa uma sugestão de ponto. Repetição proposital da
+ * validação do app (utils/sugerirPonto.ts): quem chama o Worker direto
+ * não passa pelo app. A referência é texto livre de estranhos (dado
+ * hostil): sem marcação, aspas, barra invertida nem controle, até 80
+ * caracteres — e nunca deve ser renderizada como HTML. (Exportada
+ * para teste.)
+ */
+export function validarSugestaoPonto(corpo) {
+  const numeroTexto = String(corpo?.numero ?? '').trim();
+  if (!/^\d{4,5}$/.test(numeroTexto)) {
+    return { ok: false, erro: 'Digite o número do ponto como está na placa (4 ou 5 dígitos).' };
+  }
+  const lat = corpo?.lat;
+  const lng = corpo?.lng;
+  const dentro = typeof lat === 'number' && typeof lng === 'number'
+    && Number.isFinite(lat) && Number.isFinite(lng)
+    && lat >= REGIAO_SUGERIR_PONTO.latMin && lat <= REGIAO_SUGERIR_PONTO.latMax
+    && lng >= REGIAO_SUGERIR_PONTO.lngMin && lng <= REGIAO_SUGERIR_PONTO.lngMax;
+  if (!dentro) {
+    return { ok: false, erro: 'Localização fora da região de Goiânia ou inválida.' };
+  }
+  const referencia = String(corpo?.referencia ?? '')
+    .replace(/[\u0000-\u001f<>"'`&\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+  return {
+    ok: true,
+    dados: {
+      numero: numeroTexto.padStart(5, '0'),
+      lat: Math.round(lat * 1e6) / 1e6,
+      lng: Math.round(lng * 1e6) / 1e6,
+      referencia,
+    },
+  };
+}
+
+// Limite de sugestões por IP: 5 por hora. Contagem aproximada no KV,
+// mesmo padrão do limite do Worker do SitPass.
+const LIMITE_SUGESTOES = 5;
+const JANELA_SUGESTOES_SEGUNDOS = 3600;
+
+async function excedeuLimiteSugestoes(request, env) {
+  const ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+  const chave = `rl:sugerir-ponto:${ip}`;
+  try {
+    const atual = Number(await env.ALERTS_KV.get(chave)) || 0;
+    if (atual >= LIMITE_SUGESTOES) return true;
+    await env.ALERTS_KV.put(chave, String(atual + 1), {
+      expirationTtl: JANELA_SUGESTOES_SEGUNDOS,
+    });
+    return false;
+  } catch {
+    return false; // KV fora do ar não pode derrubar a sugestão
+  }
+}
+
+async function sugerirPonto(request, env) {
+  if (!origemPermitidaSugestao(request.headers.get('Origin'))) {
+    return jsonSugestao({ erro: 'Origem não permitida.' }, 403, request);
+  }
+  if (!env.ALERTS_KV) return jsonSugestao({ erro: 'KV não configurado' }, 500, request);
+  if (await excedeuLimiteSugestoes(request, env)) {
+    return jsonSugestao(
+      { erro: 'Muitas sugestões seguidas. Aguarde um pouco e tente de novo.' },
+      429, request,
+    );
+  }
+  let corpo;
+  try {
+    corpo = await request.json();
+  } catch {
+    return jsonSugestao({ erro: 'Pedido inválido.' }, 400, request);
+  }
+  const validacao = validarSugestaoPonto(corpo);
+  if (!validacao.ok) return jsonSugestao({ erro: validacao.erro }, 400, request);
+
+  const id = crypto.randomUUID().slice(0, 8);
+  const key = `sugestao:${Date.now()}:${id}`;
+  await env.ALERTS_KV.put(key, JSON.stringify({
+    ...validacao.dados,
+    criadoEm: new Date().toISOString(),
+  }));
+  return jsonSugestao({ ok: true }, 200, request);
 }
 
 function concatBytes(...parts) {
@@ -388,6 +524,16 @@ export default {
 
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // "Sugerir um ponto": CORS restrito às origens do app (antes do
+    // preflight genérico dos alertas, que libera qualquer origem).
+    if (url.pathname === '/sugerir-ponto') {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { headers: corsSugestao(request) });
+      }
+      if (request.method === 'POST') return sugerirPonto(request, env);
+      return jsonSugestao({ erro: 'Not found' }, 404, request);
+    }
 
     if (request.method === 'OPTIONS') {
       return new Response(null, {

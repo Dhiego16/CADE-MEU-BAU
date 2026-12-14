@@ -23,3 +23,13 @@ test('linha preenchida: não limpa', () => {
 test('ponto e linha preenchidos: não limpa', () => {
   assert.equal(camposBuscaVazios('31700', '328'), false);
 });
+
+// A fiação no App é o que faz a função existir: apagar o ponto no
+// formulário passa pelo handler que limpa a busca (não pelo setStopId cru).
+import { readFileSync } from 'node:fs';
+
+test('App fia onStopIdChange no handler que limpa a busca', () => {
+  const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+  assert.match(app, /onStopIdChange=\{handleStopIdChange\}/);
+  assert.match(app, /camposBuscaVazios\(val, ''\)[\s\S]*?limparBusca\(\)/);
+});
