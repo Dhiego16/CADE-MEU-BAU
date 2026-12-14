@@ -61,7 +61,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'account',
     target: '[data-tour="account-button"]',
     tab: null,
-    icon: '/pessoas.png',
+    icon: '/conta.svg',
     title: 'Sua conta',
     desc: 'Toque na sua foto (ou no ícone de pessoa) para entrar com o Google: favoritos, trajetos e cartões ficam guardados na nuvem, protegidos, em qualquer aparelho.',
   },
