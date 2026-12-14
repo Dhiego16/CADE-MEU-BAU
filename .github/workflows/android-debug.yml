@@ -43,6 +43,11 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Ícone do app e permissões (localização e notificações)
+        run: |
+          pip install --quiet pillow
+          python3 scripts/android_preparar.py
+
       - name: Build debug APK
         working-directory: android
         run: |
