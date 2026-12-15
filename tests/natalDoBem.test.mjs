@@ -12,6 +12,7 @@ import {
   NATAL_DO_BEM_INTERVALO_DIAS_UTEIS_MIN,
   NATAL_DO_BEM_INTERVALO_FIM_SEMANA_MIN,
   NATAL_DO_BEM_EXPANDIDO_INICIAL,
+  NATAL_DO_BEM_DATAS_ESPECIAIS,
   isNatalDoBemAtivo,
   janelaNatalDoBemHoje,
   janelaNatalDoBemHojeLinha,
@@ -102,6 +103,28 @@ test('janelaNatalDoBemHojeLinha: 989 usa as janelas próprias; 990 segue as paga
   // 24/12: janela do evento para todas; 31/12: fechado para todas.
   assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-24T12:00:00-03:00')), 'Hoje: 17h às 21h');
   assert.equal(janelaNatalDoBemHojeLinha(l989, new Date('2026-12-31T12:00:00-03:00')), 'Sem operação hoje');
+});
+
+test('datas especiais de dezembro: 21/12 abre, 22/12 Zé Ramalho, 24/12 reduzido, 31/12 fechado', () => {
+  // Agência Goiás (Governo de Goiás), oficial — datas do evento no CCON.
+  assert.deepEqual(
+    NATAL_DO_BEM_DATAS_ESPECIAIS.map(d => d.data),
+    ['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-31'],
+  );
+  const por = data => NATAL_DO_BEM_DATAS_ESPECIAIS.find(d => d.data === data);
+  assert.match(por('2026-12-21').rotulo, /21\/12 \(segunda\)/);
+  assert.match(por('2026-12-21').descricao, /Abertura excepcional.*18h às 23h/);
+  assert.match(por('2026-12-22').descricao, /Show de Zé Ramalho/);
+  assert.match(por('2026-12-24').descricao, /17h às 21h/);
+  assert.match(por('2026-12-31').descricao, /Fechado/);
+  // Todas dentro da validade do painel (até 03/01/2027) e sem emoji.
+  for (const d of NATAL_DO_BEM_DATAS_ESPECIAIS) {
+    assert.ok(d.data >= NATAL_DO_BEM_INICIO && d.data <= NATAL_DO_BEM_FIM);
+    assert.doesNotMatch(`${d.rotulo} ${d.descricao}`, /\p{Extended_Pictographic}/u);
+  }
+  // Validade mantida: visível em 03/01/2027, some em 04/01/2027.
+  assert.equal(mostrarPainelNatalDoBem({ buscaAtiva: false, agora: new Date('2027-01-03T12:00:00-03:00') }), true);
+  assert.equal(mostrarPainelNatalDoBem({ buscaAtiva: false, agora: new Date('2027-01-04T12:00:00-03:00') }), false);
 });
 
 test('painel compacto: começa recolhido (só a barrinha) e alterna ao tocar', () => {
