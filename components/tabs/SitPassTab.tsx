@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { ThemeTokens } from '../../types';
 import { haptic, formatCpf } from '../../utils';
 import {
@@ -14,6 +14,12 @@ import {
 } from '../../utils/sitpass';
 import TermoPrivacidade from '../TermoPrivacidade';
 import { termoJaAceito, registrarAceite } from '../../utils/termos';
+import { avisar } from '../../utils/popup';
+import {
+  deveAvisarSaldoBaixo,
+  marcarAvisoSaldoBaixo,
+  mensagemSaldoBaixo,
+} from '../../utils/saldoBaixo';
 
 // Re-use the hook's return shape via duck-typing to avoid circular imports
 interface SitpassHook {
@@ -81,6 +87,21 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
     setAvisoVisivel(false);
     haptic(10);
   }, []);
+
+  // Aviso de saldo insuficiente: modal próprio do app quando o saldo do
+  // cartão ativo não cobre uma passagem, uma vez por sessão para cada
+  // valor de saldo (utils/saldoBaixo.ts). Com o portal fora do ar, o
+  // texto deixa claro que é o último saldo conhecido.
+  const saldoAtual = sitpass.favoritoSaldo?.saldo;
+  const saldoAtualFormatado = sitpass.favoritoSaldo?.saldo_formatado;
+  const servidorForaDoAr = sitpass.favoritoServidorForaDoAr;
+  useEffect(() => {
+    if (!saldoAtual || !saldoAtualFormatado) return;
+    const valor = parseSaldoMonetario(saldoAtual);
+    if (!deveAvisarSaldoBaixo(valor)) return;
+    marcarAvisoSaldoBaixo(valor);
+    void avisar(mensagemSaldoBaixo(saldoAtualFormatado, servidorForaDoAr), 'Saldo insuficiente');
+  }, [saldoAtual, saldoAtualFormatado, servidorForaDoAr]);
 
   const conectar = useCallback(async () => {
     if (cpf.replace(/\D/g, '').length !== 11 || !senha || !termoAceito || sitpass.conectando) return;
