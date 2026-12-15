@@ -50,6 +50,17 @@
 // específico das LINHAS para 24/12 — a janela de 17h às 21h é a do evento;
 // a previsão ao vivo é a fonte final nesse dia.
 //
+// Show de Zé Ramalho em 22/12 e horários especiais confirmados de novo na
+// Agência Goiás, "Natal do Bem 2026 tem novas atrações e programação
+// gratuita" (relido em 2026-12-15):
+// https://agencia.go.gov.br/natal-do-bem-abre-com-novidades-e-atrai-familias-a-goiania/
+// - 21/12 (segunda): aberto excepcionalmente, das 18 às 23 horas;
+// - 22/12: show de Zé Ramalho;
+// - 24/12: das 17 às 21 horas;
+// - 31/12: fechado.
+// São datas/horários do EVENTO no Centro Cultural Oscar Niemeyer; o painel
+// lista como datas especiais do evento, sem afirmar horário de linha novo.
+//
 // Verificação ao vivo (2026-12-10, ~18h, quinta-feira):
 // - 991 aparece nas previsões da RMTC nos pontos 01417, 07675, 09121 e
 //   09742 (região do Flamboyant), nos dois sentidos — por isso o painel
@@ -187,6 +198,43 @@ export const NATAL_DO_BEM_DIAS_ABERTURA_EXCEPCIONAL = ['2026-12-21'];
 
 /** Dias sem operação por exceção do evento (31/12/2026: espaço fechado). */
 export const NATAL_DO_BEM_DIAS_FECHADOS = ['2026-12-31'];
+
+export interface DataEspecialNatalDoBem {
+  /** Data ISO (AAAA-MM-DD) da data especial. */
+  data: string;
+  /** Rótulo curto exibido no painel, ex.: "21/12 (segunda)". */
+  rotulo: string;
+  /** O que acontece nesse dia no evento (Centro Cultural Oscar Niemeyer). */
+  descricao: string;
+}
+
+/**
+ * Datas especiais de dezembro do EVENTO no Centro Cultural Oscar Niemeyer
+ * (Agência Goiás / Governo de Goiás, oficial — ver cabeçalho deste arquivo).
+ * São datas do evento, não horários novos das linhas 989/990/991.
+ */
+export const NATAL_DO_BEM_DATAS_ESPECIAIS: DataEspecialNatalDoBem[] = [
+  {
+    data: '2026-12-21',
+    rotulo: '21/12 (segunda)',
+    descricao: 'Abertura excepcional do evento, das 18h às 23h — segunda normalmente é fechado.',
+  },
+  {
+    data: '2026-12-22',
+    rotulo: '22/12 (terça)',
+    descricao: 'Show de Zé Ramalho.',
+  },
+  {
+    data: '2026-12-24',
+    rotulo: '24/12 (quinta)',
+    descricao: 'Véspera de Natal: evento em horário reduzido, das 17h às 21h.',
+  },
+  {
+    data: '2026-12-31',
+    rotulo: '31/12 (quinta)',
+    descricao: 'Fechado — sem evento nesse dia.',
+  },
+];
 
 /**
  * Janela de operação de hoje, em Brasília, para as janelas dadas:
