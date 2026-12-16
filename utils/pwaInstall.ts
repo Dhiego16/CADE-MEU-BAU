@@ -97,7 +97,8 @@ export function isSnoozed(store: PwaStore, now: number, visits: number): boolean
 
 /** Plataformas com fluxo de instalação próprio (instruções do modal). */
 export type InstallPlatform =
-  | 'ios-safari'
+  | 'iphone-safari'
+  | 'ipad-safari'
   | 'ios-outro'
   | 'android'
   | 'desktop-chromium'
@@ -107,6 +108,9 @@ export type InstallPlatform =
 /**
  * Detecta a plataforma pelo user-agent (+ toques, p/ iPadOS).
  * - iPadOS 13+ se passa por Macintosh: Mac com tela de toque é iPad.
+ * - iPhone e iPad separam porque o Safari muda: no iPhone (iOS 26) o
+ *   Compartilhar fica atrás do menu de três pontinhos na barra de baixo;
+ *   no iPad ele fica visível na barra do topo.
  * - Chrome/Firefox/Edge no iOS são WebKit (CriOS/FxiOS/EdgiOS): instalam
  *   pelo Compartilhar, igual ao Safari, mas o botão fica em outro lugar.
  * - PC: Chrome/Edge/Opera têm prompt nativo; Safari do Mac usa
@@ -114,10 +118,12 @@ export type InstallPlatform =
  */
 export function detectInstallPlatform(userAgent: string, maxTouchPoints = 0): InstallPlatform {
   const ua = userAgent ?? '';
-  const isIos = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && maxTouchPoints > 1);
+  const isIpad = /ipad/i.test(ua) || (/macintosh/i.test(ua) && maxTouchPoints > 1);
+  const isIos = /iphone|ipod/i.test(ua) || isIpad;
   if (isIos) {
     const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|opios|chrome|android/i.test(ua);
-    return isSafari ? 'ios-safari' : 'ios-outro';
+    if (!isSafari) return 'ios-outro';
+    return isIpad ? 'ipad-safari' : 'iphone-safari';
   }
   if (/android/i.test(ua)) return 'android';
   if (/chrome|chromium|edg\/|opr\//i.test(ua)) return 'desktop-chromium';
