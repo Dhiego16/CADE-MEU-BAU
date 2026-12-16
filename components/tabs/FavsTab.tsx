@@ -10,7 +10,7 @@ import { normalizeStop } from '../../utils/usage';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import { VanishedBus } from '../../utils/vanishedBuses';
-import { PinIcon, ShareIcon } from '../icons';
+import { PinIcon, ShareIcon, StarIcon } from '../icons';
 
 interface FavsTabProps {
   routines: RoutineItem[];
@@ -70,7 +70,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
 
     <div className="flex items-center justify-between px-2 mb-2">
       <h2 className={`text-[10px] font-black uppercase tracking-[0.5em] ${theme.subtext} flex items-center gap-2`}>
-        <img src="/favorito.png" alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} /> Minha Garagem
+        <span className="text-yellow-400"><StarIcon size={18} filled /></span> Minha Garagem
       </h2>
       {favorites.length > 0 && !isFavoritesLoading && (
         <button
