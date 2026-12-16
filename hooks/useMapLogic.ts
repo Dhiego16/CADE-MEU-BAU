@@ -4,6 +4,7 @@ import { findExtraStop } from '../utils/pontosExtras';
 import { BusLine, LeafletLib, LeafletMap, LeafletMarker, PontoDataWithMarker } from '../types';
 import { haptic } from '../utils';
 import { loadLeaflet } from '../utils/leaflet';
+import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 
 interface SelectedStop { id: string; nome: string }
 
@@ -147,7 +148,7 @@ export function useMapLogic(): UseMapLogicReturn {
       const L = (window as unknown as { L: LeafletLib }).L;
 
       const map = L.map(mapRef.current, { center: [-16.7200, -49.0900], zoom: 14, zoomControl: false });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+      L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
       const pontoIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [36, 36], iconAnchor: [18, 36], popupAnchor: [0, -36] });
