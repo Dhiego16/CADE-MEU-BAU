@@ -28,6 +28,7 @@ import SuggestionCard from './components/SuggestionCard';
 
 // Modals
 import GuidedTour, { TOUR_STEPS, TOUR_DONE_KEY } from './components/GuidedTour';
+import FavoriteHintTour from './components/FavoriteHintTour';
 import AlertModal from './components/modals/AlertModal';
 import AlertsPanel from './components/modals/AlertsPanel';
 import NicknameModal from './components/modals/NicknameModal';
@@ -43,6 +44,13 @@ import PopupHost from './components/PopupHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
 import { camposBuscaVazios } from './utils/limparBusca';
+import {
+  chooseFavoriteHintLine,
+  localDateKey,
+  markFavoriteHintShown,
+  readFavoriteHintLastShown,
+  shouldShowFavoriteHint,
+} from './utils/favoriteHint';
 
 import { trackEvent, markSearchSource } from './utils/analytics';
 import { Suggestion, suggestNow, recordUsage, normalizeStop } from './utils/usage';
@@ -77,6 +85,17 @@ const App: React.FC = () => {
   // ── Tour guiado (primeira abertura) ──────────────────────────────────────
   const [showTour, setShowTour] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+
+  // ── Aviso guiado de favoritar (busca manual, sem favoritos, 1x/dia) ─────
+  const [favoriteHint, setFavoriteHint] = useState<{
+    searchId: number;
+    targetKey: string;
+    lineNumber: string;
+  } | null>(null);
+  // Busca já avaliada para o aviso: fechar o balão não faz ele voltar na
+  // mesma busca, e quem já tinha favorito ao buscar não recebe o aviso
+  // depois só por desfavoritar.
+  const favoriteHintAttemptedSearchRef = useRef<number | null>(null);
 
   const finishTour = useCallback(() => {
     try { localStorage.setItem(TOUR_DONE_KEY, 'true'); } catch { /* ignore */ }
@@ -147,7 +166,7 @@ const App: React.FC = () => {
     errorMsg, setErrorMsg,
     countdown, setCountdown,
     staleData,
-    searchUpdatedAt, favsUpdatedAt,
+    searchUpdatedAt, favsUpdatedAt, lastCompletedSearch,
     searchHistory,
     liveLineMap,
     mergeLines,
@@ -238,6 +257,74 @@ const App: React.FC = () => {
   }, [destFilter]);
 
   const displayedBusLines = useMemo(() => processLines(busLines), [busLines, processLines]);
+
+  // Decide o aviso de favoritar quando uma busca manual termina com
+  // resultado. Com outro tour/modal aberto, adia (não consome a busca);
+  // a data de exibição só é gravada quando o destaque aparece de verdade.
+  useEffect(() => {
+    if (!lastCompletedSearch) return;
+    if (favoriteHintAttemptedSearchRef.current === lastCompletedSearch.id) return;
+    if (activeTab !== 'search') return;
+
+    const popupAberto = typeof document !== 'undefined' &&
+      !!document.querySelector('[role="alertdialog"]');
+    const blocked = isSplash || showTour || !!notifications.showAlertModal ||
+      showAlertsPanel || !!editingNickname || pwa.showIosInstructions ||
+      showAccount || tripMode.isActive || popupAberto;
+    if (blocked || isLoading) return;
+
+    // Já tinha favorito quando buscou: consome esta busca sem avisar.
+    if (favorites.length > 0) {
+      favoriteHintAttemptedSearchRef.current = lastCompletedSearch.id;
+      return;
+    }
+
+    const today = localDateKey();
+    const lastShownDate = readFavoriteHintLastShown(localStorage);
+    if (!shouldShowFavoriteHint({
+      searchSource: lastCompletedSearch.source,
+      favoritesCount: favorites.length,
+      visibleLinesCount: displayedBusLines.length,
+      isLoading,
+      hasError: !!errorMsg,
+      blocked,
+      lastShownDate,
+      today,
+    })) {
+      // Já mostrou hoje, ou a busca não foi manual: consome. Resultado
+      // filtrado/vazio ou erro apenas adia — limpar o filtro pode revelar
+      // a linha desta mesma busca manual.
+      if (lastShownDate === today || lastCompletedSearch.source !== 'manual') {
+        favoriteHintAttemptedSearchRef.current = lastCompletedSearch.id;
+      }
+      return;
+    }
+
+    const target = chooseFavoriteHintLine(displayedBusLines, lastCompletedSearch.lineFilter);
+    if (!target) return;
+    favoriteHintAttemptedSearchRef.current = lastCompletedSearch.id;
+    setFavoriteHint({
+      searchId: lastCompletedSearch.id,
+      targetKey: `${target.stopSource ?? stopId}::${target.number}`,
+      lineNumber: target.number,
+    });
+  }, [
+    lastCompletedSearch, activeTab, isSplash, showTour,
+    notifications.showAlertModal, showAlertsPanel, editingNickname,
+    pwa.showIosInstructions, showAccount, tripMode.isActive, isLoading,
+    favorites.length, displayedBusLines, errorMsg, stopId,
+  ]);
+
+  // O aviso some ao favoritar qualquer linha, trocar de aba, dar erro ou
+  // a linha destacada sair dos resultados visíveis.
+  useEffect(() => {
+    if (!favoriteHint) return;
+    const targetStillVisible = displayedBusLines.some(line =>
+      `${line.stopSource ?? stopId}::${line.number}` === favoriteHint.targetKey);
+    if (favorites.length > 0 || activeTab !== 'search' || !!errorMsg || !targetStillVisible) {
+      setFavoriteHint(null);
+    }
+  }, [favoriteHint, favorites.length, activeTab, errorMsg, displayedBusLines, stopId]);
   const displayedFavLines = useMemo(() => processLines(favoriteBusLines), [favoriteBusLines, processLines]);
 
   // ── Paradas da linha no mapa (marcadores, sem traçado) ────────────────────
@@ -416,7 +503,7 @@ const App: React.FC = () => {
   // ── Pull to refresh ────────────────────────────────────────────────────────
   const pullEnabled = (activeTab === 'search' && busLines.length > 0) || (activeTab === 'favs' && favoriteBusLines.length > 0);
   const onPullRefresh = useCallback(() => {
-    if (activeTab === 'search') handleSearch();
+    if (activeTab === 'search') { markSearchSource('refresh'); handleSearch(); }
     else loadFavoritesWithCurrentFavs();
   }, [activeTab, handleSearch, loadFavoritesWithCurrentFavs]);
   const { pulling, pullDist } = usePullToRefresh(onPullRefresh, pullEnabled);
@@ -471,7 +558,7 @@ const App: React.FC = () => {
     timerRef.current = setInterval(() => {
       setCountdown(prev => {
         if (prev <= 1) {
-          if (activeTabRef.current === 'search') handleSearchRef.current();
+          if (activeTabRef.current === 'search') { markSearchSource('refresh'); handleSearchRef.current(); }
           else loadFavoritesRef.current();
           return REFRESH_INTERVAL;
         }
@@ -649,6 +736,18 @@ const App: React.FC = () => {
           onBack={() => goToTourStep(tourStep - 1)}
           onSkip={finishTour}
           onFinish={finishTour}
+        />
+      )}
+
+      {favoriteHint && activeTab === 'search' && (
+        <FavoriteHintTour
+          targetKey={favoriteHint.targetKey}
+          lineNumber={favoriteHint.lineNumber}
+          lightTheme={lightTheme}
+          theme={theme}
+          onClose={() => setFavoriteHint(null)}
+          onUnavailable={() => setFavoriteHint(null)}
+          onShown={() => markFavoriteHintShown(localStorage)}
         />
       )}
 
