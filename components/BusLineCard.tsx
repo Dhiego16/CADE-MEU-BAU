@@ -16,6 +16,7 @@ import {
 import { trackEvent } from '../utils/analytics';
 import NaoPassouRow from './NaoPassouRow';
 import { temParadasDaLinha } from '../utils/paradasLinha';
+import { ShareIcon } from './icons';
 
 const CONF_LABEL = { alta: 'alta', media: 'média', baixa: 'baixa' } as const;
 const CONF_DOTS = { alta: 3, media: 2, baixa: 1 } as const;
@@ -264,8 +265,9 @@ const BusLineCard = memo(({
           <button
             onClick={e => { e.stopPropagation(); onShare(sId, line.number); haptic(30); }}
             className="p-1.5 transition-all active:scale-125"
+            aria-label="Compartilhar linha"
           >
-            <img src="/share.png" alt="Compartilhar" style={{width:24, height:24, objectFit:'contain', opacity: 0.5}} />
+            <ShareIcon size={24} color="#facc15" style={{ opacity: 0.5 }} />
           </button>
 {onStartTrip && (
   <button
