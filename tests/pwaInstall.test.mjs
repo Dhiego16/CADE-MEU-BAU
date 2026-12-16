@@ -12,6 +12,8 @@ import {
   markSuccessfulSearch,
   recordVisit,
   shouldShowInstallBanner,
+  detectInstallPlatform,
+  isStandaloneInstalled,
   snoozeInstall,
 } from '../utils/pwaInstall.ts';
 
@@ -94,4 +96,41 @@ test('shouldShowInstallBanner: só com valor visto, sem snooze e sem instalar', 
 
 test('o nome do evento de busca com resultado é estável', () => {
   assert.equal(BUSCA_OK_EVENT, 'cade-meu-bau:busca-ok');
+});
+
+const UA = {
+  iphoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+  iphoneChrome: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
+  ipadOs: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+  macSafari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15',
+  macChrome: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  windowsEdge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+  androidChrome: 'Mozilla/5.0 (Linux; Android 14; SM-A145M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.39 Mobile Safari/537.36',
+  androidFirefox: 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0',
+  desktopFirefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+};
+
+test('detectInstallPlatform: iPhone Safari e Chrome no iOS', () => {
+  assert.equal(detectInstallPlatform(UA.iphoneSafari, 5), 'ios-safari');
+  assert.equal(detectInstallPlatform(UA.iphoneChrome, 5), 'ios-outro');
+});
+
+test('detectInstallPlatform: iPadOS se passa por Mac, mas tem toque', () => {
+  assert.equal(detectInstallPlatform(UA.ipadOs, 5), 'ios-safari');
+  assert.equal(detectInstallPlatform(UA.macSafari, 0), 'desktop-safari');
+});
+
+test('detectInstallPlatform: PC Chrome/Edge, Android e Firefox', () => {
+  assert.equal(detectInstallPlatform(UA.macChrome, 0), 'desktop-chromium');
+  assert.equal(detectInstallPlatform(UA.windowsEdge, 0), 'desktop-chromium');
+  assert.equal(detectInstallPlatform(UA.androidChrome, 5), 'android');
+  assert.equal(detectInstallPlatform(UA.androidFirefox, 5), 'android');
+  assert.equal(detectInstallPlatform(UA.desktopFirefox, 0), 'desktop-outro');
+});
+
+test('isStandaloneInstalled: display-mode ou legado do iOS', () => {
+  assert.equal(isStandaloneInstalled(true, undefined), true);
+  assert.equal(isStandaloneInstalled(false, true), true);
+  assert.equal(isStandaloneInstalled(false, false), false);
+  assert.equal(isStandaloneInstalled(false, undefined), false);
 });
