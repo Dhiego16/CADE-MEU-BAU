@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { ThemeTokens, LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
+import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { escapeHtml } from '../utils/escapeHtml';
 
 const normDestino = (s: string): string =>
@@ -149,7 +150,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
         attributionControl: false,
       } as object);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map);
 
       const stopIcon = L.icon({
         iconUrl: '/ponto.png',
