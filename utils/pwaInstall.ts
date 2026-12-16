@@ -95,6 +95,44 @@ export function isSnoozed(store: PwaStore, now: number, visits: number): boolean
   return now < s.until && visits < s.visits + SNOOZE_VISITS;
 }
 
+/** Plataformas com fluxo de instalação próprio (instruções do modal). */
+export type InstallPlatform =
+  | 'ios-safari'
+  | 'ios-outro'
+  | 'android'
+  | 'desktop-chromium'
+  | 'desktop-safari'
+  | 'desktop-outro';
+
+/**
+ * Detecta a plataforma pelo user-agent (+ toques, p/ iPadOS).
+ * - iPadOS 13+ se passa por Macintosh: Mac com tela de toque é iPad.
+ * - Chrome/Firefox/Edge no iOS são WebKit (CriOS/FxiOS/EdgiOS): instalam
+ *   pelo Compartilhar, igual ao Safari, mas o botão fica em outro lugar.
+ * - PC: Chrome/Edge/Opera têm prompt nativo; Safari do Mac usa
+ *   "Adicionar ao Dock"; Firefox de PC não instala PWA (desktop-outro).
+ */
+export function detectInstallPlatform(userAgent: string, maxTouchPoints = 0): InstallPlatform {
+  const ua = userAgent ?? '';
+  const isIos = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && maxTouchPoints > 1);
+  if (isIos) {
+    const isSafari = /safari/i.test(ua) && !/crios|fxios|edgios|opios|chrome|android/i.test(ua);
+    return isSafari ? 'ios-safari' : 'ios-outro';
+  }
+  if (/android/i.test(ua)) return 'android';
+  if (/chrome|chromium|edg\/|opr\//i.test(ua)) return 'desktop-chromium';
+  if (/safari/i.test(ua)) return 'desktop-safari';
+  return 'desktop-outro';
+}
+
+/** Já instalado/aberto como app: display-mode standalone ou o legado do iOS. */
+export function isStandaloneInstalled(
+  displayModeStandalone: boolean,
+  navigatorStandalone?: boolean,
+): boolean {
+  return displayModeStandalone || navigatorStandalone === true;
+}
+
 export function shouldShowInstallBanner(opts: {
   installed: boolean;
   snoozed: boolean;
