@@ -111,12 +111,12 @@ const UA = {
 };
 
 test('detectInstallPlatform: iPhone Safari e Chrome no iOS', () => {
-  assert.equal(detectInstallPlatform(UA.iphoneSafari, 5), 'ios-safari');
+  assert.equal(detectInstallPlatform(UA.iphoneSafari, 5), 'iphone-safari');
   assert.equal(detectInstallPlatform(UA.iphoneChrome, 5), 'ios-outro');
 });
 
 test('detectInstallPlatform: iPadOS se passa por Mac, mas tem toque', () => {
-  assert.equal(detectInstallPlatform(UA.ipadOs, 5), 'ios-safari');
+  assert.equal(detectInstallPlatform(UA.ipadOs, 5), 'ipad-safari');
   assert.equal(detectInstallPlatform(UA.macSafari, 0), 'desktop-safari');
 });
 
