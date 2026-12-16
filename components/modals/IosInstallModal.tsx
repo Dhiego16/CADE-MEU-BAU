@@ -12,13 +12,37 @@ interface IosInstallModalProps {
   onDismiss: () => void;
 }
 
+// Ícone de compartilhar desenhado em SVG (quadrado com seta para cima,
+// símbolo clássico do iOS) — sem emoji e sem imagem externa.
 const shareIcon = (
-  <img src="/share.png" alt="Compartilhar" style={{ width: 13, height: 13, display: 'inline-block', verticalAlign: '-2px' }} />
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 14 14"
+    fill="none"
+    stroke="#facc15"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    role="img"
+    aria-label="Compartilhar"
+    style={{ display: 'inline-block', verticalAlign: '-2px' }}
+  >
+    <path d="M7 1v7.5" />
+    <path d="M4 3.8 7 1l3 2.8" />
+    <path d="M3.5 6H2v7h10V6h-1.5" />
+  </svg>
 );
 
 const STEPS: Record<InstallPlatform, Array<{ num: number; title: string; desc: React.ReactNode }>> = {
-  'ios-safari': [
-    { num: 1, title: 'Toque em Compartilhar', desc: <>O ícone {shareIcon} na barra de ferramentas do Safari</> },
+  'iphone-safari': [
+    { num: 1, title: 'Toque nos três pontinhos', desc: 'O botão de menu na barra de baixo do Safari, ao lado do endereço do site' },
+    { num: 2, title: 'Toque em "Compartilhar"', desc: <>A opção com o ícone {shareIcon} que aparece no menu</> },
+    { num: 3, title: 'Role para baixo', desc: 'Procure "Adicionar à Tela de Início"' },
+    { num: 4, title: 'Toque em "Adicionar"', desc: 'O app aparecerá na sua tela inicial!' },
+  ],
+  'ipad-safari': [
+    { num: 1, title: 'Toque em Compartilhar', desc: <>O ícone {shareIcon} na barra de ferramentas do Safari, no topo da tela</> },
     { num: 2, title: 'Role para baixo', desc: 'Procure "Adicionar à Tela de Início"' },
     { num: 3, title: 'Toque em "Adicionar"', desc: 'O app aparecerá na sua tela inicial!' },
   ],
@@ -50,7 +74,7 @@ const STEPS: Record<InstallPlatform, Array<{ num: number; title: string; desc: R
 };
 
 const IosInstallModal: React.FC<IosInstallModalProps> = ({ platform, isIosDevice, theme, onClose, onDismiss }) => {
-  const steps = STEPS[platform ?? (isIosDevice ? 'ios-safari' : 'android')];
+  const steps = STEPS[platform ?? (isIosDevice ? 'iphone-safari' : 'android')];
 
   return (
     <div
