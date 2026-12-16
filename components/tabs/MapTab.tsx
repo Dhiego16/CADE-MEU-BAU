@@ -5,6 +5,7 @@ import { escapeHtml } from '../../utils/escapeHtml';
 import MiniMap from '../MiniMap';
 import PONTOS_DATA from '../../pontos.json';
 import { loadLeaflet } from '../../utils/leaflet';
+import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../../utils/mapTiles';
 import { BulbIcon, PinIcon, SearchIcon, ShareIcon, SignalIcon, WalkingIcon } from '../icons';
 import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
 
@@ -142,7 +143,7 @@ const MapTab: React.FC<MapTabProps> = ({
       const L = (window as unknown as { L: LeafletLib }).L;
 
       const map = L.map(mapRef.current, { center: [-16.7200, -49.0900], zoom: 14, zoomControl: false });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+      L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
       const pontoIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [36, 36], iconAnchor: [18, 36], popupAnchor: [0, -36] });
