@@ -106,10 +106,14 @@ test('Worker repete a validação: número, bbox e referência hostil', () => {
 
 test('Worker: CORS só das origens do app', () => {
   assert.equal(origemPermitidaSugestao('https://cademeubau.vercel.app'), true);
+  assert.equal(origemPermitidaSugestao('https://cademeubau.com.br'), true);
+  assert.equal(origemPermitidaSugestao('https://www.cademeubau.com.br'), true);
   assert.equal(origemPermitidaSugestao('https://localhost'), true);
   assert.equal(origemPermitidaSugestao('capacitor://localhost'), true);
   assert.equal(origemPermitidaSugestao('http://localhost:5173'), true);
   assert.equal(origemPermitidaSugestao('https://site-qualquer.com'), false);
+  assert.equal(origemPermitidaSugestao('https://cademeubau.com.br.evil.com'), false);
+  assert.equal(origemPermitidaSugestao('https://evil-cademeubau.com.br'), false);
   assert.equal(origemPermitidaSugestao(null), false);
   assert.equal(origemPermitidaSugestao(''), false);
 });
