@@ -5,7 +5,7 @@ import { escapeHtml } from '../../utils/escapeHtml';
 import MiniMap from '../MiniMap';
 import PONTOS_DATA from '../../pontos.json';
 import { loadLeaflet } from '../../utils/leaflet';
-import { BulbIcon, LinkIcon, PinIcon, SearchIcon, SignalIcon, WalkingIcon } from '../icons';
+import { BulbIcon, PinIcon, SearchIcon, ShareIcon, SignalIcon, WalkingIcon } from '../icons';
 import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
 
 interface MiniMapConfig {
@@ -397,7 +397,7 @@ const MapTab: React.FC<MapTabProps> = ({
                   onClick={() => onShareStop(selectedStop.id, selectedStop.nome)}
                   className="shrink-0 p-1.5 rounded-xl bg-white/5 border border-white/10 active:scale-95 transition-all flex items-center justify-center"
                   aria-label="Compartilhar ponto"
-                ><LinkIcon size={16} /></button>
+                ><ShareIcon size={16} /></button>
               </div>
               <div className="flex items-center gap-3 mt-0.5">
                 <p className={`text-[10px] font-bold ${theme.subtext}`}>Nº {selectedStop.id}</p>
