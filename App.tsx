@@ -507,6 +507,20 @@ const App: React.FC = () => {
   const pullBlocked = isSplash || showTour || !!favoriteHint || showAccount ||
     showAlertsPanel || tripMode.isActive || pwa.showIosInstructions ||
     !!notifications.showAlertModal;
+
+  // Toque no logo: volta para a tela inicial — aba Busca com a busca
+  // limpa (mesma limpeza de apagar o ponto) e rolagem ao topo. Não
+  // dispara por baixo de modal/tour/aviso abertos e não mexe em
+  // favoritos, SitPass nem alertas.
+  const goHome = useCallback(() => {
+    if (pullBlocked) return;
+    setActiveTab('search');
+    setStopId('');
+    setLineFilter('');
+    setDestFilter('');
+    limparBusca();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pullBlocked, setStopId, setLineFilter, limparBusca]);
   const pullEnabled = !pullBlocked && (
     (activeTab === 'search' && busLines.length > 0) ||
     (activeTab === 'favs' && favoriteBusLines.length > 0) ||
@@ -837,6 +851,7 @@ const App: React.FC = () => {
         userPhoto={cloud.user?.photo ?? null}
         userInitial={cloud.user ? (cloud.user.name || cloud.user.email).charAt(0).toUpperCase() : null}
         onOpenAccount={() => setShowAccount(true)}
+        onGoHome={goHome}
       />
 
       {showAccount && (
