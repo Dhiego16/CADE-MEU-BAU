@@ -17,7 +17,15 @@ test('logo é botão acessível que chama onGoHome', () => {
 
 test('App fia onGoHome e volta à Busca limpa no topo', () => {
   assert.match(app, /onGoHome=\{goHome\}/);
-  assert.match(app, /const goHome = useCallback\(\(\) => \{[\s\S]*?setActiveTab\('search'\);[\s\S]*?setStopId\(''\);[\s\S]*?setLineFilter\(''\);[\s\S]*?setDestFilter\(''\);[\s\S]*?limparBusca\(\);[\s\S]*?window\.scrollTo\(\{ top: 0/);
+  assert.match(app, /const goHome = useCallback\(\(\) => \{[\s\S]*?setActiveTab\('search'\);[\s\S]*?setStopId\(''\);[\s\S]*?setLineFilter\(''\);[\s\S]*?setDestFilter\(''\);[\s\S]*?limparBusca\(\);/);
+});
+
+test('goHome rola o contêiner interno, não a janela', () => {
+  // A rolagem é da div .app-container (layout h-screen overflow-hidden);
+  // window.scrollTo não move nada e a página ficava rolada nos resultados.
+  assert.doesNotMatch(app, /window\.scrollTo/);
+  assert.match(app, /ref=\{scrollContainerRef\}[\s\S]*?className="flex-grow overflow-y-auto app-container/);
+  assert.match(app, /requestAnimationFrame\(\(\) => \{\s*scrollContainerRef\.current\?\.scrollTo\(\{ top: 0, behavior: 'smooth' \}\);/);
 });
 
 test('goHome não dispara com modal/tour aberto', () => {
