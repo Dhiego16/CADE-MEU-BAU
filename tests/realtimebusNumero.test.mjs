@@ -71,7 +71,7 @@ test('numero rodando: retorna só aquele ônibus', async () => {
       destino: 'FLAMBOYANT',
       status: 'NoHorario',
       linha: '983',
-      mensagem: 'Ônibus 50101, linha 983, sentido FLAMBOYANT, no horário.',
+      mensagem: 'Ônibus 50101, linha 983, sentido FLAMBOYANT.',
     });
   } finally { restore(); }
 });
@@ -146,12 +146,12 @@ test('numero ditado com ponto ou espaço é limpo no servidor', async () => {
   } finally { restore(); }
 });
 
-test('mensagem traduz status e expande abreviação do destino', async () => {
+test('mensagem sem status, expande abreviação do destino', async () => {
   const restore = stubFetch(FROTA_RMTC);
   try {
     const handler = await loadHandler();
     const res = fakeRes();
     await handler({ query: { numero: '40225' } }, res);
-    assert.equal(res.body.mensagem, 'Ônibus 40225, linha 328, sentido Terminal S CANEDO, atrasado.');
+    assert.equal(res.body.mensagem, 'Ônibus 40225, linha 328, sentido Terminal S CANEDO.');
   } finally { restore(); }
 });
