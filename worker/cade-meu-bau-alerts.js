@@ -80,7 +80,9 @@ function json(data, status = 200) {
 // (mesma lista do Worker do SitPass): é escrita pública no KV, então
 // qualquer site chamando daqui viraria spam na fila de moderação.
 const ORIGENS_SUGERIR_PONTO = new Set([
-  'https://cademeubau.vercel.app',
+  'https://cademeubau.com.br',
+  'https://www.cademeubau.com.br',
+  'https://cademeubau.vercel.app', // endereço antigo, mantido em paralelo
   'https://localhost', // Capacitor Android
   'capacitor://localhost', // Capacitor iOS
 ]);
