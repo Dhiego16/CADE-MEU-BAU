@@ -16,7 +16,7 @@ import {
 import { trackEvent } from '../utils/analytics';
 import NaoPassouRow from './NaoPassouRow';
 import { temParadasDaLinha } from '../utils/paradasLinha';
-import { ShareIcon } from './icons';
+import { ShareIcon, StarIcon } from './icons';
 
 const CONF_LABEL = { alta: 'alta', media: 'média', baixa: 'baixa' } as const;
 const CONF_DOTS = { alta: 3, media: 2, baixa: 1 } as const;
@@ -175,7 +175,7 @@ export interface BusLineCardProps {
 
 const BusLineCard = memo(({
   line, isRemoving = false, staggerIndex = 0,
-  stopId, favorites, activeAlerts, lightTheme: _lightTheme, theme,
+  stopId, favorites, activeAlerts, lightTheme, theme,
   onToggleFavorite, onStartLongPress, onCancelLongPress,
   onRemoveAlert, onShowAlertModal, onShare, onStartTrip, onVerParadasLinha, isLive = null,
 }: BusLineCardProps) => {
@@ -244,10 +244,10 @@ const BusLineCard = memo(({
             aria-label={isFav ? `Desfavoritar linha ${line.number}` : `Favoritar linha ${line.number}`}
             title={isFav ? 'Remover dos favoritos' : 'Favoritar linha'}
           >
-            <img
-              src={isFav ? '/favorito.png' : '/no_favorito.png'}
-              alt="Favorito"
-              style={{width:28, height:28, objectFit:'contain', opacity: isFav ? 1 : 0.4}}
+            <StarIcon
+              size={28}
+              filled={isFav}
+              className={isFav ? 'text-yellow-400' : lightTheme ? 'text-amber-600/70' : 'text-yellow-400/60'}
             />
           </button>
           <button
