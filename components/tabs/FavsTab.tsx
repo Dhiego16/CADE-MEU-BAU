@@ -10,7 +10,7 @@ import { normalizeStop } from '../../utils/usage';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import { VanishedBus } from '../../utils/vanishedBuses';
-import { ShareIcon } from '../icons';
+import { PinIcon, ShareIcon } from '../icons';
 
 interface FavsTabProps {
   routines: RoutineItem[];
@@ -126,7 +126,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
     {!isFavoritesLoading && sortByPriority(Object.entries(groupedFavLines), priorityStop).map(([pontoId, lines]) => (
       <div key={pontoId} className="space-y-3">
         <div className="flex items-center gap-2 px-1 pt-2">
-          📍
+          <PinIcon size={14} className={theme.subtext} />
           <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>Ponto {pontoId}</span>
           <div className={`flex-1 h-px ${theme.divider}`} />
           <button
