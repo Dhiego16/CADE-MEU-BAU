@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ThemeTokens } from '../types';
-import { TripTarget, UserLocation, RouteInfo } from '../hooks/useTripMode';
+import { TripTarget, UserLocation } from '../hooks/useTripMode';
+import type { RotaAPe } from '../utils/rotaAPe';
 import { haptic } from '../utils';
 import { escapeHtml } from '../utils/escapeHtml';
 import { LeafletLib, LeafletMap, LeafletMarker } from '../types';
@@ -13,7 +14,7 @@ interface TripModeOverlayProps {
   isArriving: boolean;
   urgencyStatus: 'ok' | 'hurry' | 'arrived_at_stop';
   userLocation: UserLocation | null;
-  routeInfo: RouteInfo | null;
+  routeInfo: RotaAPe | null;
   locationStatus: 'idle' | 'loading' | 'granted' | 'denied';
   theme: ThemeTokens;
   lightTheme: boolean;
@@ -320,6 +321,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
       if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
       if (userCircleRef.current) { userCircleRef.current.remove(); userCircleRef.current = null; }
       if (stopMarkerRef.current) { stopMarkerRef.current.remove(); stopMarkerRef.current = null; }
+      if (routeLayerRef.current) { (routeLayerRef.current as { remove: () => void }).remove(); routeLayerRef.current = null; }
       if (leafletMapRef.current) { leafletMapRef.current.remove(); leafletMapRef.current = null; }
     };
   }, []); // eslint-disable-line
@@ -377,12 +379,18 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
     if (routeLayerRef.current) (routeLayerRef.current as { remove: () => void }).remove();
 
     const latLngs = routeInfo.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]);
-    const line = L.polyline(latLngs, {
-      color: hurry ? '#ef4444' : '#3b82f6',
-      weight: 4,
-      opacity: 0.8,
-      dashArray: '8, 6',
-    });
+    // Trajeto real pelas ruas: azul pontilhado (vermelho na pressa), bem
+    // visível sobre o mapa. Fallback em linha reta: cinza tracejado e mais
+    // fino — é só um guia de direção, não o caminho a pé.
+    const line = L.polyline(latLngs, routeInfo.aproximada
+      ? { color: '#94a3b8', weight: 3, opacity: 0.7, dashArray: '4, 8' }
+      : {
+          color: hurry ? '#ef4444' : '#2563eb',
+          weight: 5,
+          opacity: 0.9,
+          dashArray: '1, 9',
+          lineCap: 'round',
+        } as object);
     line.addTo(leafletMapRef.current);
     routeLayerRef.current = line;
   }, [routeInfo, hurry, mapReady]);
@@ -553,6 +561,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
                     {routeInfo.distanceM < 1000
                       ? `${Math.round(routeInfo.distanceM)}m`
                       : `${(routeInfo.distanceM / 1000).toFixed(1)}km`}
+                    {routeInfo.aproximada ? ' em linha reta' : ' pelas ruas · OSRM'}
                   </p>
                 </div>
               )}
