@@ -541,19 +541,31 @@
         <article class="card glass c-2 reveal">
           <div class="ic"><img src="/salvos.png" alt="" width="27" height="27" loading="lazy" /></div>
           <h3>Favoritos e trajetos</h3>
-          <p>Salve linhas, dê apelidos e veja tudo agrupado por ponto. Os trajetos de todo dia aparecem na hora certa.</p>
+          <p>Salve linhas, dê apelidos e veja tudo agrupado por ponto. Os trajetos de todo dia aparecem na hora certa. Entrando com o Google, favoritos e trajetos acompanham você em outro aparelho.</p>
         </article>
 
         <article class="card glass c-4 reveal">
           <div class="ic"><img src="/sitpass.png" alt="" width="27" height="27" loading="lazy" /></div>
           <h3>SitPass, Passe Livre e PLT</h3>
-          <p>Consulte o saldo pelo CPF e receba aviso quando estiver abaixo do valor da passagem. Se quiser usar em mais de um aparelho, entre com o Google: seus dados são cifrados com uma senha que só você sabe antes de sair do celular.</p>
+          <p>Conecte com o CPF e a senha que você criou no Portal do Bilhete Único: o saldo do cartão ativo atualiza sozinho e o app avisa quando ficar abaixo do valor da passagem, pra você recarregar antes de embarcar. Se quiser usar em mais de um aparelho, entre com o Google: seus dados são cifrados com uma senha que só você sabe antes de sair do celular.</p>
         </article>
 
         <article class="card glass c-2 reveal">
-          <div class="ic"><img src="/share.png" alt="" width="27" height="27" loading="lazy" /></div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1v7.5"/><path d="M4 3.8 7 1l3 2.8"/><path d="M3.5 6H2v7h10V6h-1.5"/></svg></div>
           <h3>Compartilhe</h3>
           <p>Mande a previsão de uma linha ou de um ponto no WhatsApp com um toque.</p>
+        </article>
+
+        <article class="card glass c-3 reveal">
+          <div class="ic"><img src="/ponto.png" alt="" width="27" height="27" loading="lazy" /></div>
+          <h3>Sugira um ponto</h3>
+          <p>Achou uma parada que ainda não está no app? Informe o número da placa e a localização, sem precisar de conta. Depois de conferida, ela entra na base pra todo mundo.</p>
+        </article>
+
+        <article class="card glass c-3 reveal">
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fbbf24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></div>
+          <h3>Linhas de eventos</h3>
+          <p>Em época de Natal do Bem, o app mostra as linhas especiais 989, 990 e 991 com trajetos, horários, tarifas e as datas especiais do evento, direto na tela inicial.</p>
         </article>
 
         <article class="card glass c-3 reveal">
@@ -632,7 +644,7 @@
       <div class="faq">
         <details class="glass reveal">
           <summary>Precisa instalar alguma coisa?</summary>
-          <p>Não. Abra o site e use. Se quiser o ícone na tela inicial, no Android toque em “Instalar”. No iPhone, abra no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+          <p>Não. Abra o site e use. Se quiser o ícone na tela inicial, no Android toque em “Instalar”. No iPhone, abra no Safari, toque nos três pontinhos na barra de baixo, depois em “Compartilhar” e em “Adicionar à Tela de Início”.</p>
         </details>
         <details class="glass reveal">
           <summary>De onde vêm os horários?</summary>
@@ -807,7 +819,8 @@
 
       function showSteps() {
         var steps = isIos ? [
-          { t: 'Toque em Compartilhar', d: 'O ícone <img src="/share.png" alt="Compartilhar"> na barra inferior do Safari' },
+          { t: 'Toque nos três pontinhos', d: 'O botão de menu na barra de baixo do Safari, ao lado do endereço do site' },
+          { t: 'Toque em "Compartilhar"', d: 'A opção com o ícone <svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px" aria-hidden="true"><path d="M7 1v7.5"/><path d="M4 3.8 7 1l3 2.8"/><path d="M3.5 6H2v7h10V6h-1.5"/></svg> que aparece no menu' },
           { t: 'Role para baixo', d: 'Procure "Adicionar à Tela de Início"' },
           { t: 'Toque em "Adicionar"', d: 'O app aparecerá na sua tela inicial!' },
         ] : [
