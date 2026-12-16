@@ -3,13 +3,21 @@ import { BusLine, FavoriteItem, SearchResult } from '../types';
 import { normalizeTime, REFRESH_INTERVAL, MAX_HISTORY, BASE_URL } from '../utils';
 import { recordStopObservations, refreshGlobalInsights } from '../utils/predictionHistory';
 import { recordUsage, normalizeLine, normalizeStop } from '../utils/usage';
-import { trackEvent, consumeSearchSource } from '../utils/analytics';
+import { trackEvent, consumeSearchSource, SearchSource } from '../utils/analytics';
 import { BUSCA_OK_EVENT, markSuccessfulSearch } from '../utils/pwaInstall';
 import { saveLastResult, loadLastResult } from '../utils/lastResult';
 import { mapPontoResponse } from '../utils/mapPontoResponse';
 import { detectVanished, mergeVanished, VanishedBus } from '../utils/vanishedBuses';
 import { resetDelayTrack } from '../utils/delayAlerts';
 import { recordLiveLines } from '../utils/liveSignal';
+
+export interface CompletedSearch {
+  /** Cresce a cada busca concluída com resultado (distingue buscas repetidas). */
+  id: number;
+  source: SearchSource;
+  stopId: string;
+  lineFilter: string;
+}
 
 export function useBusSearch() {
   const [busLines, setBusLines] = useState<BusLine[]>([]);
@@ -28,6 +36,11 @@ export function useBusSearch() {
     try { return JSON.parse(localStorage.getItem('cade_meu_bau_search_history') || '[]'); } catch { return []; }
   });
   const [liveLineMap, setLiveLineMap] = useState<Record<string, boolean>>({});
+  // Última busca que terminou com linhas na tela e de onde ela veio. É o
+  // gatilho do aviso de favoritar: só busca manual conta, atualização
+  // automática entra como 'refresh' e nunca dispara o aviso.
+  const [lastCompletedSearch, setLastCompletedSearch] = useState<CompletedSearch | null>(null);
+  const completedSearchIdRef = useRef(0);
   const [inactiveStops, setInactiveStops] = useState<Set<string>>(new Set());
   // Linhas cuja previsão sumiu do feed antes do horário (provavelmente não vão passar)
   const [vanishedLines, setVanishedLines] = useState<VanishedBus[]>([]);
@@ -223,6 +236,18 @@ export function useBusSearch() {
       else if (error === 'invalid_stop') setErrorMsg('invalid_stop');
 
       if (lines.length > 0 && !error) {
+        // Atualização automática não substitui a busca do usuário: se um
+        // modal estava aberto quando a busca manual terminou, o aviso de
+        // favoritar continua podendo aparecer quando ele fechar.
+        if (searchSource !== 'refresh') {
+          completedSearchIdRef.current += 1;
+          setLastCompletedSearch({
+            id: completedSearchIdRef.current,
+            source: searchSource,
+            stopId: idToSearch,
+            lineFilter: (forcedFilter ?? lineFilter).trim(),
+          });
+        }
         const now = Date.now();
         // Ônibus que sumiu: compara com a leitura anterior. Só vale na mesma
         // consulta (mesmo ponto/filtro) e com o feed vivo; falha de rede ou
@@ -245,7 +270,7 @@ export function useBusSearch() {
         addToHistory(idToSearch);
         // Hábito de uso (sugestão por horário) e contagem de buscas: só quando a consulta muda,
         // pra a atualização automática a cada 30s não contar como busca nova.
-        if (!sameQuery) {
+        if (!sameQuery && searchSource !== 'refresh') {
           const lineUsed = (forcedFilter ?? lineFilter).trim();
           recordUsage(idToSearch, lineUsed);
           trackEvent('search', {
@@ -299,6 +324,7 @@ export function useBusSearch() {
     setIsLoading(false);
     setCountdown(REFRESH_INTERVAL);
     lastQueryRef.current = '';
+    setLastCompletedSearch(null);
   }, []);
 
   // ─── FIX CRÍTICO: aceita favs como parâmetro ─────────────────────────────
@@ -382,6 +408,7 @@ export function useBusSearch() {
     setStaleData,
     searchUpdatedAt,
     favsUpdatedAt,
+    lastCompletedSearch,
     searchHistory,
     liveLineMap,
     setLiveLineMap,
