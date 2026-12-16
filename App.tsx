@@ -145,6 +145,9 @@ const App: React.FC = () => {
   const mapRefreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const prevTabRef = useRef<string>('');
+  // A rolagem do app é desta div interna (a janela não rola: o layout é
+  // h-screen overflow-hidden). Quem precisa voltar ao topo usa este ref.
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pontoCacheRef = useRef<Map<string, { data: BusLine[]; ts: number }>>(new Map());
 
   // ── Hooks ──────────────────────────────────────────────────────────────────
@@ -519,7 +522,13 @@ const App: React.FC = () => {
     setLineFilter('');
     setDestFilter('');
     limparBusca();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Rola o contêiner interno (rolar a janela não faz nada aqui, ela
+    // não rola). No próximo frame, já com a busca limpa e a
+    // altura nova aplicada, para a rolagem suave não ser cancelada
+    // pelo encolhimento do conteúdo.
+    requestAnimationFrame(() => {
+      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }, [pullBlocked, setStopId, setLineFilter, limparBusca]);
   const pullEnabled = !pullBlocked && (
     (activeTab === 'search' && busLines.length > 0) ||
@@ -900,6 +909,7 @@ const App: React.FC = () => {
 
       {/* ── Main scrollable container ────────────────────────────────────────── */}
       <div
+        ref={scrollContainerRef}
         className="flex-grow overflow-y-auto app-container px-4"
         style={{
           // Pull-to-refresh: o conteúdo acompanha o dedo com resistência e
