@@ -284,7 +284,7 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
                   onClick={() => setConfirmandoDesconexao(true)}
                   className={`w-full text-[10px] font-black uppercase tracking-widest ${theme.subtext} py-1`}
                 >
-                  Desconectar conta deste aparelho
+                  Desconectar conta
                 </button>
               )
             )}
@@ -341,12 +341,14 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
                 className="w-5 h-5 accent-yellow-400"
               />
               <span className={`text-[11px] font-bold ${theme.subtext}`}>
-                Salvar neste aparelho para atualizar sozinho
+                Salvar para atualizar sozinho
               </span>
             </label>
             <p className={`text-[10px] font-bold leading-relaxed ${theme.subtext}`}>
-              A senha fica criptografada só neste aparelho e é usada apenas para consultar
-              o saldo no portal oficial. Nada é enviado para a nuvem do app.
+              A senha fica criptografada neste aparelho e é usada apenas para consultar
+              o saldo no portal oficial. Se você entrar com o Google e ativar o cofre,
+              o login também fica guardado nele, criptografado com a senha do cofre —
+              sem ela, ninguém consegue ler.
             </p>
 
             <TermoPrivacidade termoId="sitpass" aceito={termoAceito} onChange={setTermoAceito} theme={theme} lightTheme={lightTheme} />
