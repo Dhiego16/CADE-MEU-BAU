@@ -51,7 +51,7 @@ export function usePWA(): UsePWAReturn {
   installedRef.current = isInstalled;
 
   const installPlatform = detectInstallPlatform(navigator.userAgent, navigator.maxTouchPoints);
-  const isIosDevice = installPlatform === 'ios-safari' || installPlatform === 'ios-outro';
+  const isIosDevice = installPlatform === 'iphone-safari' || installPlatform === 'ipad-safari' || installPlatform === 'ios-outro';
 
   const hideInstallBanner = useCallback(() => {
     bannerVisibleRef.current = false;
@@ -85,7 +85,7 @@ export function usePWA(): UsePWAReturn {
     };
 
     const timers: Array<ReturnType<typeof setTimeout>> = [];
-    if (installPlatform === 'ios-safari' || installPlatform === 'ios-outro') {
+    if (isIosDevice) {
       timers.push(setTimeout(tryShow, 3000));
     }
 
@@ -115,7 +115,7 @@ export function usePWA(): UsePWAReturn {
       window.removeEventListener('appinstalled', onInstalled);
       window.removeEventListener(BUSCA_OK_EVENT, onBuscaOk);
     };
-  }, [isInstalled, hideInstallBanner, installPlatform]);
+  }, [isInstalled, hideInstallBanner, installPlatform, isIosDevice]);
 
   // ── Service Worker update detection ───────────────────────────────────────
   useEffect(() => {
