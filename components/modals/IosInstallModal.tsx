@@ -1,33 +1,56 @@
 import React from 'react';
 import { ThemeTokens } from '../../types';
+import { InstallPlatform } from '../../utils/pwaInstall';
 
 interface IosInstallModalProps {
-  isIosDevice: boolean;
+  /** Plataforma detectada (define os passos). */
+  platform?: InstallPlatform;
+  /** Legado: usado só se platform não vier. */
+  isIosDevice?: boolean;
   theme: ThemeTokens;
   onClose: () => void;
   onDismiss: () => void;
 }
 
-const IosInstallModal: React.FC<IosInstallModalProps> = ({ isIosDevice, theme, onClose, onDismiss }) => {
-  const steps: Array<{ num: number; title: string; desc: React.ReactNode }> = isIosDevice
-    ? [
-        {
-          num: 1,
-          title: 'Toque em Compartilhar',
-          desc: (
-            <>
-              O ícone <img src="/share.png" alt="Compartilhar" style={{ width: 13, height: 13, display: 'inline-block', verticalAlign: '-2px' }} /> na barra inferior do Safari
-            </>
-          ),
-        },
-        { num: 2, title: 'Role para baixo', desc: 'Procure "Adicionar à Tela de Início"' },
-        { num: 3, title: 'Toque em "Adicionar"', desc: 'O app aparecerá na sua tela inicial!' },
-      ]
-    : [
-        { num: 1, title: 'Toque no menu do Chrome', desc: 'Os três pontinhos no canto superior direito' },
-        { num: 2, title: 'Selecione a opção', desc: '"Adicionar à tela inicial" ou "Instalar app"' },
-        { num: 3, title: 'Confirme a instalação', desc: 'Pronto! O ícone aparece na sua tela inicial!' },
-      ];
+const shareIcon = (
+  <img src="/share.png" alt="Compartilhar" style={{ width: 13, height: 13, display: 'inline-block', verticalAlign: '-2px' }} />
+);
+
+const STEPS: Record<InstallPlatform, Array<{ num: number; title: string; desc: React.ReactNode }>> = {
+  'ios-safari': [
+    { num: 1, title: 'Toque em Compartilhar', desc: <>O ícone {shareIcon} na barra de ferramentas do Safari</> },
+    { num: 2, title: 'Role para baixo', desc: 'Procure "Adicionar à Tela de Início"' },
+    { num: 3, title: 'Toque em "Adicionar"', desc: 'O app aparecerá na sua tela inicial!' },
+  ],
+  'ios-outro': [
+    { num: 1, title: 'Toque em Compartilhar', desc: <>O ícone {shareIcon} ao lado da barra de endereço (ou no menu do navegador)</> },
+    { num: 2, title: 'Role para baixo', desc: 'Procure "Adicionar à Tela de Início"' },
+    { num: 3, title: 'Toque em "Adicionar"', desc: 'O app aparecerá na sua tela inicial!' },
+  ],
+  android: [
+    { num: 1, title: 'Toque no menu do navegador', desc: 'Os três pontinhos no canto superior direito' },
+    { num: 2, title: 'Selecione a opção', desc: '"Instalar app" ou "Adicionar à tela inicial"' },
+    { num: 3, title: 'Confirme a instalação', desc: 'Pronto! O ícone aparece na sua tela inicial!' },
+  ],
+  'desktop-chromium': [
+    { num: 1, title: 'Clique em instalar', desc: 'O ícone de instalar no canto direito da barra de endereço (ou no menu de três pontinhos)' },
+    { num: 2, title: 'Selecione a opção', desc: '"Instalar Cadê Meu Baú..."' },
+    { num: 3, title: 'Confirme a instalação', desc: 'Pronto! O app abre como programa, com ícone próprio!' },
+  ],
+  'desktop-safari': [
+    { num: 1, title: 'Abra o menu Arquivo', desc: 'Na barra de menus do Safari, no topo da tela' },
+    { num: 2, title: 'Selecione a opção', desc: '"Adicionar ao Dock..."' },
+    { num: 3, title: 'Clique em "Adicionar"', desc: 'Pronto! O app fica no Dock, com ícone próprio!' },
+  ],
+  'desktop-outro': [
+    { num: 1, title: 'Abra no Chrome ou Edge', desc: 'Este navegador não instala aplicativos da web' },
+    { num: 2, title: 'Clique em instalar', desc: 'O ícone de instalar no canto direito da barra de endereço' },
+    { num: 3, title: 'Confirme a instalação', desc: 'Pronto! O app abre como programa, com ícone próprio!' },
+  ],
+};
+
+const IosInstallModal: React.FC<IosInstallModalProps> = ({ platform, isIosDevice, theme, onClose, onDismiss }) => {
+  const steps = STEPS[platform ?? (isIosDevice ? 'ios-safari' : 'android')];
 
   return (
     <div
