@@ -239,6 +239,10 @@ const BusLineCard = memo(({
           <button
             onClick={e => { e.stopPropagation(); onToggleFavorite(line); }}
             className="transition-all duration-200 active:scale-150 p-2"
+            data-favorite-button
+            data-favorite-key={key}
+            aria-label={isFav ? `Desfavoritar linha ${line.number}` : `Favoritar linha ${line.number}`}
+            title={isFav ? 'Remover dos favoritos' : 'Favoritar linha'}
           >
             <img
               src={isFav ? '/favorito.png' : '/no_favorito.png'}
