@@ -501,12 +501,24 @@ const App: React.FC = () => {
   }, [selectedStop]);
 
   // ── Pull to refresh ────────────────────────────────────────────────────────
-  const pullEnabled = (activeTab === 'search' && busLines.length > 0) || (activeTab === 'favs' && favoriteBusLines.length > 0);
-  const onPullRefresh = useCallback(() => {
-    if (activeTab === 'search') { markSearchSource('refresh'); handleSearch(); }
-    else loadFavoritesWithCurrentFavs();
-  }, [activeTab, handleSearch, loadFavoritesWithCurrentFavs]);
-  const { pulling, pullDist } = usePullToRefresh(onPullRefresh, pullEnabled);
+  // Puxar do topo atualiza a aba ativa (Busca, Favoritos ou saldo do
+  // SitPass). Não arma com splash, tour, aviso de favorito, modal ou
+  // Modo Viagem abertos.
+  const pullBlocked = isSplash || showTour || !!favoriteHint || showAccount ||
+    showAlertsPanel || tripMode.isActive || pwa.showIosInstructions ||
+    !!notifications.showAlertModal;
+  const pullEnabled = !pullBlocked && (
+    (activeTab === 'search' && busLines.length > 0) ||
+    (activeTab === 'favs' && favoriteBusLines.length > 0) ||
+    (activeTab === 'sitpass' && sitpass.conectado)
+  );
+  const onPullRefresh = useCallback(async () => {
+    if (activeTab === 'search') { markSearchSource('refresh'); await handleSearch(); }
+    else if (activeTab === 'favs') await loadFavoritesSchedules(favorites);
+    else if (activeTab === 'sitpass') await sitpass.atualizarFavorito();
+  }, [activeTab, handleSearch, loadFavoritesSchedules, favorites, sitpass]);
+  const { pullOffset, pullDragging, pullRefreshing, pullReady } =
+    usePullToRefresh(onPullRefresh, pullEnabled);
 
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -838,14 +850,35 @@ const App: React.FC = () => {
       )}
 
       {/* ── Pull-to-refresh indicator ───────────────────────────────────────── */}
-      {pulling && (
+      {/* Fixo logo abaixo do cabeçalho (o antigo ficava no fluxo, escondido
+          atrás dele) e acompanha o conteúdo descendo com o dedo. */}
+      {(pullOffset > 0 || pullRefreshing) && (
         <div
-          className="flex items-center justify-center gap-2 overflow-hidden transition-all"
-          style={{ height: Math.min(pullDist, 56), opacity: Math.min(pullDist / 72, 1) }}
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 z-40 flex items-center gap-2 rounded-full border border-yellow-400/40 bg-black/80 px-3 py-1.5 shadow-lg backdrop-blur"
+          style={{
+            top: 'calc(env(safe-area-inset-top, 0px) + 76px)',
+            transform: `translate(-50%, ${Math.max(0, pullOffset - 44)}px)`,
+            opacity: Math.min(1, pullOffset / 40),
+            transition: pullDragging ? 'none' : 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease',
+          }}
         >
-          <div className={`w-4 h-4 border-2 border-yellow-400 border-t-transparent rounded-full ${pullDist >= 72 ? 'animate-spin' : ''}`} />
-          <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>
-            {pullDist >= 72 ? 'Solte para atualizar' : 'Puxe para atualizar'}
+          <svg
+            viewBox="0 0 24 24"
+            className={`h-4 w-4 text-yellow-400 ${pullRefreshing ? 'animate-spin' : ''}`}
+            style={pullRefreshing ? undefined : { transform: `rotate(${pullOffset * 3}deg)` }}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+          <span className="text-[9px] font-black uppercase tracking-widest text-yellow-100">
+            {pullRefreshing ? 'Atualizando' : pullReady ? 'Solte para atualizar' : 'Puxe para atualizar'}
           </span>
         </div>
       )}
@@ -854,6 +887,11 @@ const App: React.FC = () => {
       <div
         className="flex-grow overflow-y-auto app-container px-4"
         style={{
+          // Pull-to-refresh: o conteúdo acompanha o dedo com resistência e
+          // volta suave ao soltar (sem transição enquanto o dedo puxa).
+          transform: pullOffset > 0 ? `translateY(${pullOffset}px)` : undefined,
+          transition: pullDragging ? 'none' : 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+          willChange: pullOffset > 0 ? 'transform' : undefined,
           paddingTop: 'calc(env(safe-area-inset-top, 0px) + 72px)',
           // A barra de navegação flutuante ocupa 80px acima da safe-area
           // inferior (68px de altura + 12px de folga). O respiro aqui
