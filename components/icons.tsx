@@ -193,3 +193,15 @@ export const ShareIcon = ({ size = 20, className, color, style }: IconProps & { 
     <path d="M3.5 6H2v7h10V6h-1.5" />
   </svg>
 );
+
+export const StarIcon = ({ size = 20, className }: IconProps) => (
+  <svg {...svgProps(size, className)}>
+    <path d="m12 3 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.9-5.4 2.9 1-6L3.3 9.4l6-.9L12 3Z" />
+  </svg>
+);
+
+export const CloseIcon = ({ size = 18, className }: IconProps) => (
+  <svg {...svgProps(size, className)}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
