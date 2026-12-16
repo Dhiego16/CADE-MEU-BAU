@@ -71,35 +71,44 @@ test('numero rodando: retorna só aquele ônibus', async () => {
       destino: 'FLAMBOYANT',
       status: 'NoHorario',
       linha: '983',
+      mensagem: 'Ônibus 50101, linha 983, sentido FLAMBOYANT, no horário.',
     });
   } finally { restore(); }
 });
 
-test('numero fora de serviço ou inexistente: 404 não disponível', async () => {
+test('numero fora de serviço ou inexistente: 200 com mensagem de não disponível', async () => {
   const restore = stubFetch(FROTA_RMTC);
   try {
     const handler = await loadHandler();
     for (const numero of ['99999', '12345']) {
       const res = fakeRes();
       await handler({ query: { numero } }, res);
-      assert.equal(res.statusCode, 404);
-      assert.deepEqual(res.body, { erro: 'Ônibus não disponível.' });
+      // 200 de propósito: os Atalhos podem interromper num HTTP de erro
+      // antes de ler o corpo, e a mensagem nunca seria falada.
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual(res.body, {
+        erro: 'Ônibus não disponível.',
+        mensagem: `Ônibus ${numero} não disponível.`,
+      });
     }
   } finally { restore(); }
 });
 
-test('frota vazia é queda da RMTC: 503, não 404', async () => {
+test('frota vazia é queda da RMTC: mensagem de indisponível, não de ônibus', async () => {
   const restore = stubFetch({ status: 'sucesso', onibus: [] });
   try {
     const handler = await loadHandler();
     const res = fakeRes();
     await handler({ query: { numero: '50101' } }, res);
-    assert.equal(res.statusCode, 503);
-    assert.deepEqual(res.body, { erro: 'Tempo real indisponível no momento.' });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.body, {
+      erro: 'Tempo real indisponível no momento.',
+      mensagem: 'Tempo real indisponível no momento.',
+    });
   } finally { restore(); }
 });
 
-test('numero inválido: 400 sem consultar a RMTC', async () => {
+test('numero inválido: mensagem sem consultar a RMTC', async () => {
   let chamou = false;
   const original = globalThis.fetch;
   globalThis.fetch = async () => { chamou = true; throw new Error('não devia chamar'); };
@@ -107,7 +116,8 @@ test('numero inválido: 400 sem consultar a RMTC', async () => {
     const handler = await loadHandler();
     const res = fakeRes();
     await handler({ query: { numero: 'abc' } }, res);
-    assert.equal(res.statusCode, 400);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.mensagem, 'Não entendi o número do ônibus.');
     assert.equal(chamou, false);
   } finally { globalThis.fetch = original; }
 });
@@ -120,5 +130,28 @@ test('consulta por linha continua retornando a lista', async () => {
     await handler({ query: { linha: '000' } }, res);
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.length, 2); // fora de serviço filtrado, como antes
+  } finally { restore(); }
+});
+
+test('numero ditado com ponto ou espaço é limpo no servidor', async () => {
+  const restore = stubFetch(FROTA_RMTC);
+  try {
+    const handler = await loadHandler();
+    for (const numero of ['50.101', '5 0 1 0 1']) {
+      const res = fakeRes();
+      await handler({ query: { numero } }, res);
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body.numero, 50101);
+    }
+  } finally { restore(); }
+});
+
+test('mensagem traduz status e expande abreviação do destino', async () => {
+  const restore = stubFetch(FROTA_RMTC);
+  try {
+    const handler = await loadHandler();
+    const res = fakeRes();
+    await handler({ query: { numero: '40225' } }, res);
+    assert.equal(res.body.mensagem, 'Ônibus 40225, linha 328, sentido Terminal S CANEDO, atrasado.');
   } finally { restore(); }
 });
