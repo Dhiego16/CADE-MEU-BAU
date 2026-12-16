@@ -1,10 +1,13 @@
 // Contador de eventos de uso (próprio, sem dado pessoal). Os eventos vão em lote pra
 // /api/eventos, que só soma contagens por dia. Respeita o "Não rastrear" do navegador.
 
+export type SearchSource =
+  | 'manual' | 'history' | 'nearby' | 'suggestion' | 'map' | 'link' | 'refresh';
+
 type Props = {
   line?: string;
   stop?: string;
-  src?: 'manual' | 'history' | 'nearby' | 'suggestion' | 'map' | 'link';
+  src?: SearchSource;
   tab?: 'search' | 'favs' | 'map' | 'sitpass' | 'route';
   nivel?: 1 | 2 | 3;
   kind?: 'line' | 'stop';
@@ -111,9 +114,9 @@ export function markFirstOpen(): void {
 }
 
 // De onde veio a busca (digitada, histórico, ponto próximo…): quem dispara marca antes de buscar.
-let pendingSource: NonNullable<Props['src']> = 'manual';
-export const markSearchSource = (src: NonNullable<Props['src']>): void => { pendingSource = src; };
-export function consumeSearchSource(): NonNullable<Props['src']> {
+let pendingSource: SearchSource = 'manual';
+export const markSearchSource = (src: SearchSource): void => { pendingSource = src; };
+export function consumeSearchSource(): SearchSource {
   const s = pendingSource;
   pendingSource = 'manual';
   return s;
