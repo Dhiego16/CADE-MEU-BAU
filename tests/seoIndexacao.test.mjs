@@ -45,3 +45,16 @@ test('/sobre com título e descrição para busca', () => {
   assert.match(description, /Senador Canedo/);
   assert.match(description, /tempo real/);
 });
+
+test('dados estruturados do app na home e na /sobre', () => {
+  for (const html of [index, landing]) {
+    const raw = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1];
+    assert.ok(raw, 'bloco ld+json presente');
+    const data = JSON.parse(raw);
+    assert.equal(data['@type'], 'WebApplication');
+    assert.equal(data.name, 'Cadê meu Baú?');
+    assert.match(data.url, /^https:\/\/cademeubau\.com\.br\/?$/);
+    assert.equal(data.inLanguage, 'pt-BR');
+    assert.equal(data.offers.price, '0');
+  }
+});
