@@ -9,29 +9,53 @@ export function findBusByNumero(onibus, numero) {
   return onibus.find(bus => bus.numero === numero) ?? null;
 }
 
+const STATUS_FALADO = {
+  NoHorario: 'no horário',
+  Atrasado: 'atrasado',
+  Adiantado: 'adiantado',
+};
+
+// Frase pronta para ser falada (atalho da Siri na moto): status traduzido
+// ("NoHorario" viraria leitura estranha) e abreviações comuns do destino
+// expandidas. O restante do destino vai como a RMTC entrega.
+export function mensagemDoOnibus(bus) {
+  const destino = String(bus.destino ?? '')
+    .replace(/^T\s+/, 'Terminal ')
+    .replace(/^JD\s+/, 'Jardim ')
+    .replace(/^PCA\s+/, 'Praça ')
+    .replace(/^PQ\s+/, 'Parque ');
+  const status = STATUS_FALADO[bus.status] ?? String(bus.status ?? '').toLowerCase();
+  return `Ônibus ${bus.numero}, linha ${bus.linha}, sentido ${destino}, ${status}.`;
+}
+
 export default async function handler(req, res) {
   // Consulta por número do veículo: /api/realtimebus?numero=50101
   // Retorna só aquele ônibus, ou { erro } quando ele não está disponível.
   // Pensado para atalhos/automações que não querem filtrar a frota inteira.
+  // Sempre responde 200 com um campo `mensagem` pronto para ser falado:
+  // a ação "Obter conteúdo de URL" dos Atalhos pode interromper o atalho
+  // num HTTP de erro antes de ler o corpo, e aí o "não disponível" nunca
+  // seria falado. Ponto e espaço no número são limpos aqui no servidor,
+  // então o atalho não precisa filtrar o texto ditado.
   if (req.query.numero !== undefined) {
     const numeroRaw = String(req.query.numero).replace(/\D/g, '');
     if (!numeroRaw || numeroRaw.length > 6) {
-      return res.status(400).json({ erro: 'Número inválido.' });
+      return res.status(200).json({ erro: 'Número inválido.', mensagem: 'Não entendi o número do ônibus.' });
     }
     try {
       const onibus = await fetchOnibus('000');
       // Frota vazia é queda do tempo real da RMTC, não ônibus indisponível.
       if (onibus.length === 0) {
-        return res.status(503).json({ erro: 'Tempo real indisponível no momento.' });
+        return res.status(200).json({ erro: 'Tempo real indisponível no momento.', mensagem: 'Tempo real indisponível no momento.' });
       }
       const bus = findBusByNumero(onibus, Number(numeroRaw));
       if (!bus) {
-        return res.status(404).json({ erro: 'Ônibus não disponível.' });
+        return res.status(200).json({ erro: 'Ônibus não disponível.', mensagem: `Ônibus ${Number(numeroRaw)} não disponível.` });
       }
       res.setHeader('Cache-Control', 's-maxage=10, stale-while-revalidate=20');
-      return res.status(200).json(bus);
+      return res.status(200).json({ ...bus, mensagem: mensagemDoOnibus(bus) });
     } catch (err) {
-      return res.status(err.status ?? 500).json({ erro: err.message });
+      return res.status(200).json({ erro: err.message, mensagem: 'Tempo real indisponível no momento.' });
     }
   }
 
