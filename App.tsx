@@ -702,7 +702,7 @@ const App: React.FC = () => {
 
       {pwa.showIosInstructions && (
         <IosInstallModal
-          isIosDevice={pwa.isIosDevice}
+          platform={pwa.installPlatform}
           theme={theme}
           onClose={() => pwa.setShowIosInstructions(false)}
           onDismiss={pwa.dismissInstallBanner}
