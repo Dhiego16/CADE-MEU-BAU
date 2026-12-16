@@ -117,3 +117,17 @@ test('aviso de favoritar: hook registra origem da busca concluída', () => {
   assert.match(hook, /searchSource !== 'refresh'/);
   assert.match(hook, /Atualização automática não substitui a busca do usuário/);
 });
+
+test('estrela de favoritar: SVG visível nos dois temas, sem PNG preto', () => {
+  const card = readFileSync(new URL('../components/BusLineCard.tsx', import.meta.url), 'utf8');
+  // O PNG antigo de "não favoritado" era preto puro com opacity 0.4:
+  // invisível no card escuro (bg-slate-900) — o botão "sumia".
+  assert.ok(!card.includes('no_favorito.png'));
+  assert.ok(!card.includes('favorito.png'));
+  assert.ok(card.includes('<StarIcon'));
+  assert.ok(card.includes('filled={isFav}'));
+  // Botão continua identificável para o destaque do tour guiado.
+  assert.ok(card.includes('data-favorite-button'));
+  const icons = readFileSync(new URL('../components/icons.tsx', import.meta.url), 'utf8');
+  assert.ok(icons.includes("fill={filled ? 'currentColor' : 'none'}"));
+});
