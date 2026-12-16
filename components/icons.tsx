@@ -1,7 +1,7 @@
 // Ícones SVG inline do app (traço, currentColor) — substituem os emojis
 // que existiam na interface. Estilo azul/amarelo do app; o tamanho e a cor
 // vêm de `size` e do `color` do elemento pai.
-import type { SVGProps } from 'react';
+import type { CSSProperties, SVGProps } from 'react';
 
 type IconProps = { size?: number; className?: string };
 
@@ -166,5 +166,30 @@ export const RunnerIcon = ({ size = 18, className }: IconProps) => (
 export const ChevronDownIcon = ({ size = 16, className }: IconProps) => (
   <svg {...svgProps(size, className)}>
     <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+// Ícone de compartilhar do app: quadrado com seta para cima (símbolo
+// clássico do iOS), desenhado em SVG — é o ÚNICO ícone de compartilhar
+// da interface (modal de instalação, botões de compartilhar linha/ponto).
+// Sem emoji e sem imagem externa; cor via `color` (padrão: currentColor).
+export const ShareIcon = ({ size = 20, className, color, style }: IconProps & { color?: string; style?: CSSProperties }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 14 14"
+    fill="none"
+    stroke={color ?? 'currentColor'}
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    role="img"
+    aria-label="Compartilhar"
+    className={className}
+    style={style}
+  >
+    <path d="M7 1v7.5" />
+    <path d="M4 3.8 7 1l3 2.8" />
+    <path d="M3.5 6H2v7h10V6h-1.5" />
   </svg>
 );
