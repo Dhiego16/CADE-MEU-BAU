@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('tiles vêm do CARTO (OSM direto parou no domínio novo) com crédito', () => {
+test('tiles vêm do Esri (OSM direto e CARTO falharam nos domínios do app) com crédito', () => {
   const util = read('utils/mapTiles.ts');
-  assert.match(util, /basemaps\.cartocdn\.com/);
-  assert.match(util, /© OpenStreetMap © CARTO/);
+  assert.match(util, /server\.arcgisonline\.com/);
+  assert.match(util, /Tiles © Esri/);
+  assert.ok(!util.includes('cartocdn'));
 });
 
 test('nenhum mapa usa tile.openstreetmap.org direto e todos usam a constante', () => {
@@ -19,5 +20,5 @@ test('nenhum mapa usa tile.openstreetmap.org direto e todos usam a constante', (
 });
 
 test('CSP libera o servidor de tiles', () => {
-  assert.match(read('vercel.json'), /img-src[^"]*https:\/\/\*\.basemaps\.cartocdn\.com/);
+  assert.match(read('vercel.json'), /img-src[^"]*https:\/\/server\.arcgisonline\.com/);
 });
