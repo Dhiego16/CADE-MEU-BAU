@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { haptic } from '../utils';
+import { fotoContaUrl } from '../utils/avatar';
 
 interface AppHeaderProps {
   theme: ThemeTokens;
@@ -38,6 +39,9 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   userInitial,
   onOpenAccount,
 }) => {
+  const [fotoFalhou, setFotoFalhou] = useState(false);
+  useEffect(() => { setFotoFalhou(false); }, [userPhoto]);
+  const fotoUrl = fotoContaUrl(userPhoto);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showOfflineBanner, setShowOfflineBanner] = useState(false);
 
@@ -130,8 +134,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center overflow-hidden rounded-full transition-transform active:scale-90`}
             aria-label="Minha conta"
           >
-            {userPhoto ? (
-              <img src={userPhoto} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+            {fotoUrl && !fotoFalhou ? (
+              <img src={fotoUrl} alt="" referrerPolicy="no-referrer" onError={() => setFotoFalhou(true)} className="h-full w-full object-cover" />
             ) : userInitial ? (
               <span className="flex h-full w-full items-center justify-center bg-yellow-400 font-black text-black">
                 {userInitial}
