@@ -10,6 +10,7 @@ import { normalizeStop } from '../../utils/usage';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import { VanishedBus } from '../../utils/vanishedBuses';
+import { ShareIcon } from '../icons';
 
 interface FavsTabProps {
   routines: RoutineItem[];
@@ -133,7 +134,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
             className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} opacity-50 active:opacity-100 transition-opacity`}
             aria-label="Compartilhar ponto"
           >
-            🔗
+            <ShareIcon size={14} />
           </button>
         </div>
         {lines.map((line, i) => {
