@@ -321,7 +321,7 @@ async function checkOneShotAlerts(env, names) {
 
     try {
       const res = await fetch(
-        `https://cademeubau.vercel.app/api/ponto?ponto=${stopId}&linha=${lineNumber}`
+        `https://cademeubau.com.br/api/ponto?ponto=${stopId}&linha=${lineNumber}`
       );
       if (!res.ok) return;
       const data = await res.json();
@@ -387,7 +387,7 @@ async function checkRecurringAlerts(env, names) {
 
     try {
       const res = await fetch(
-        `https://cademeubau.vercel.app/api/ponto?ponto=${stopId}&linha=${lineNumber}`
+        `https://cademeubau.com.br/api/ponto?ponto=${stopId}&linha=${lineNumber}`
       );
       if (!res.ok) return;
       const data = await res.json();
