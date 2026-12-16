@@ -1,6 +1,7 @@
 import React from 'react';
 import { ThemeTokens } from '../../types';
 import { InstallPlatform } from '../../utils/pwaInstall';
+import { ShareIcon } from '../icons';
 
 interface IosInstallModalProps {
   /** Plataforma detectada (define os passos). */
@@ -12,27 +13,9 @@ interface IosInstallModalProps {
   onDismiss: () => void;
 }
 
-// Ícone de compartilhar desenhado em SVG (quadrado com seta para cima,
-// símbolo clássico do iOS) — sem emoji e sem imagem externa.
-const shareIcon = (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 14 14"
-    fill="none"
-    stroke="#facc15"
-    strokeWidth="1.8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    role="img"
-    aria-label="Compartilhar"
-    style={{ display: 'inline-block', verticalAlign: '-2px' }}
-  >
-    <path d="M7 1v7.5" />
-    <path d="M4 3.8 7 1l3 2.8" />
-    <path d="M3.5 6H2v7h10V6h-1.5" />
-  </svg>
-);
+// Ícone de compartilhar único do app (components/icons.tsx), amarelo e
+// alinhado com o texto dos passos.
+const shareIcon = <ShareIcon size={14} color="#facc15" style={{ display: 'inline-block', verticalAlign: '-2px' }} />;
 
 const STEPS: Record<InstallPlatform, Array<{ num: number; title: string; desc: React.ReactNode }>> = {
   'iphone-safari': [
