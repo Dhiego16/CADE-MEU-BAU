@@ -12,14 +12,14 @@
       "permanent": true
     },
     {
-      "source": "/:path*",
+      "source": "/:path((?!api/)(?!api$).*)",
       "has": [
         {
           "type": "host",
           "value": "cademeubau\\.vercel\\.app"
         }
       ],
-      "destination": "https://cademeubau.com.br/:path*",
+      "destination": "https://cademeubau.com.br/:path",
       "permanent": true
     }
   ],
