@@ -9,23 +9,17 @@ export function findBusByNumero(onibus, numero) {
   return onibus.find(bus => bus.numero === numero) ?? null;
 }
 
-const STATUS_FALADO = {
-  NoHorario: 'no horário',
-  Atrasado: 'atrasado',
-  Adiantado: 'adiantado',
-};
-
-// Frase pronta para ser falada (atalho da Siri na moto): status traduzido
-// ("NoHorario" viraria leitura estranha) e abreviações comuns do destino
-// expandidas. O restante do destino vai como a RMTC entrega.
+// Frase pronta para ser falada (atalho da Siri na moto): só número, linha e
+// destino — o status (no horário/atrasado) foi tirado a pedido do Dhiego em
+// 2026-12-15, na moto só interessa a linha e pra onde está indo. Abreviações
+// comuns do destino são expandidas; o restante vai como a RMTC entrega.
 export function mensagemDoOnibus(bus) {
   const destino = String(bus.destino ?? '')
     .replace(/^T\s+/, 'Terminal ')
     .replace(/^JD\s+/, 'Jardim ')
     .replace(/^PCA\s+/, 'Praça ')
     .replace(/^PQ\s+/, 'Parque ');
-  const status = STATUS_FALADO[bus.status] ?? String(bus.status ?? '').toLowerCase();
-  return `Ônibus ${bus.numero}, linha ${bus.linha}, sentido ${destino}, ${status}.`;
+  return `Ônibus ${bus.numero}, linha ${bus.linha}, sentido ${destino}.`;
 }
 
 export default async function handler(req, res) {
