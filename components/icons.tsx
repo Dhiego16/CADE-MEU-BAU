@@ -194,8 +194,11 @@ export const ShareIcon = ({ size = 20, className, color, style }: IconProps & { 
   </svg>
 );
 
-export const StarIcon = ({ size = 20, className }: IconProps) => (
-  <svg {...svgProps(size, className)}>
+// Estrela de favoritar: `filled` = linha favoritada (preenchida);
+// sem filled, só o contorno. A cor vem do elemento pai (currentColor) —
+// nunca imagem preta, que sumia no tema escuro.
+export const StarIcon = ({ size = 20, className, filled = false }: IconProps & { filled?: boolean }) => (
+  <svg {...svgProps(size, className)} fill={filled ? 'currentColor' : 'none'}>
     <path d="m12 3 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.9-5.4 2.9 1-6L3.3 9.4l6-.9L12 3Z" />
   </svg>
 );
