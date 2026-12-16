@@ -20,6 +20,8 @@ interface AppHeaderProps {
   userPhoto: string | null;
   userInitial: string | null;
   onOpenAccount: () => void;
+  /** Toque no logo: volta para a tela inicial (aba Busca limpa). */
+  onGoHome?: () => void;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
@@ -38,6 +40,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   userPhoto,
   userInitial,
   onOpenAccount,
+  onGoHome,
 }) => {
   const [fotoFalhou, setFotoFalhou] = useState(false);
   useEffect(() => { setFotoFalhou(false); }, [userPhoto]);
@@ -76,12 +79,17 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 8px)' }}
     >
       <div className="mx-auto flex w-full max-w-md items-center justify-between gap-2">
-        {/* Botão flutuante: logo */}
-        <div className={`${glass} pointer-events-auto rounded-full px-4 py-2.5`}>
-          <div className={`font-black italic ${logoColor} text-base tracking-tighter skew-x-[-10deg] whitespace-nowrap`}>
+        {/* Botão flutuante: logo (volta para a tela inicial) */}
+        <button
+          type="button"
+          onClick={() => { onGoHome?.(); haptic(30); }}
+          className={`${glass} pointer-events-auto rounded-full px-4 py-2.5 transition-transform active:scale-95`}
+          aria-label="Voltar para a tela inicial"
+        >
+          <span className={`block font-black italic ${logoColor} text-base tracking-tighter skew-x-[-10deg] whitespace-nowrap`}>
             CADÊ MEU BAÚ?
-          </div>
-        </div>
+          </span>
+        </button>
 
         <div className="flex items-center gap-2">
           {/* Botão flutuante: contador (aparece/some com animação) */}
