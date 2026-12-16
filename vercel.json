@@ -1,4 +1,17 @@
 {
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "cademeubau\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://cademeubau.com.br/:path*",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "headers": [
