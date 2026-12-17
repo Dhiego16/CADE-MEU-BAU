@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('tiles vêm pela própria origem (/api/tiles) com crédito Esri', () => {
+test('tiles vêm pela própria origem (/api/tiles) com crédito OpenStreetMap', () => {
   const util = read('utils/mapTiles.ts');
   assert.match(util, /'\/api\/tiles\?z=\{z\}&x=\{x\}&y=\{y\}'/);
-  assert.match(util, /Tiles © Esri/);
+  assert.match(util, /© <a href="https:\/\/www\.openstreetmap\.org\/copyright"[^>]*>OpenStreetMap<\/a>/);
+  assert.ok(!util.includes('Tiles © Esri'));
   assert.ok(!util.includes('cartocdn'));
-  assert.ok(!util.includes('server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}'));
 });
 
 test('nenhum mapa usa tile.openstreetmap.org direto e todos usam a constante', () => {
@@ -20,9 +20,10 @@ test('nenhum mapa usa tile.openstreetmap.org direto e todos usam a constante', (
   }
 });
 
-test('CSP não precisa mais liberar servidor de tiles de terceiro', () => {
+test('CSP não precisa liberar servidor de tiles de terceiro', () => {
   const vercel = read('vercel.json');
   assert.ok(!vercel.includes('server.arcgisonline.com'));
+  assert.ok(!vercel.includes('tile.openstreetmap.org'));
   assert.match(vercel, /img-src 'self' data: blob:/);
 });
 
@@ -54,7 +55,15 @@ async function chamar(query, fetchImpl) {
   }
 }
 
-test('proxy recusa z/x/y fora do intervalo com 400, sem chamar a Esri', async () => {
+function respostaImagem(buffer, contentType) {
+  return {
+    ok: true,
+    headers: { get: () => contentType },
+    arrayBuffer: async () => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.length),
+  };
+}
+
+test('proxy recusa z/x/y fora do intervalo com 400, sem chamar upstream', async () => {
   let chamou = false;
   const fetchEspiao = async () => { chamou = true; throw new Error('não devia chamar'); };
   for (const query of [
@@ -71,25 +80,54 @@ test('proxy recusa z/x/y fora do intervalo com 400, sem chamar a Esri', async ()
   assert.equal(chamou, false);
 });
 
-test('proxy busca tile/{z}/{y}/{x} na Esri e repassa imagem com cache longo', async () => {
+test('proxy busca {z}/{x}/{y}.png no OSM com UA identificado e Referer, cache de 7 dias', async () => {
   let urlPedida = null;
+  let headersPedidos = null;
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+  const res = await chamar({ z: '14', x: '5958', y: '9123' }, async (url, opts) => {
+    urlPedida = url;
+    headersPedidos = opts.headers;
+    return respostaImagem(png, 'image/png');
+  });
+  assert.equal(urlPedida, 'https://tile.openstreetmap.org/14/5958/9123.png');
+  assert.match(headersPedidos['User-Agent'], /^CadeMeuBau\/1\.0 \(\+https:\/\/cademeubau\.com\.br\)$/);
+  assert.equal(headersPedidos.Referer, 'https://cademeubau.com.br/');
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['Content-Type'], 'image/png');
+  assert.match(res.headers['Cache-Control'], /max-age=604800/);
+  assert.match(res.headers['Cache-Control'], /s-maxage=604800/);
+  assert.ok(Buffer.isBuffer(res.body) && res.body.equals(png));
+});
+
+test('se o OSM bloquear (403), proxy cai para o Esri com cache curto', async () => {
+  const urls = [];
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
   const res = await chamar({ z: '14', x: '5958', y: '9123' }, async (url) => {
-    urlPedida = url;
-    return {
-      ok: true,
-      headers: { get: () => 'image/jpeg' },
-      arrayBuffer: async () => jpeg.buffer.slice(jpeg.byteOffset, jpeg.byteOffset + jpeg.length),
-    };
+    urls.push(url);
+    if (url.includes('tile.openstreetmap.org')) return { ok: false, status: 403 };
+    return respostaImagem(jpeg, 'image/jpeg');
   });
-  assert.match(urlPedida, /World_Street_Map\/MapServer\/tile\/14\/9123\/5958$/);
+  assert.equal(urls.length, 2);
+  assert.match(urls[1], /World_Street_Map\/MapServer\/tile\/14\/9123\/5958$/);
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Content-Type'], 'image/jpeg');
-  assert.match(res.headers['Cache-Control'], /s-maxage=604800/);
+  assert.match(res.headers['Cache-Control'], /s-maxage=3600/);
   assert.ok(Buffer.isBuffer(res.body) && res.body.equals(jpeg));
 });
 
-test('proxy devolve 502 limpo se a Esri falhar', async () => {
+test('se o OSM devolver página de bloqueio (não-imagem), proxy cai para o Esri', async () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const res = await chamar({ z: '14', x: '5958', y: '9123' }, async (url) => {
+    if (url.includes('tile.openstreetmap.org')) {
+      return respostaImagem(Buffer.from('<html>blocked</html>'), 'text/html');
+    }
+    return respostaImagem(jpeg, 'image/jpeg');
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['Content-Type'], 'image/jpeg');
+});
+
+test('proxy devolve 502 limpo se OSM e Esri falharem', async () => {
   const res = await chamar({ z: '14', x: '5958', y: '9123' }, async () => ({ ok: false, status: 500 }));
   assert.equal(res.statusCode, 502);
 });
