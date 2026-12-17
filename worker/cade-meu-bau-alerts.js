@@ -90,6 +90,10 @@ const ORIGENS_SUGERIR_PONTO = new Set([
 export function origemPermitidaSugestao(origin) {
   if (!origin) return false;
   if (ORIGENS_SUGERIR_PONTO.has(origin)) return true;
+  // Admin Cadê Meu Baú (espaço do Muse, sem link público): a origem de
+  // onde o espaço é servido não é fixa/exposta, então aceita muse.ai e
+  // subdomínios dele — só nesta rota, mantendo validação e limite por IP.
+  if (/^https:\/\/([a-z0-9-]+\.)*muse\.ai$/.test(origin)) return true;
   return /^http:\/\/localhost(:\d+)?$/.test(origin); // dev local
 }
 
