@@ -76,32 +76,22 @@ function json(data, status = 200) {
 }
 
 // ── "Sugerir um ponto" ────────────────────────────────────────────────────
-// Diferente dos alertas, esta rota só aceita chamadas das origens do app
-// (mesma lista do Worker do SitPass): é escrita pública no KV, então
-// qualquer site chamando daqui viraria spam na fila de moderação.
-const ORIGENS_SUGERIR_PONTO = new Set([
-  'https://cademeubau.com.br',
-  'https://www.cademeubau.com.br',
-  'https://cademeubau.vercel.app', // endereço antigo, mantido em paralelo
-  'https://localhost', // Capacitor Android
-  'capacitor://localhost', // Capacitor iOS
-]);
-
+// CORS liberado para qualquer origem NESTA rota (inclusive Origin "null",
+// de iframe sandbox — é assim que o Admin Cadê Meu Baú, espaço do Muse no
+// iPhone, chama daqui; a origem real dele não é muse.ai). CORS não é
+// segurança aqui: qualquer um chama o endpoint com curl e Origin falso.
+// A proteção real é a validação abaixo + limite de 5/h por IP + fila de
+// moderação manual (nada entra direto no app). Os outros endpoints do
+// Worker (push/alertas) não mudam.
 export function origemPermitidaSugestao(origin) {
-  if (!origin) return false;
-  if (ORIGENS_SUGERIR_PONTO.has(origin)) return true;
-  // Admin Cadê Meu Baú (espaço do Muse, sem link público): a origem de
-  // onde o espaço é servido não é fixa/exposta, então aceita muse.ai e
-  // subdomínios dele — só nesta rota, mantendo validação e limite por IP.
-  if (/^https:\/\/([a-z0-9-]+\.)*muse\.ai$/.test(origin)) return true;
-  return /^http:\/\/localhost(:\d+)?$/.test(origin); // dev local
+  return true;
 }
 
 function corsSugestao(request) {
   const origin = request.headers.get('Origin');
-  if (!origemPermitidaSugestao(origin)) return {};
   return {
-    'Access-Control-Allow-Origin': origin,
+    // Ecoa a origem recebida; sem origem ou "null" (sandbox), libera geral.
+    'Access-Control-Allow-Origin': origin && origin !== 'null' ? origin : '*',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Vary': 'Origin',
@@ -177,9 +167,6 @@ async function excedeuLimiteSugestoes(request, env) {
 }
 
 async function sugerirPonto(request, env) {
-  if (!origemPermitidaSugestao(request.headers.get('Origin'))) {
-    return jsonSugestao({ erro: 'Origem não permitida.' }, 403, request);
-  }
   if (!env.ALERTS_KV) return jsonSugestao({ erro: 'KV não configurado' }, 500, request);
   if (await excedeuLimiteSugestoes(request, env)) {
     return jsonSugestao(
@@ -531,8 +518,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // "Sugerir um ponto": CORS restrito às origens do app (antes do
-    // preflight genérico dos alertas, que libera qualquer origem).
+    // "Sugerir um ponto": CORS liberado nesta rota (ver acima), com
+    // validação + limite por IP + moderação manual segurando o spam.
     if (url.pathname === '/sugerir-ponto') {
       if (request.method === 'OPTIONS') {
         return new Response(null, { headers: corsSugestao(request) });
