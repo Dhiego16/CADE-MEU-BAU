@@ -25,10 +25,13 @@
 // "Sugerir um ponto" (POST /sugerir-ponto): contribuição da comunidade
 // para expandir a base de pontos. A sugestão validada fica na fila de
 // moderação do KV com chave `sugestao:<timestamp>:<id>` (JSON com
-// numero, lat, lng, referencia, criadoEm) — sem expiração. Moderação v1
-// é manual: listar as chaves com esse prefixo no namespace ALERTS_KV
-// (ex.: cloudflare.py kv-list), conferir cada sugestão e, aprovada,
-// adicionar ao pontos.json do repo e apagar a chave. ATENÇÃO: a
+// numero, lat, lng, referencia, criadoEm) — sem expiração. Moderação
+// pelo Admin Cadê Meu Baú: GET /admin/sugestoes lista, POST
+// /admin/sugestoes/aprovar e /recusar decidem — todos exigem o header
+// X-Admin-Pin conferindo com o secret ADMIN_PIN do Worker (nunca na
+// página). Aprovar publica no pontos.json do repo via API do GitHub
+// usando o secret GITHUB_TOKEN do Worker; sem esse secret, a sugestão
+// vira `aprovada:<...>` no KV para o assistente publicar. ATENÇÃO: a
 // referência é texto livre de estranhos (dado hostil) — ao aprovar,
 // monte o `nome` do ponto só com texto limpo (a limpeza daqui já tira
 // marcação/aspas/controle e limita a 80 chars) e nunca renderize esse
@@ -191,6 +194,197 @@ async function sugerirPonto(request, env) {
   }));
   return jsonSugestao({ ok: true }, 200, request);
 }
+
+// ── Moderação de sugestões (Admin) ───────────────────────────────────────
+// Endpoints administrativos exigem PIN (header X-Admin-Pin) conferindo
+// com o secret ADMIN_PIN. O Admin é página estática: nenhum segredo vai
+// embutido nela; o PIN fica só no aparelho do Dhiego e o token do GitHub
+// (secret GITHUB_TOKEN, opcional) só no Worker.
+export function pinConfere(recebido, esperado) {
+  if (!esperado || typeof recebido !== 'string' || !recebido) return false;
+  // Comparação em tempo constante (sem vazar posição do erro).
+  let diff = recebido.length ^ esperado.length;
+  const n = Math.max(recebido.length, esperado.length);
+  for (let i = 0; i < n; i++) {
+    diff |= (recebido.charCodeAt(i % recebido.length) || 0)
+      ^ (esperado.charCodeAt(i % esperado.length) || 0);
+  }
+  return diff === 0;
+}
+
+export function nomePontoAprovado(dados) {
+  const ref = String(dados?.referencia ?? '').trim();
+  return ref ? `${ref} (${dados.numero})` : `Ponto ${dados.numero}`;
+}
+
+function corsAdmin(request) {
+  const origin = request.headers.get('Origin');
+  return {
+    'Access-Control-Allow-Origin': origin && origin !== 'null' ? origin : '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Pin',
+    'Vary': 'Origin',
+  };
+}
+
+function jsonAdmin(data, status, request) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...corsAdmin(request) },
+  });
+}
+
+async function adminAutorizado(request, env) {
+  if (!env.ADMIN_PIN) return false;
+  const ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+  const chave = `rl:admin:${ip}`;
+  try {
+    const tentativas = Number(await env.ALERTS_KV.get(chave)) || 0;
+    if (tentativas >= 20) return false;
+    if (!pinConfere(request.headers.get('X-Admin-Pin'), env.ADMIN_PIN)) {
+      await env.ALERTS_KV.put(chave, String(tentativas + 1), { expirationTtl: 3600 });
+      return false;
+    }
+    return true;
+  } catch {
+    return pinConfere(request.headers.get('X-Admin-Pin'), env.ADMIN_PIN);
+  }
+}
+
+async function listarSugestoesAdmin(request, env) {
+  const pendentes = [];
+  for (const prefixo of ['sugestao:', 'aprovada:']) {
+    const list = await env.ALERTS_KV.list({ prefix: prefixo });
+    for (const { name } of list.keys) {
+      const dados = await env.ALERTS_KV.get(name, 'json');
+      if (dados) {
+        pendentes.push({
+          key: name,
+          status: prefixo === 'aprovada:' ? 'aprovada' : 'pendente',
+          numero: dados.numero, lat: dados.lat, lng: dados.lng,
+          referencia: dados.referencia ?? '', criadoEm: dados.criadoEm ?? null,
+        });
+      }
+    }
+  }
+  pendentes.sort((a, b) => String(a.criadoEm ?? '').localeCompare(String(b.criadoEm ?? '')));
+  return jsonAdmin({ ok: true, sugestoes: pendentes }, 200, request);
+}
+
+function b64DeTexto(texto) {
+  const bytes = new TextEncoder().encode(texto);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+function textoDeB64(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ''));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+// Publica o ponto aprovado no pontos.json do repo via API do GitHub.
+// Retorna 'publicado', 'ja-existia' ou lança erro.
+async function publicarPontoNoRepo(env, dados) {
+  const headers = {
+    'Authorization': `Bearer ${env.GITHUB_TOKEN}`,
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'cade-meu-bau-alerts',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  const url = 'https://api.github.com/repos/Dhiego16/CADE-MEU-BAU/contents/pontos.json';
+  const atual = await fetch(url, { headers });
+  if (!atual.ok) throw new Error(`GitHub leu pontos.json: ${atual.status}`);
+  const arquivo = await atual.json();
+  const pontos = JSON.parse(textoDeB64(arquivo.content));
+  if (pontos.some((p) => p.id === dados.numero)) return 'ja-existia';
+  pontos.push({
+    id: dados.numero, lat: dados.lat, lng: dados.lng,
+    nome: nomePontoAprovado(dados),
+  });
+  const put = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: `feat: ponto ${dados.numero} aprovado no admin`,
+      content: b64DeTexto(`${JSON.stringify(pontos, null, 2)}\n`),
+      sha: arquivo.sha,
+    }),
+  });
+  if (!put.ok) throw new Error(`GitHub gravou pontos.json: ${put.status}`);
+  return 'publicado';
+}
+
+async function decidirSugestaoAdmin(request, env, aprovar) {
+  let corpo;
+  try { corpo = await request.json(); } catch {
+    return jsonAdmin({ erro: 'Pedido inválido.' }, 400, request);
+  }
+  const key = String(corpo?.key ?? '');
+  if (!/^(sugestao|aprovada):\d+:[a-z0-9]+$/i.test(key)) {
+    return jsonAdmin({ erro: 'Sugestão inválida.' }, 400, request);
+  }
+  const dados = await env.ALERTS_KV.get(key, 'json');
+  if (!dados) return jsonAdmin({ erro: 'Sugestão não encontrada.' }, 404, request);
+
+  if (!aprovar) {
+    await env.ALERTS_KV.delete(key);
+    return jsonAdmin({ ok: true, recusada: true }, 200, request);
+  }
+
+  const validacao = validarSugestaoPonto(dados);
+  if (!validacao.ok) return jsonAdmin({ erro: validacao.erro }, 400, request);
+
+  if (env.GITHUB_TOKEN) {
+    try {
+      const resultado = await publicarPontoNoRepo(env, validacao.dados);
+      await env.ALERTS_KV.delete(key);
+      return jsonAdmin(
+        { ok: true, publicado: resultado === 'publicado', jaExistia: resultado === 'ja-existia' },
+        200, request,
+      );
+    } catch (err) {
+      console.error('Falha publicando ponto aprovado:', err.message);
+      return jsonAdmin(
+        { erro: 'Não consegui publicar no app agora. A sugestão continua na fila.' },
+        502, request,
+      );
+    }
+  }
+
+  // Sem token do GitHub no Worker: marca aprovada para o assistente
+  // publicar (a rotina de vigilância lê chaves aprovada:).
+  if (!key.startsWith('aprovada:')) {
+    await env.ALERTS_KV.put(`aprovada:${key.slice('sugestao:'.length)}`,
+      JSON.stringify({ ...dados, aprovadoEm: new Date().toISOString() }));
+    await env.ALERTS_KV.delete(key);
+  }
+  return jsonAdmin({ ok: true, publicado: false, aguardandoPublicacao: true }, 200, request);
+}
+
+async function adminSugestoes(request, env, url) {
+  if (!env.ALERTS_KV) return jsonAdmin({ erro: 'KV não configurado' }, 500, request);
+  if (!env.ADMIN_PIN) {
+    return jsonAdmin({ erro: 'PIN do admin não configurado no servidor.' }, 503, request);
+  }
+  if (!(await adminAutorizado(request, env))) {
+    return jsonAdmin({ erro: 'PIN incorreto.' }, 401, request);
+  }
+  if (url.pathname === '/admin/sugestoes' && request.method === 'GET') {
+    return listarSugestoesAdmin(request, env);
+  }
+  if (url.pathname === '/admin/sugestoes/aprovar' && request.method === 'POST') {
+    return decidirSugestaoAdmin(request, env, true);
+  }
+  if (url.pathname === '/admin/sugestoes/recusar' && request.method === 'POST') {
+    return decidirSugestaoAdmin(request, env, false);
+  }
+  return jsonAdmin({ erro: 'Not found' }, 404, request);
+}
+
 
 function concatBytes(...parts) {
   const total = parts.reduce((n, p) => n + p.length, 0);
@@ -526,6 +720,14 @@ export default {
       }
       if (request.method === 'POST') return sugerirPonto(request, env);
       return jsonSugestao({ erro: 'Not found' }, 404, request);
+    }
+
+    // Moderação de sugestões (Admin): PIN obrigatório (ver acima).
+    if (url.pathname.startsWith('/admin/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { headers: corsAdmin(request) });
+      }
+      return adminSugestoes(request, env, url);
     }
 
     if (request.method === 'OPTIONS') {
