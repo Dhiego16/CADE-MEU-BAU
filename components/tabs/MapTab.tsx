@@ -455,7 +455,7 @@ const MapTab: React.FC<MapTabProps> = ({
                           className={`rounded-xl p-2 transition-all active:scale-95 border ${isMapMiniActive ? 'bg-blue-600 border-blue-500' : 'bg-blue-600/15 border-blue-500/30'}`}
                           aria-label="Ver ao vivo"
                         >
-                          <img src="/onibus_realtime.png" alt="Ao vivo" style={{ width: 18, height: 18, objectFit: 'contain' }} />
+                          <img src="/onibus.svg" alt="Ao vivo" style={{ width: 18, height: 18, objectFit: 'contain' }} />
                         </button>
                       )}
                       <button
