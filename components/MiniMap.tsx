@@ -127,7 +127,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
         busMarkerRef.current.setLatLng([maisProximo.lat, maisProximo.lng]);
       } else {
         const busIcon = L.icon({
-          iconUrl: '/onibus_realtime.png',
+          iconUrl: '/onibus.svg',
           iconSize: [36, 36],
           iconAnchor: [18, 36],
           popupAnchor: [0, -36],
