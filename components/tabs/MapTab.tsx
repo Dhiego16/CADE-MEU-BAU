@@ -309,7 +309,7 @@ const MapTab: React.FC<MapTabProps> = ({
           >
             <div className="text-center space-y-3">
               <img src="/mapa.png" alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
-              <p className="font-black text-base uppercase tracking-tight text-white leading-tight">Mapa de Pontos</p>
+              <p className={`font-black text-base uppercase tracking-tight leading-tight ${theme.text}`}>Mapa de Pontos</p>
               <p className={`text-sm ${theme.subtext} leading-relaxed`}>
                 Toque em qualquer marcador no mapa para ver as linhas que passam naquele ponto.
               </p>
@@ -345,7 +345,7 @@ const MapTab: React.FC<MapTabProps> = ({
           }}
         >
           <div className="flex justify-center pt-3 pb-1 shrink-0 cursor-grab">
-            <div className="w-10 h-1 rounded-full bg-white/20" />
+            <div className={`w-10 h-1 rounded-full ${lightTheme ? 'bg-gray-300' : 'bg-white/20'}`} />
           </div>
 
           <div className="flex items-start justify-between px-5 pt-2 pb-3 shrink-0">
