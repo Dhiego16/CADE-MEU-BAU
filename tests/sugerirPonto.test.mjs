@@ -111,6 +111,12 @@ test('Worker: CORS só das origens do app', () => {
   assert.equal(origemPermitidaSugestao('https://localhost'), true);
   assert.equal(origemPermitidaSugestao('capacitor://localhost'), true);
   assert.equal(origemPermitidaSugestao('http://localhost:5173'), true);
+  // Admin (espaço do Muse): muse.ai e subdomínios, só nesta rota.
+  assert.equal(origemPermitidaSugestao('https://muse.ai'), true);
+  assert.equal(origemPermitidaSugestao('https://espacos.muse.ai'), true);
+  assert.equal(origemPermitidaSugestao('https://muse.ai.evil.com'), false);
+  assert.equal(origemPermitidaSugestao('https://evil-muse.ai'), false);
+  assert.equal(origemPermitidaSugestao('http://muse.ai'), false);
   assert.equal(origemPermitidaSugestao('https://site-qualquer.com'), false);
   assert.equal(origemPermitidaSugestao('https://cademeubau.com.br.evil.com'), false);
   assert.equal(origemPermitidaSugestao('https://evil-cademeubau.com.br'), false);
