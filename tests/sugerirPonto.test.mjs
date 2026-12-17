@@ -115,3 +115,15 @@ test('Worker: CORS liberado no /sugerir-ponto (proteção é validação + limit
   assert.equal(origemPermitidaSugestao(null), true);
   assert.equal(origemPermitidaSugestao(''), true);
 });
+
+test('Worker admin: PIN confere só exato e nome do ponto aprovado', async () => {
+  const { pinConfere, nomePontoAprovado } = await import('../worker/cade-meu-bau-alerts.js');
+  assert.equal(pinConfere('12345678', '12345678'), true);
+  assert.equal(pinConfere('12345679', '12345678'), false);
+  assert.equal(pinConfere('1234567', '12345678'), false);
+  assert.equal(pinConfere('', '12345678'), false);
+  assert.equal(pinConfere(null, '12345678'), false);
+  assert.equal(pinConfere('12345678', ''), false);
+  assert.equal(nomePontoAprovado({ numero: '30417', referencia: 'Terminal Garavelo' }), 'Terminal Garavelo (30417)');
+  assert.equal(nomePontoAprovado({ numero: '30417', referencia: '' }), 'Ponto 30417');
+});
