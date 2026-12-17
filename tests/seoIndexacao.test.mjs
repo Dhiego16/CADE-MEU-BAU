@@ -58,3 +58,26 @@ test('dados estruturados do app na home e na /sobre', () => {
     assert.equal(data.offers.price, '0');
   }
 });
+
+test('favicon leve e em múltiplos de 48px na home e na /sobre', () => {
+  // O Google mostra o favicon ao lado do resultado; com /logo.png (512px,
+  // 375 KB) sem sizes e sem /favicon.ico, ele caía no globo genérico.
+  for (const html of [index, landing]) {
+    assert.match(html, /<link rel="icon" href="\/favicon\.ico" sizes="16x16 32x32 48x48" \/>/);
+    for (const size of [48, 96, 192]) {
+      assert.match(
+        html,
+        new RegExp(`<link rel="icon" type="image/png" sizes="${size}x${size}" href="/favicon-${size}\\.png" />`),
+      );
+    }
+    assert.doesNotMatch(html, /<link rel="icon"[^>]*href="\/logo\.png"/);
+  }
+  const ico = readFileSync(join(root, 'public/favicon.ico'));
+  assert.deepEqual([...ico.subarray(0, 4)], [0, 0, 1, 0], 'favicon.ico binário de verdade');
+  for (const size of [48, 96, 192]) {
+    const png = readFileSync(join(root, `public/favicon-${size}.png`));
+    assert.equal(png.readUInt32BE(16), size, `favicon-${size}.png largura`);
+    assert.equal(png.readUInt32BE(20), size, `favicon-${size}.png altura`);
+    assert.ok(png.length < 100_000, `favicon-${size}.png leve`);
+  }
+});
