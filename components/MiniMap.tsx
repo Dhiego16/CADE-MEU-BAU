@@ -4,6 +4,8 @@ import { loadLeaflet } from '../utils/leaflet';
 import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { escapeHtml } from '../utils/escapeHtml';
 import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
+import SugerirPonto from './SugerirPonto';
+import { escolherCentroMapa, chaveAvisoPontoNaoCadastrado, Coordenada } from '../utils/centroMapa';
 
 const normDestino = (s: string): string =>
   s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '').trim();
@@ -18,6 +20,10 @@ export interface MiniMapProps {
   stopLat: number;
   stopLng: number;
   stopNome: string;
+  /** Número do ponto pesquisado. */
+  stopId?: string;
+  /** false = ponto ainda não cadastrado na base: centra no usuário e avisa. */
+  stopConhecido?: boolean;
   lineNumber: string;
   destination: string;
   /** Incrementado pelo pai toda vez que os dados da linha atualizam — dispara novo fetch aqui */
@@ -28,7 +34,7 @@ export interface MiniMapProps {
 }
 
 const MiniMap: React.FC<MiniMapProps> = ({
-  stopLat, stopLng, stopNome, lineNumber, destination,
+  stopLat, stopLng, stopNome, stopId, stopConhecido = true, lineNumber, destination,
   refreshKey, onClose, theme, lightTheme,
 }) => {
   const mapDivRef = useRef<HTMLDivElement>(null);
@@ -43,6 +49,21 @@ const MiniMap: React.FC<MiniMapProps> = ({
   const [mapReady, setMapReady] = useState(false);
   const { estadoSkeleton, ligarTiles } = useMapSkeleton();
   const [busFound, setBusFound] = useState<boolean | null>(null);
+  // Ponto não cadastrado: localização atual do usuário vira o centro.
+  const [userCoords, setUserCoords] = useState<Coordenada | null>(null);
+  const userCoordsRef = useRef<Coordenada | null>(null);
+  const userMarkerRef = useRef<LeafletMarker | null>(null);
+  const [avisoFechado, setAvisoFechado] = useState<boolean>(() => {
+    if (stopConhecido || !stopId) return true;
+    try { return sessionStorage.getItem(chaveAvisoPontoNaoCadastrado(stopId)) === '1'; }
+    catch { return false; }
+  });
+  const fecharAviso = () => {
+    setAvisoFechado(true);
+    if (stopId) {
+      try { sessionStorage.setItem(chaveAvisoPontoNaoCadastrado(stopId), '1'); } catch { /* sessão sem storage */ }
+    }
+  };
   const [fetching, setFetching] = useState(false);
 
   const fetchBus = useCallback(async (map: LeafletMap, L: LeafletLib) => {
@@ -84,9 +105,13 @@ const MiniMap: React.FC<MiniMapProps> = ({
       );
       const candidatos = mesmoDestino.length > 0 ? mesmoDestino : withCoords;
 
+      const referencia = escolherCentroMapa(
+        stopConhecido ? { lat: stopLat, lng: stopLng } : null,
+        userCoordsRef.current,
+      );
       const maisProximo = candidatos.reduce<BusData | null>((closest, bus) => {
         if (!closest) return bus;
-        return geoDistance(stopLat, stopLng, bus.lat, bus.lng) < geoDistance(stopLat, stopLng, closest.lat, closest.lng)
+        return geoDistance(referencia.lat, referencia.lng, bus.lat, bus.lng) < geoDistance(referencia.lat, referencia.lng, closest.lat, closest.lng)
           ? bus : closest;
       }, null);
 
@@ -112,15 +137,16 @@ const MiniMap: React.FC<MiniMapProps> = ({
           .bindPopup(`<b>Linha ${escapeHtml(lineNumber)}</b><br>${escapeHtml(maisProximo.destino || destination)}`);
       }
 
-      // Centraliza o mapa entre ponto e ônibus
-      const diff = Math.abs(stopLat - maisProximo.lat) + Math.abs(stopLng - maisProximo.lng);
+      // Centraliza o mapa entre a referência (ponto, ou você se o ponto
+      // não está cadastrado) e o ônibus.
+      const diff = Math.abs(referencia.lat - maisProximo.lat) + Math.abs(referencia.lng - maisProximo.lng);
       if (diff < 0.002) {
-        map.setView([stopLat, stopLng], 15, { animate: true });
+        map.setView([referencia.lat, referencia.lng], 15, { animate: true });
       } else {
         map.fitBounds(
           [
-            [Math.min(stopLat, maisProximo.lat), Math.min(stopLng, maisProximo.lng)],
-            [Math.max(stopLat, maisProximo.lat), Math.max(stopLng, maisProximo.lng)],
+            [Math.min(referencia.lat, maisProximo.lat), Math.min(referencia.lng, maisProximo.lng)],
+            [Math.max(referencia.lat, maisProximo.lat), Math.max(referencia.lng, maisProximo.lng)],
           ],
           { padding: [40, 40], animate: true, maxZoom: 17 }
         );
@@ -134,7 +160,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
         setFetching(false);
       }
     }
-  }, [lineNumber, destination, stopLat, stopLng]);
+  }, [lineNumber, destination, stopLat, stopLng, stopConhecido]);
 
   // Inicializa o mapa uma única vez ao montar
   useEffect(() => {
@@ -145,9 +171,13 @@ const MiniMap: React.FC<MiniMapProps> = ({
       if (!isMountedRef.current || !mapDivRef.current || leafletMapRef.current) return;
       const L = (window as unknown as { L: LeafletLib }).L;
 
+      const centroInicial = escolherCentroMapa(
+        stopConhecido ? { lat: stopLat, lng: stopLng } : null,
+        userCoordsRef.current,
+      );
       const map = L.map(mapDivRef.current, {
-        center: [stopLat, stopLng],
-        zoom: 15,
+        center: [centroInicial.lat, centroInicial.lng],
+        zoom: centroInicial.zoom,
         zoomControl: false,
         attributionControl: false,
       } as object);
@@ -162,9 +192,11 @@ const MiniMap: React.FC<MiniMapProps> = ({
         iconAnchor: [16, 32],
         popupAnchor: [0, -32],
       });
-      stopMarkerRef.current = L.marker([stopLat, stopLng], { icon: stopIcon })
-        .addTo(map)
-        .bindPopup(escapeHtml(stopNome));
+      if (stopConhecido) {
+        stopMarkerRef.current = L.marker([stopLat, stopLng], { icon: stopIcon })
+          .addTo(map)
+          .bindPopup(escapeHtml(stopNome));
+      }
 
       leafletMapRef.current = map;
       if (isMountedRef.current) setMapReady(true);
@@ -176,9 +208,50 @@ const MiniMap: React.FC<MiniMapProps> = ({
       if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
       if (busMarkerRef.current) { busMarkerRef.current.remove(); busMarkerRef.current = null; }
       if (stopMarkerRef.current) { stopMarkerRef.current.remove(); stopMarkerRef.current = null; }
+      if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
       if (leafletMapRef.current) { leafletMapRef.current.remove(); leafletMapRef.current = null; }
     };
   }, []); // eslint-disable-line
+
+  // Ponto não cadastrado: pede a localização atual uma vez e centra nela.
+  // Negada/indisponível: fica o centro padrão, sem erro na tela.
+  useEffect(() => {
+    if (stopConhecido || !navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        if (!isMountedRef.current) return;
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        userCoordsRef.current = coords;
+        setUserCoords(coords);
+      },
+      () => { /* sem GPS: centro padrão de Senador Canedo */ },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  }, [stopConhecido]);
+
+  // Marcador "você está aqui" + centraliza quando o GPS chega.
+  useEffect(() => {
+    if (!userCoords || !mapReady || !leafletMapRef.current) return;
+    const L = (window as unknown as { L?: LeafletLib }).L;
+    if (!L) return;
+    const map = leafletMapRef.current;
+    if (userMarkerRef.current) {
+      userMarkerRef.current.setLatLng([userCoords.lat, userCoords.lng]);
+    } else {
+      const userIcon = L.icon({
+        iconUrl: '/localizacao.png',
+        iconSize: [28, 28],
+        iconAnchor: [14, 28],
+        popupAnchor: [0, -28],
+      });
+      userMarkerRef.current = L.marker([userCoords.lat, userCoords.lng], { icon: userIcon })
+        .addTo(map)
+        .bindPopup('Você está aqui');
+    }
+    if (!busMarkerRef.current) {
+      map.setView([userCoords.lat, userCoords.lng], 15, { animate: true });
+    }
+  }, [userCoords, mapReady]);
 
   // Dispara busca toda vez que o mapa estiver pronto OU quando refreshKey mudar
   useEffect(() => {
@@ -220,6 +293,29 @@ const MiniMap: React.FC<MiniMapProps> = ({
           <img src="/fechar.png" alt="Fechar" style={{ width: 18, height: 18, objectFit: 'contain', opacity: 0.6 }} />
         </button>
       </div>
+
+      {!stopConhecido && !avisoFechado && (
+        <div className="flex items-center gap-2 px-4 py-2.5 border-t border-yellow-400/20 bg-yellow-400/10">
+          <p className={`flex-1 text-[10px] font-bold leading-relaxed ${theme.subtext}`}>
+            O ponto {stopId} ainda não está cadastrado no app, então o mapa
+            está centrado na sua localização. Quer ajudar a cadastrar?
+          </p>
+          <SugerirPonto
+            theme={theme}
+            lightTheme={lightTheme}
+            numeroInicial={stopId}
+            gpsInicial={userCoords}
+            compacto
+          />
+          <button
+            onClick={fecharAviso}
+            className="p-1 active:scale-95 transition-transform shrink-0"
+            aria-label="Fechar aviso de ponto não cadastrado"
+          >
+            <img src="/fechar.png" alt="Fechar" style={{ width: 14, height: 14, objectFit: 'contain', opacity: 0.6 }} />
+          </button>
+        </div>
+      )}
 
       <div style={{ position: 'relative' }}>
         <div ref={mapDivRef} style={{ height: 200, width: '100%' }} />
