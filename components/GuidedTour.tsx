@@ -255,14 +255,14 @@ const GuidedTour: React.FC<GuidedTourProps> = ({
           {TOUR_STEPS.map((s, i) => (
             <div
               key={s.id}
-              className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? 'w-6 bg-yellow-400' : 'w-1.5 bg-white/20'}`}
+              className={`h-1.5 rounded-full transition-all duration-300 ${i === step ? 'w-6 bg-yellow-400' : `w-1.5 ${lightTheme ? 'bg-gray-300' : 'bg-white/20'}`}`}
             />
           ))}
         </div>
 
         <div className="text-center space-y-3">
           <img src={current.icon} alt="" className="mx-auto" style={{ width: 56, height: 56, objectFit: 'contain' }} />
-          <p className="font-black text-lg uppercase tracking-tight text-white leading-tight">
+          <p className={`font-black text-lg uppercase tracking-tight leading-tight ${theme.text}`}>
             {current.title}
           </p>
           <p className={`text-sm ${theme.subtext} leading-relaxed`}>{current.desc}</p>
