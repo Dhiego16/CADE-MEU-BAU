@@ -25,8 +25,17 @@ type EstadoGps =
  * placa + localização do aparelho, sem exigir conta. A sugestão vai
  * para a fila de moderação no Worker (ver utils/sugerirPonto.ts).
  */
-const SugerirPonto: React.FC<{ theme: ThemeTokens; lightTheme: boolean }> = ({
-  theme, lightTheme,
+const SugerirPonto: React.FC<{
+  theme: ThemeTokens;
+  lightTheme: boolean;
+  /** Número já pesquisado (ponto não cadastrado no ao vivo): entra preenchido. */
+  numeroInicial?: string;
+  /** GPS já capturado (localização atual): entra como localização da sugestão. */
+  gpsInicial?: { lat: number; lng: number } | null;
+  /** Botão pequeno, para usar dentro do aviso do mapa ao vivo. */
+  compacto?: boolean;
+}> = ({
+  theme, lightTheme, numeroInicial, gpsInicial, compacto,
 }) => {
   const [aberto, setAberto] = useState(false);
   const [numero, setNumero] = useState('');
@@ -65,7 +74,12 @@ const SugerirPonto: React.FC<{ theme: ThemeTokens; lightTheme: boolean }> = ({
     abertoRef.current = true;
     setAberto(true);
     setErroEnvio(null);
-    capturarGps();
+    if (numeroInicial) setNumero(numeroInicial.replace(/\D/g, '').slice(0, 5));
+    if (gpsInicial) {
+      setGps({ tipo: 'ok', lat: gpsInicial.lat, lng: gpsInicial.lng });
+    } else {
+      capturarGps();
+    }
   };
 
   const fechar = useCallback(() => {
@@ -113,6 +127,14 @@ const SugerirPonto: React.FC<{ theme: ThemeTokens; lightTheme: boolean }> = ({
 
   return (
     <>
+      {compacto ? (
+        <button
+          onClick={abrir}
+          className="shrink-0 bg-yellow-400 text-black rounded-full px-3 py-1.5 text-[9px] font-black uppercase tracking-widest active:scale-95 transition-transform"
+        >
+          Sugerir este ponto
+        </button>
+      ) : (
       <button
         onClick={abrir}
         className={`w-full ${theme.card} border border-dashed rounded-2xl px-4 py-4 flex items-center gap-3 active:scale-95 transition-all hover:border-yellow-400/50`}
@@ -130,6 +152,7 @@ const SugerirPonto: React.FC<{ theme: ThemeTokens; lightTheme: boolean }> = ({
         </div>
         <span className="text-yellow-400 font-black text-lg shrink-0">›</span>
       </button>
+      )}
 
       {aberto && (
         <div
