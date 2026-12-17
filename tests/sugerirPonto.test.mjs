@@ -104,22 +104,14 @@ test('Worker repete a validação: número, bbox e referência hostil', () => {
   assert.equal(validarSugestaoPonto({ numero: '99999', lat: 'x', lng: COORDS_OK.lng }).ok, false);
 });
 
-test('Worker: CORS só das origens do app', () => {
-  assert.equal(origemPermitidaSugestao('https://cademeubau.vercel.app'), true);
+test('Worker: CORS liberado no /sugerir-ponto (proteção é validação + limite + moderação)', () => {
+  // Qualquer origem de navegador passa, inclusive "null" (iframe sandbox
+  // do Admin no iPhone) e ausência de origem. Quem barra spam é a
+  // validação de número/bbox, o limite de 5/h por IP e a moderação manual.
   assert.equal(origemPermitidaSugestao('https://cademeubau.com.br'), true);
-  assert.equal(origemPermitidaSugestao('https://www.cademeubau.com.br'), true);
-  assert.equal(origemPermitidaSugestao('https://localhost'), true);
-  assert.equal(origemPermitidaSugestao('capacitor://localhost'), true);
-  assert.equal(origemPermitidaSugestao('http://localhost:5173'), true);
-  // Admin (espaço do Muse): muse.ai e subdomínios, só nesta rota.
   assert.equal(origemPermitidaSugestao('https://muse.ai'), true);
-  assert.equal(origemPermitidaSugestao('https://espacos.muse.ai'), true);
-  assert.equal(origemPermitidaSugestao('https://muse.ai.evil.com'), false);
-  assert.equal(origemPermitidaSugestao('https://evil-muse.ai'), false);
-  assert.equal(origemPermitidaSugestao('http://muse.ai'), false);
-  assert.equal(origemPermitidaSugestao('https://site-qualquer.com'), false);
-  assert.equal(origemPermitidaSugestao('https://cademeubau.com.br.evil.com'), false);
-  assert.equal(origemPermitidaSugestao('https://evil-cademeubau.com.br'), false);
-  assert.equal(origemPermitidaSugestao(null), false);
-  assert.equal(origemPermitidaSugestao(''), false);
+  assert.equal(origemPermitidaSugestao('https://site-qualquer.com'), true);
+  assert.equal(origemPermitidaSugestao('null'), true);
+  assert.equal(origemPermitidaSugestao(null), true);
+  assert.equal(origemPermitidaSugestao(''), true);
 });
