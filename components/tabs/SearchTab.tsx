@@ -25,6 +25,8 @@ interface MiniMapConfig {
   stopLat: number;
   stopLng: number;
   stopNome: string;
+  stopId?: string;
+  stopConhecido?: boolean;
   destination: string;
 }
 
@@ -61,7 +63,7 @@ interface SearchTabProps {
   theme: ThemeTokens;
   cardProps: Omit<BusLineCardProps, 'line' | 'staggerIndex'>;
   parseTime: (t?: string) => number;
-  getStopCoords: (id: string) => { lat: number; lng: number; nome: string; id: string };
+  getStopCoords: (id: string) => { lat: number; lng: number; nome: string; id: string; conhecido?: boolean };
   selectedStop: { id: string; nome: string } | null;
   nearbyStops: NearbyStop[];
   locationStatus: 'idle' | 'loading' | 'granted' | 'denied' | 'unavailable';
@@ -467,6 +469,8 @@ const SearchTab: React.FC<SearchTabProps> = ({
                         stopLat: stopCoords.lat,
                         stopLng: stopCoords.lng,
                         stopNome: selectedStop?.nome ?? stopCoords.nome ?? `Ponto ${sId}`,
+                        stopId: sId,
+                        stopConhecido: stopCoords.conhecido !== false,
                         destination: line.destination,
                       });
                     }}
@@ -484,6 +488,8 @@ const SearchTab: React.FC<SearchTabProps> = ({
                     stopLat={activeMiniMap.stopLat}
                     stopLng={activeMiniMap.stopLng}
                     stopNome={activeMiniMap.stopNome}
+                    stopId={activeMiniMap.stopId}
+                    stopConhecido={activeMiniMap.stopConhecido}
                     lineNumber={activeMiniMap.lineNumber}
                     destination={activeMiniMap.destination}
                     refreshKey={miniMapRefreshKey}
