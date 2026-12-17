@@ -26,7 +26,7 @@ export const ICONS = {
 
   // Mapa / Realtime
   pontoMapa:   '/ponto.png',
-  onibusLive:  '/onibus_realtime.png',
+  onibusLive:  '/onibus.svg',
 
   // Logo / App
   logo:        '/logo.png',
