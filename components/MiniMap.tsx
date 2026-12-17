@@ -3,6 +3,7 @@ import { ThemeTokens, LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
 import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { escapeHtml } from '../utils/escapeHtml';
+import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
 
 const normDestino = (s: string): string =>
   s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '').trim();
@@ -40,6 +41,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
   const isMountedRef = useRef(true);
 
   const [mapReady, setMapReady] = useState(false);
+  const { estadoSkeleton, ligarTiles } = useMapSkeleton();
   const [busFound, setBusFound] = useState<boolean | null>(null);
   const [fetching, setFetching] = useState(false);
 
@@ -150,7 +152,9 @@ const MiniMap: React.FC<MiniMapProps> = ({
         attributionControl: false,
       } as object);
 
-      L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map);
+      const camadaTiles = L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS);
+      ligarTiles(camadaTiles);
+      camadaTiles.addTo(map);
 
       const stopIcon = L.icon({
         iconUrl: '/ponto.png',
@@ -219,17 +223,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
 
       <div style={{ position: 'relative' }}>
         <div ref={mapDivRef} style={{ height: 200, width: '100%' }} />
-        {!mapReady && (
-          <div
-            className="absolute inset-0 flex items-center justify-center gap-2"
-            style={{ background: lightTheme ? '#eff6ff' : '#0f172a' }}
-          >
-            <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
-            <span className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext}`}>
-              Carregando...
-            </span>
-          </div>
-        )}
+        <MapSkeleton estado={estadoSkeleton} light={lightTheme} compacto />
       </div>
     </div>
   );
