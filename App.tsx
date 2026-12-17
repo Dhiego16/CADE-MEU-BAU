@@ -44,6 +44,7 @@ import PopupHost from './components/PopupHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
 import { camposBuscaVazios } from './utils/limparBusca';
+import { decidirAtualizacaoNaVolta } from './utils/voltaAoApp';
 import {
   chooseFavoriteHintLine,
   localDateKey,
@@ -584,6 +585,49 @@ const App: React.FC = () => {
   useEffect(() => { handleSearchRef.current = handleSearch; }, [handleSearch]);
   useEffect(() => { loadFavoritesRef.current = loadFavoritesWithCurrentFavs; }, [loadFavoritesWithCurrentFavs]);
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+
+  // ── Voltar ao app atualiza na hora ─────────────────────────────────────
+  // Deixou em segundo plano e voltou: a aba ativa refaz a consulta já,
+  // sem esperar o ciclo de 20s nem puxar para atualizar. Silencioso:
+  // os dados atuais ficam na tela até os novos chegarem (handleSearch e
+  // loadFavoritesSchedules só mostram skeleton com a tela vazia).
+  // SitPass tem cooldown maior (portal); eventos duplicados da volta
+  // (visibilitychange + pageshow + focus) contam uma vez só.
+  const voltaRef = useRef({ ultimoDisparoEm: null as number | null, sitpassEm: Date.now() });
+  const estadoVoltaRef = useRef({ pullBlocked, busLines, favoriteBusLines, stopId, errorMsg, favorites, sitpass, searchUpdatedAt, favsUpdatedAt, isLoading, isFavoritesLoading });
+  estadoVoltaRef.current = { pullBlocked, busLines, favoriteBusLines, stopId, errorMsg, favorites, sitpass, searchUpdatedAt, favsUpdatedAt, isLoading, isFavoritesLoading };
+  useEffect(() => {
+    const aoVoltar = () => {
+      if (document.visibilityState !== 'visible') return;
+      const e = estadoVoltaRef.current;
+      const aba = activeTabRef.current;
+      const acao = decidirAtualizacaoNaVolta({
+        aba,
+        bloqueado: e.pullBlocked,
+        ocupado: aba === 'search' ? e.isLoading : aba === 'favs' ? e.isFavoritesLoading : e.sitpass.favoritoLoading,
+        temBusca: !!e.stopId.trim() && (e.busLines.length > 0 || !!e.errorMsg),
+        temFavoritos: e.favorites.length > 0 && e.favoriteBusLines.length > 0,
+        sitpassConectado: e.sitpass.conectado,
+        agora: Date.now(),
+        atualizadoEm: { busca: e.searchUpdatedAt, favoritos: e.favsUpdatedAt, sitpass: voltaRef.current.sitpassEm },
+        ultimoDisparoEm: voltaRef.current.ultimoDisparoEm,
+      });
+      if (!acao) return;
+      voltaRef.current.ultimoDisparoEm = Date.now();
+      if (acao === 'busca') { markSearchSource('refresh'); handleSearchRef.current(); }
+      else if (acao === 'favoritos') loadFavoritesRef.current();
+      else { voltaRef.current.sitpassEm = Date.now(); void e.sitpass.atualizarFavorito(); }
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('pageshow', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar);
+      window.removeEventListener('pageshow', aoVoltar);
+      window.removeEventListener('focus', aoVoltar);
+    };
+  }, []);
+
 
   useEffect(() => {
     const shouldRun =
