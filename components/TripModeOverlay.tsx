@@ -234,7 +234,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
         moveBusMarker(trackedPos);
       } else {
         const busIcon = L.divIcon({
-          html: '<div class="trip-bus"><span class="trip-bus-ring"></span><img src="/onibus_realtime.png" alt="" /></div>',
+          html: '<div class="trip-bus"><span class="trip-bus-ring"></span><img src="/onibus.svg" alt="" /></div>',
           className: '',
           iconSize: [40, 40],
           iconAnchor: [20, 38],
