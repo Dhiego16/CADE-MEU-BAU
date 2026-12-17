@@ -64,6 +64,8 @@ interface MiniMapConfig {
   stopLat: number;
   stopLng: number;
   stopNome: string;
+  stopId?: string;
+  stopConhecido?: boolean;
   destination: string;
 }
 
@@ -373,13 +375,13 @@ const App: React.FC = () => {
   const getStopCoords = useCallback((stopSource: string) => {
     const normalizedId = stopSource.padStart(5, '0');
     const fromRef = pontosDataRef.current.find(p => p.id === normalizedId);
-    if (fromRef) return fromRef;
+    if (fromRef) return { ...fromRef, conhecido: true };
     const fromJson = (PONTOS_DATA as Array<{ id: string; lat: number; lng: number; nome: string }>)
       .find(p => p.id === normalizedId);
-    if (fromJson) return { ...fromJson, marker: null as unknown as LeafletMarker };
+    if (fromJson) return { ...fromJson, conhecido: true, marker: null as unknown as LeafletMarker };
     const fromExtra = findExtraStop(normalizedId);
-    if (fromExtra) return { ...fromExtra, marker: null as unknown as LeafletMarker };
-    return { lat: -16.7200, lng: -49.0900, nome: `Ponto ${stopSource}`, id: stopSource, marker: null as unknown as LeafletMarker };
+    if (fromExtra) return { ...fromExtra, conhecido: true, marker: null as unknown as LeafletMarker };
+    return { lat: -16.7200, lng: -49.0900, nome: `Ponto ${stopSource}`, id: stopSource, conhecido: false, marker: null as unknown as LeafletMarker };
   }, []);
 
   const routineTracking = useRoutineTracking(routinesHook.activeRoutine, performSearch, getStopCoords);
