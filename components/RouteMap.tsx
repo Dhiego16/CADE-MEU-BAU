@@ -5,6 +5,7 @@ import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { escapeHtml } from '../utils/escapeHtml';
 import { trajetoMapa, type OpcaoRota, type PontoTrajeto } from '../utils/planejador';
 import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
+import { estiloContornoRota, estiloRotaAPe, estiloRotaOnibus } from '../utils/rotaVisual';
 
 export interface RouteMapProps {
   opcao: OpcaoRota;
@@ -55,11 +56,16 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
     limparCamadas();
     const { pontos, pernas } = trajetoMapa(opcao, userLoc);
 
-    // Trechos: ônibus em amarelo cheio, a pé em azul tracejado.
+    // Trechos com contorno claro por baixo: ônibus em amarelo cheio, a pé
+    // em azul tracejado (mesmo visual da rota do Modo Viagem).
     for (const perna of pernas) {
-      const linha = L.polyline([perna.de, perna.para], perna.tipo === 'ape'
-        ? { color: '#3b82f6', weight: 3, opacity: 0.85, dashArray: '6, 6' }
-        : { color: '#fbbf24', weight: 4, opacity: 0.9 });
+      const tracejada = perna.tipo === 'ape';
+      const contorno = L.polyline([perna.de, perna.para], estiloContornoRota(tracejada));
+      contorno.addTo(map);
+      camadasRef.current.push(contorno);
+      const linha = L.polyline([perna.de, perna.para], tracejada
+        ? estiloRotaAPe(true)
+        : estiloRotaOnibus());
       linha.addTo(map);
       camadasRef.current.push(linha);
     }
