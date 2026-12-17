@@ -8,6 +8,7 @@ import { LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
 import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { TargetIcon } from './icons';
+import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
 
 interface TripModeOverlayProps {
   tripTarget: TripTarget;
@@ -109,6 +110,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   const followingRef = useRef(true);
 
   const [mapReady, setMapReady] = useState(false);
+  const { estadoSkeleton, ligarTiles } = useMapSkeleton();
   const [following, setFollowing] = useState(true);
   const [busInfo, setBusInfo] = useState<BusInfo>({ status: 'searching', distM: null, updatedAt: null });
 
@@ -291,7 +293,9 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
         attributionControl: false,
       } as object);
 
-      L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map);
+      const camadaTiles = L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS);
+      ligarTiles(camadaTiles);
+      camadaTiles.addTo(map);
 
       const stopIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [32, 32], iconAnchor: [16, 32] });
       stopMarkerRef.current = L.marker([tripTarget.stopLat, tripTarget.stopLng], { icon: stopIcon })
@@ -438,6 +442,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
       {/* ── Mapa ─────────────────────────────────────────────────────────── */}
       <div style={{ flex: '1', position: 'relative', minHeight: 0 }}>
         <div ref={mapDivRef} style={{ width: '100%', height: '100%' }} />
+        <MapSkeleton estado={estadoSkeleton} light={false} />
 
         {/* Status badge */}
         <div
