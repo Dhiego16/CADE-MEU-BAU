@@ -79,11 +79,15 @@ test('credenciais do portal: chave errada não abre', async () => {
 
 test('Worker só aceita chamadas das origens do app', () => {
   assert.equal(origemPermitida('https://cademeubau.vercel.app'), true);
+  assert.equal(origemPermitida('https://cademeubau.com.br'), true);
+  assert.equal(origemPermitida('https://www.cademeubau.com.br'), true);
   assert.equal(origemPermitida('https://localhost'), true); // Capacitor Android
   assert.equal(origemPermitida('capacitor://localhost'), true); // Capacitor iOS
   assert.equal(origemPermitida('http://localhost:5173'), true); // dev local
   assert.equal(origemPermitida('https://site-qualquer.com'), false);
   assert.equal(origemPermitida('https://cademeubau.vercel.app.evil.com'), false);
+  assert.equal(origemPermitida('https://cademeubau.com.br.evil.com'), false);
+  assert.equal(origemPermitida('https://evil-cademeubau.com.br'), false);
   assert.equal(origemPermitida(null), false);
   assert.equal(origemPermitida(undefined), false);
 });

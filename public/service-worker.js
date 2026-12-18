@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v10';
+const CACHE_VERSION = 'v12';
 const CACHE_NAME = `cade-meu-bau-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -20,7 +20,7 @@ const isApiRequest = (url) => API_PATTERNS.some(p => url.includes(p));
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(STATIC_ASSETS.map(url => cache.add(url).catch(() => {})))
+      Promise.allSettled(STATIC_ASSETS.map(url => cache.add(new Request(url, { cache: 'reload' })).catch(() => {})))
     ).then(() => self.skipWaiting())
   );
 });
@@ -53,6 +53,13 @@ const isCloudRequest = (rawUrl) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   if (isCloudRequest(event.request.url)) return;
+  // Tiles do mapa: NÃO interceptar. O proxy /api/tiles manda cache de
+  // 7 dias e o cache HTTP do navegador precisa agir; se caísse no
+  // tratamento de API abaixo (cache: 'no-store'), cada pan/zoom
+  // refaria a requisição e anularia o cache dos tiles.
+  try {
+    if (new URL(event.request.url).pathname === '/api/tiles') return;
+  } catch { /* URL inválida: segue o fluxo normal */ }
 
   const url = event.request.url;
 
@@ -70,7 +77,7 @@ self.addEventListener('fetch', (event) => {
   const isNavigate = event.request.mode === 'navigate';
   const isAsset = url.match(/\.(js|css|png|jpg|svg|ico|woff2?)(\?|$)/);
 
-  if (isAsset) {
+  if (isAsset && new URL(url).origin === self.location.origin) {
     event.respondWith(
       caches.match(event.request).then(cached => {
         const fetchPromise = fetch(event.request).then(res => {
@@ -87,11 +94,19 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, isNavigate ? { cache: 'no-cache' } : undefined)
       .then(res => {
         if (res && res.status === 200 && !isNavigate) {
           const resClone = res.clone();
           caches.open(CACHE_NAME).then(c => c.put(event.request, resClone));
+        }
+        // Mantém a cópia offline do app sempre na versão mais recente vista:
+        // sem isso, o /index.html do precache envelhece a cada deploy e uma
+        // queda de rede pode ressuscitar HTML/CSP antigos.
+        if (res && res.status === 200 && isNavigate
+            && new URL(url).pathname !== '/sobre') {
+          const resClone = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put('/index.html', resClone));
         }
         return res;
       })

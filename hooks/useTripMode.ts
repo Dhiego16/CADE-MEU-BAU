@@ -1,6 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { BusLine } from '../types';
 import { haptic } from '../utils';
+import {
+  deveRecalcularRota, parseRespostaRota, rotaRetaFallback, urlRotaAPe,
+  type Posicao, type RotaAPe,
+} from '../utils/rotaAPe';
 
 export interface TripTarget {
   stopId: string;
@@ -19,11 +23,8 @@ export interface UserLocation {
   accuracy: number;
 }
 
-export interface RouteInfo {
-  distanceM: number;
-  walkingMinutes: number;
-  coordinates: [number, number][]; // [lng, lat] pairs para Leaflet
-}
+/** Trajeto a pé até o ponto (ver utils/rotaAPe.ts). */
+export type RouteInfo = RotaAPe;
 
 export interface UseTripModeReturn {
   tripTarget: TripTarget | null;
@@ -55,28 +56,19 @@ const calcDistM = (lat1: number, lng1: number, lat2: number, lng2: number): numb
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
-async function fetchRoute(userLat: number, userLng: number, stopLat: number, stopLng: number): Promise<RouteInfo | null> {
+async function fetchRoute(de: Posicao, ate: Posicao): Promise<RouteInfo> {
   try {
-    const res = await fetch(
-      `/api/route?startLng=${userLng}&startLat=${userLat}&endLng=${stopLng}&endLat=${stopLat}`
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-
-    const feature = data.features?.[0];
-    if (!feature) return null;
-
-    const distanceM = feature.properties.summary.distance;
-    const walkingMinutes = Math.max(1, Math.round(distanceM / 80));
-    const coordinates = feature.geometry.coordinates as [number, number][];
-
-    return { distanceM, walkingMinutes, coordinates };
+    const res = await fetch(urlRotaAPe(de, ate));
+    if (res.ok) {
+      const rota = parseRespostaRota(await res.json());
+      if (rota) return rota;
+    }
   } catch {
-    // Fallback para linha reta
-    const distanceM = calcDistM(userLat, userLng, stopLat, stopLng);
-    const walkingMinutes = Math.max(1, Math.round(distanceM / 80));
-    return { distanceM, walkingMinutes, coordinates: [[userLng, userLat], [stopLng, stopLat]] };
+    // Sem rede ou serviço fora do ar: cai para a linha reta abaixo.
   }
+  // Fallback honesto: linha reta marcada como aproximada (guia, não trajeto).
+  // Antes, resposta de erro da API devolvia null e nenhuma linha era desenhada.
+  return rotaRetaFallback(de, ate);
 }
 
 export function useTripMode(onSendNotification?: (title: string, body: string) => void): UseTripModeReturn {
@@ -89,7 +81,7 @@ export function useTripMode(onSendNotification?: (title: string, body: string) =
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const watchIdRef = useRef<number | null>(null);
   const notifiedRef = useRef<Set<string>>(new Set());
-  const routeFetchTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const ultimaBuscaRotaRef = useRef<Posicao | null>(null);
   const tripTargetRef = useRef<TripTarget | null>(null);
   const secondsRemainingRef = useRef<number | null>(null);
 
@@ -102,7 +94,7 @@ export function useTripMode(onSendNotification?: (title: string, body: string) =
 
   const clearWatcher = useCallback(() => {
     if (watchIdRef.current !== null) { navigator.geolocation.clearWatch(watchIdRef.current); watchIdRef.current = null; }
-    if (routeFetchTimerRef.current) { clearInterval(routeFetchTimerRef.current); routeFetchTimerRef.current = null; }
+    ultimaBuscaRotaRef.current = null;
   }, []);
 
   const startCountdown = useCallback((minutes: number) => {
@@ -119,11 +111,20 @@ export function useTripMode(onSendNotification?: (title: string, body: string) =
   const startGPS = useCallback((target: TripTarget) => {
     if (!navigator.geolocation) return;
     setLocationStatus('loading');
+    ultimaBuscaRotaRef.current = null;
 
-    // Busca rota inicial e depois a cada 30s
-    const doFetchRoute = async (lat: number, lng: number) => {
-      const route = await fetchRoute(lat, lng, target.stopLat, target.stopLng);
-      setRouteInfo(route);
+    const destino: Posicao = { lat: target.stopLat, lng: target.stopLng };
+
+    // Busca o trajeto a pé uma vez e só recalcula quando o usuário anda
+    // uma distância relevante (>50 m) — respeita a política do serviço de
+    // roteamento e não redesenha a linha a cada leitura do GPS.
+    const buscarRotaSePreciso = (pos: Posicao) => {
+      if (!deveRecalcularRota(ultimaBuscaRotaRef.current, pos)) return;
+      ultimaBuscaRotaRef.current = pos;
+      fetchRoute(pos, destino).then((rota) => {
+        // Ignora resposta velha se a viagem trocou/cancelou no meio.
+        if (tripTargetRef.current?.stopId === target.stopId) setRouteInfo(rota);
+      });
     };
 
     watchIdRef.current = navigator.geolocation.watchPosition(
@@ -131,21 +132,11 @@ export function useTripMode(onSendNotification?: (title: string, body: string) =
         const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
         setLocationStatus('granted');
         setUserLocation(loc);
+        buscarRotaSePreciso(loc);
       },
       () => setLocationStatus('denied'),
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
-
-    // Busca rota a cada 30s
-    navigator.geolocation.getCurrentPosition(pos => {
-      doFetchRoute(pos.coords.latitude, pos.coords.longitude);
-    });
-
-    routeFetchTimerRef.current = setInterval(() => {
-      navigator.geolocation.getCurrentPosition(pos => {
-        doFetchRoute(pos.coords.latitude, pos.coords.longitude);
-      });
-    }, 30000);
   }, []);
 
   const startTrip = useCallback((

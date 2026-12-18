@@ -4,26 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Cadê meu Baú? — Ônibus em tempo real em Goiânia</title>
-  <meta name="description" content="Veja quando o seu ônibus chega em Goiânia e região: tempo real, mapa ao vivo, alertas, lotação e saldo do SitPass. Grátis, sem anúncios e sem precisar de cadastro." />
-  <link rel="canonical" href="https://cademeubau.vercel.app/sobre" />
+  <meta name="description" content="Veja quando o seu ônibus chega em Goiânia, Senador Canedo e região: tempo real, mapa ao vivo, alertas, lotação e saldo do SitPass. Grátis, sem anúncios e sem precisar de cadastro." />
+  <link rel="canonical" href="https://cademeubau.com.br/sobre" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Cadê meu Baú?" />
   <meta property="og:title" content="Cadê meu Baú? — Ônibus em tempo real em Goiânia" />
   <meta property="og:description" content="Veja quando o seu ônibus chega: tempo real, mapa ao vivo, alertas e lotação. Grátis, sem anúncios e sem cadastro." />
-  <meta property="og:image" content="https://cademeubau.vercel.app/logo.png" />
-  <meta property="og:image:type" content="image/png" />
-  <meta property="og:image:width" content="512" />
-  <meta property="og:image:height" content="512" />
-  <meta property="og:image:alt" content="Logo do Cadê meu Baú?" />
-  <meta property="og:url" content="https://cademeubau.vercel.app/sobre" />
+  <meta property="og:image" content="https://cademeubau.com.br/og-compartilhar.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Cadê meu Baú? — ônibus em tempo real em Goiânia" />
+  <meta property="og:url" content="https://cademeubau.com.br/sobre" />
   <meta property="og:locale" content="pt_BR" />
-  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Cadê meu Baú? — Ônibus em tempo real em Goiânia" />
   <meta name="twitter:description" content="Veja quando o seu ônibus chega: tempo real, mapa ao vivo, alertas e lotação. Grátis e sem anúncios." />
-  <meta name="twitter:image" content="https://cademeubau.vercel.app/logo.png" />
+  <meta name="twitter:image" content="https://cademeubau.com.br/og-compartilhar.jpg" />
 
-  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
   <link rel="apple-touch-icon" href="/logo.png" />
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#0a0a0c" />
@@ -37,7 +40,7 @@
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "Cadê meu Baú?",
-    "url": "https://cademeubau.vercel.app",
+    "url": "https://cademeubau.com.br",
     "applicationCategory": "TravelApplication",
     "operatingSystem": "Android, iOS (PWA)",
     "inLanguage": "pt-BR",
@@ -132,6 +135,7 @@
     .btn-g { color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); }
     .btn-g:hover { background: rgba(255,255,255,0.14); transform: translateY(-2px); }
     .btn-sm { padding: 11px 20px; font-size: 13px; }
+    .btn .btn-logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }
 
     /* ───────── HERO ───────── */
     .hero { position: relative; padding: calc(120px + var(--safe-top)) 20px 70px; max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; align-items: center; }
@@ -148,58 +152,17 @@
     .trust { display: flex; gap: 18px 26px; flex-wrap: wrap; margin-top: 30px; color: var(--muted); font-size: 14px; font-weight: 500; }
     .trust span::before { content: '✓'; color: var(--y); font-weight: 700; margin-right: 8px; }
 
-    /* Celulares do mockup */
+    /* Celulares com capturas reais do app */
     .phones { position: relative; height: 560px; display: flex; justify-content: center; }
     .phone {
-      position: absolute; width: 262px; border-radius: 40px; padding: 14px; overflow: hidden;
+      position: absolute; width: 262px; border-radius: 40px; padding: 10px; overflow: hidden;
       background: linear-gradient(160deg, rgba(20,20,26,0.92), rgba(10,10,14,0.96));
       border: 1px solid rgba(255,255,255,0.14);
       box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 40px 90px rgba(0,0,0,0.65);
     }
     .phone.p1 { left: 50%; top: 0; transform: translateX(-84%) rotate(-3deg); z-index: 2; }
     .phone.p2 { left: 50%; top: 56px; transform: translateX(-4%) rotate(3deg); width: 240px; }
-    .p-top { display: flex; align-items: center; justify-content: space-between; margin: 6px 4px 12px; }
-    .p-logo { font-family: 'Bebas Neue', sans-serif; color: var(--y); font-size: 16px; letter-spacing: .04em; font-style: italic; }
-    .p-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: var(--y2); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); padding: 5px 10px; border-radius: 999px; }
-    .p-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 22px; padding: 12px; margin-bottom: 8px; }
-    .p-line { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-    .p-num { font-family: 'Bebas Neue', sans-serif; font-size: 30px; color: var(--y); width: 48px; text-align: center; line-height: 1; }
-    .p-line small { display: block; font-size: 8px; font-weight: 700; color: var(--muted2); text-transform: uppercase; letter-spacing: .14em; }
-    .p-line strong { display: block; font-size: 11px; text-transform: uppercase; line-height: 1.2; }
-    .p-line em { font-style: normal; font-size: 8px; font-weight: 700; color: var(--green); text-transform: uppercase; display: flex; align-items: center; gap: 4px; margin-top: 2px; }
-    .p-line em .dot { width: 5px; height: 5px; }
-    .p-times { display: flex; gap: 6px; }
-    .p-t { flex: 1; border-radius: 14px; padding: 8px 6px; text-align: center; }
-    .p-t.g { background: #15803d; }
-    .p-t.a { background: #92400e; }
-    .p-t small { display: block; font-size: 7px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
-    .p-t b { display: block; font-family: 'Bebas Neue', sans-serif; font-size: 26px; line-height: 1.05; font-weight: 400; }
-    .p-note { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; margin-top: 8px; text-align: center; color: var(--y2); }
-    .p-note.c { color: var(--y); margin-top: 4px; }
-    .p-sug { display: flex; align-items: center; gap: 10px; border-color: rgba(251,191,36,0.35); }
-    .p-sug .ic { width: 34px; height: 34px; border-radius: 12px; background: rgba(251,191,36,0.15); display: grid; place-items: center; font-size: 16px; flex: none; }
-    .p-sug small { display: block; font-size: 7px; font-weight: 700; color: var(--y); text-transform: uppercase; letter-spacing: .14em; }
-    .p-sug strong { font-size: 10px; display: block; }
-    .p-sug .eta { margin-left: auto; text-align: right; font-family: 'Bebas Neue', sans-serif; color: var(--y); font-size: 20px; line-height: 1; }
-    .p-tabs { display: flex; margin-top: 10px; padding: 5px; border-radius: 999px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); }
-    .p-tab { flex: 1; text-align: center; padding: 6px 0 5px; border-radius: 999px; font-size: 7px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-    .p-tab img { width: 17px; height: 17px; margin: 0 auto 2px; }
-    .p-tab.on { background: rgba(251,191,36,0.20); border: 1px solid rgba(251,191,36,0.35); color: var(--y2); }
-
-    .map { border-radius: 26px; overflow: hidden; position: relative; height: 250px; background: #1a1f2b; }
-    .map svg { width: 100%; height: 100%; display: block; }
-    .map .chip { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); white-space: nowrap; font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; color: var(--y); background: rgba(0,0,0,0.72); border: 1px solid rgba(251,191,36,0.35); padding: 6px 10px; border-radius: 999px; }
-    .map .pin { position: absolute; width: 28px; height: 28px; }
-    .t-panel { display: flex; align-items: center; gap: 10px; padding: 12px 4px 4px; }
-    .t-ring { position: relative; width: 66px; height: 66px; flex: none; }
-    .t-ring svg { transform: rotate(-90deg); }
-    .t-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 19px; color: #f87171; }
-    .t-info small { display: block; font-size: 7px; font-weight: 700; color: var(--muted2); text-transform: uppercase; letter-spacing: .14em; }
-    .t-info strong { font-size: 11px; text-transform: uppercase; display: block; line-height: 1.2; }
-    .t-info .m { display: flex; gap: 5px; margin-top: 6px; }
-    .t-info .m span { font-size: 8px; font-weight: 700; padding: 5px 7px; border-radius: 9px; }
-    .m .w { background: rgba(248,113,113,0.14); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
-    .m .b { background: rgba(251,191,36,0.12); color: var(--y); border: 1px solid rgba(251,191,36,0.3); }
+    .phone img { display: block; width: 100%; height: auto; border-radius: 31px; }
 
     /* ───────── TICKER ───────── */
     .ticker { overflow: hidden; border-block: 1px solid var(--line); background: rgba(255,255,255,0.02); padding: 14px 0; }
@@ -229,12 +192,6 @@
     .ic img { width: 27px; height: 27px; object-fit: contain; }
     .ic svg { width: 27px; height: 27px; }
     .btn img, .btn svg { width: 20px; height: 20px; flex: none; }
-    .p-note svg { width: 11px; height: 11px; vertical-align: -1px; }
-    .p-note img { width: 11px; height: 11px; vertical-align: -1px; object-fit: contain; }
-    .p-sug .ic svg { width: 18px; height: 18px; }
-    .p-sug .ic img { width: 18px; height: 18px; object-fit: contain; }
-    .map .chip { display: inline-flex; align-items: center; gap: 5px; }
-    .map .chip img { width: 12px; height: 12px; }
     .step h3 svg { display: inline-block; width: 16px; height: 16px; vertical-align: -2px; }
     .f-note svg { width: 12px; height: 12px; vertical-align: -1px; }
     .card h3 { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 27px; letter-spacing: .03em; line-height: 1.05; margin-bottom: 8px; }
@@ -244,7 +201,7 @@
     .card.hero-card .txt { flex: 1; }
     .card.hero-card h3 { font-size: 38px; }
     .mini-map { width: 240px; flex: none; border-radius: 22px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); position: relative; }
-    .mini-map svg { display: block; width: 100%; height: auto; }
+    .mini-map img { display: block; width: 100%; height: 320px; object-fit: cover; object-position: center 42%; }
 
     /* Como usar */
     .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; counter-reset: s; }
@@ -291,6 +248,7 @@
     #pwaBanner .t { flex: 1; min-width: 0; }
     #pwaBanner .t b { display: block; font-size: 14px; }
     #pwaBanner .t span { font-size: 12px; color: var(--muted); }
+    #pwaInstallBtn { flex: none; white-space: nowrap; }
     #pwaDismissBtn { background: none; border: 0; color: var(--muted); font-size: 24px; line-height: 1; cursor: pointer; padding: 6px 8px; border-radius: 10px; }
 
     /* Passos de instalação (iPhone / sem prompt nativo) */
@@ -347,6 +305,16 @@
       .mini-map { width: 100%; }
       .steps { grid-template-columns: 1fr; }
       .btn { width: 100%; max-width: 340px; }
+      #pwaBanner {
+        display: grid; grid-template-columns: 44px minmax(0, 1fr) auto;
+        grid-template-areas: "logo texto fechar" "botao botao botao";
+        gap: 12px; padding: 14px; align-items: center;
+      }
+      #pwaBanner img { grid-area: logo; }
+      #pwaBanner .t { grid-area: texto; }
+      #pwaBanner .t span { line-height: 1.35; }
+      #pwaDismissBtn { grid-area: fechar; align-self: start; }
+      #pwaInstallBtn { grid-area: botao; width: 100%; max-width: none; }
     }
     @media (max-width: 380px) { .phone.p2 { display: none; } .phone.p1 { transform: translateX(-50%) rotate(0); } }
 
@@ -388,7 +356,7 @@
         <h1 class="display">Saiba quando<em>o baú chega.</em></h1>
         <p class="lead">Previsão ao vivo, mapa com o ônibus se movendo, alerta no celular e até se está lotado. Tudo grátis, sem anúncio e sem precisar criar conta.</p>
         <div class="cta-row">
-          <a class="btn btn-y" href="/" id="heroCta"><img src="/bau.svg" alt="" width="20" height="20" /> Abrir o app</a>
+          <a class="btn btn-y" href="/" id="heroCta"><img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Abrir o app</a>
           <a class="btn btn-g" href="#como-funciona">Ver como funciona</a>
         </div>
         <div class="trust">
@@ -398,64 +366,12 @@
         </div>
       </div>
 
-      <div class="phones" aria-hidden="true">
-        <!-- Busca -->
+      <div class="phones">
         <div class="phone p1">
-          <div class="p-top"><span class="p-logo">CADÊ MEU BAÚ?</span><span class="p-chip"><i class="dot"></i> 18s</span></div>
-          <div class="p-card">
-            <div class="p-line">
-              <div class="p-num">110</div>
-              <div><small>Indo para</small><strong>T. Pe. Pelágio</strong><em><i class="dot"></i> Ao vivo</em></div>
-            </div>
-            <div class="p-times">
-              <div class="p-t g"><small>Chega em</small><b>5</b><small>minutos</small></div>
-              <div class="p-t a"><small>Próximo</small><b>14</b><small>minutos</small></div>
-            </div>
-            <div class="p-note"><img src="/relogio.svg" alt="" width="11" height="11" loading="lazy" /> Costuma atrasar ~2 min nesse horário</div>
-            <div class="p-note c"><img src="/pessoas.svg" alt="" width="11" height="11" loading="lazy" /> Costuma estar cheio nesse horário</div>
-          </div>
-          <div class="p-card p-sug">
-            <div class="ic"><img src="/relogio.svg" alt="" width="18" height="18" loading="lazy" /></div>
-            <div><small>Sugestão pra agora</small><strong>Ponto 09005</strong></div>
-            <div class="eta">5 MIN</div>
-          </div>
-          <div class="p-tabs">
-            <div class="p-tab on"><img src="/buscar.png" alt="" width="17" height="17" />Busca</div>
-            <div class="p-tab"><img src="/salvos.png" alt="" width="17" height="17" />Favoritos</div>
-            <div class="p-tab"><img src="/rota.svg" alt="" width="17" height="17" />Rota</div>
-            <div class="p-tab"><img src="/mapa.png" alt="" width="17" height="17" />Mapa</div>
-            <div class="p-tab"><img src="/sitpass.png" alt="" width="17" height="17" />SitPass</div>
-          </div>
+          <img src="/tela-previsao.jpg" alt="Tela real do Cadê Meu Baú mostrando a previsão da linha 081 para Caldazinha: chega em 36 minutos no ponto 31700" width="640" height="1300" fetchpriority="high" />
         </div>
-
-        <!-- Modo viagem -->
         <div class="phone p2">
-          <div class="map">
-            <svg viewBox="0 0 220 250" preserveAspectRatio="xMidYMid slice">
-              <rect width="220" height="250" fill="#1a1f2b"/>
-              <g stroke="#2a3142" stroke-width="9" fill="none" stroke-linecap="round">
-                <path d="M-10 60 L230 30"/><path d="M-10 130 L230 110"/><path d="M-10 205 L230 190"/>
-                <path d="M40 -10 L55 260"/><path d="M120 -10 L135 260"/><path d="M190 -10 L200 260"/>
-              </g>
-              <path d="M-20 215 L240 40" stroke="#3a4258" stroke-width="15" fill="none" stroke-linecap="round"/>
-              <path d="M150 196 L128 160 L100 128 L70 92 L58 60" stroke="#fbbf24" stroke-width="3.5" stroke-dasharray="8 6" fill="none" stroke-linecap="round"/>
-              <circle cx="150" cy="196" r="14" fill="rgba(96,165,250,0.35)" class="pulse-ring"/>
-              <circle cx="150" cy="196" r="7" fill="#3b82f6" stroke="#fff" stroke-width="3"/>
-            </svg>
-            <span class="chip"><img src="/onibus_realtime.png" alt="" width="12" height="12" /> a 920 m do ponto · há 6s</span>
-            <img class="pin" src="/ponto.png" alt="" width="28" height="28" style="left:44px;top:34px" />
-            <img class="pin" src="/onibus_realtime.png" alt="" width="28" height="28" style="left:98px;top:104px" />
-          </div>
-          <div class="t-panel">
-            <div class="t-ring">
-              <svg width="66" height="66" viewBox="0 0 66 66"><circle cx="33" cy="33" r="27" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="6"/><circle cx="33" cy="33" r="27" fill="none" stroke="#f87171" stroke-width="6" stroke-linecap="round" stroke-dasharray="170" stroke-dashoffset="40"/></svg>
-              <b>04:34</b>
-            </div>
-            <div class="t-info">
-              <small>Linha 110</small><strong>T. Pe. Pelágio</strong>
-              <div class="m"><span class="w">A pé 18 min</span><span class="b">Ônibus 5 min</span></div>
-            </div>
-          </div>
+          <img src="/tela-mapa.jpg" alt="Tela real do Modo Viagem do Cadê Meu Baú, com o mapa ao vivo da linha 081 em Senador Canedo e o contador de 34 minutos e 48 segundos restantes" width="640" height="1300" loading="lazy" />
         </div>
       </div>
     </header>
@@ -489,19 +405,8 @@
             <h3>Você, o ponto e o ônibus no mesmo mapa</h3>
             <p>Ative em qualquer linha e acompanhe em tempo real: sua posição, a rota a pé até o ponto, o ônibus se aproximando e quantos metros faltam. Um contador mostra se dá tempo de chegar.</p>
           </div>
-          <div class="mini-map" aria-hidden="true">
-            <svg viewBox="0 0 220 170">
-              <rect width="220" height="170" fill="#1a1f2b"/>
-              <g stroke="#2a3142" stroke-width="9" fill="none" stroke-linecap="round"><path d="M-10 40 L230 20"/><path d="M-10 110 L230 95"/><path d="M45 -10 L55 180"/><path d="M135 -10 L145 180"/></g>
-              <path d="M-20 150 L240 20" stroke="#3a4258" stroke-width="14" fill="none" stroke-linecap="round"/>
-              <path d="M170 128 L140 100 L96 74 L52 40" stroke="#fbbf24" stroke-width="3.5" stroke-dasharray="8 6" fill="none" stroke-linecap="round"/>
-              <circle cx="170" cy="128" r="14" fill="rgba(96,165,250,.35)" class="pulse-ring"/>
-              <circle cx="170" cy="128" r="7" fill="#3b82f6" stroke="#fff" stroke-width="3"/>
-              <circle cx="96" cy="74" r="13" fill="#fbbf24" stroke="#fff" stroke-width="2.5"/>
-              <image href="/onibus_realtime.png" x="83" y="61" width="26" height="26" />
-              <circle cx="52" cy="40" r="11" fill="#ef4444" stroke="#fff" stroke-width="2.5"/>
-              <image href="/ponto.png" x="41" y="29" width="22" height="22" />
-            </svg>
+          <div class="mini-map">
+            <img src="/tela-mapa-detalhe.jpg" alt="Mapa real do Modo Viagem mostrando Senador Canedo, o ônibus da linha 081 e o destino Caldazinha" width="640" height="897" loading="lazy" />
           </div>
         </article>
 
@@ -541,19 +446,31 @@
         <article class="card glass c-2 reveal">
           <div class="ic"><img src="/salvos.png" alt="" width="27" height="27" loading="lazy" /></div>
           <h3>Favoritos e trajetos</h3>
-          <p>Salve linhas, dê apelidos e veja tudo agrupado por ponto. Os trajetos de todo dia aparecem na hora certa.</p>
+          <p>Salve linhas, dê apelidos e veja tudo agrupado por ponto. Os trajetos de todo dia aparecem na hora certa. Entrando com o Google, favoritos e trajetos acompanham você em outro aparelho.</p>
         </article>
 
         <article class="card glass c-4 reveal">
           <div class="ic"><img src="/sitpass.png" alt="" width="27" height="27" loading="lazy" /></div>
-          <h3>SitPass, Passe Livre e PLT</h3>
-          <p>Consulte o saldo pelo CPF e receba aviso quando estiver abaixo do valor da passagem. Se quiser usar em mais de um aparelho, entre com o Google: seus dados são cifrados com uma senha que só você sabe antes de sair do celular.</p>
+          <h3>Saldo do Bilhete Único</h3>
+          <p>Conecte com o CPF e a senha que você criou no Portal do Bilhete Único: o saldo do seu Bilhete Único atualiza sozinho e o app avisa quando ficar abaixo do valor da passagem, pra você recarregar antes de embarcar. A consulta é só do Bilhete Único: cartão estudantil e cartão do trabalhador não entram nela. Se quiser usar em mais de um aparelho, entre com o Google e ative o cofre: seu login do portal e seus dados são cifrados com uma senha que só você sabe antes de sair do celular, e a conexão acompanha sua conta.</p>
         </article>
 
         <article class="card glass c-2 reveal">
-          <div class="ic"><img src="/share.png" alt="" width="27" height="27" loading="lazy" /></div>
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 14 14" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1v7.5"/><path d="M4 3.8 7 1l3 2.8"/><path d="M3.5 6H2v7h10V6h-1.5"/></svg></div>
           <h3>Compartilhe</h3>
           <p>Mande a previsão de uma linha ou de um ponto no WhatsApp com um toque.</p>
+        </article>
+
+        <article class="card glass c-3 reveal">
+          <div class="ic"><img src="/ponto.png" alt="" width="27" height="27" loading="lazy" /></div>
+          <h3>Sugira um ponto</h3>
+          <p>Achou uma parada que ainda não está no app? Informe o número da placa e a localização, sem precisar de conta. Depois de conferida, ela entra na base pra todo mundo.</p>
+        </article>
+
+        <article class="card glass c-3 reveal">
+          <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fbbf24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z"/></svg></div>
+          <h3>Linhas de eventos</h3>
+          <p>Em época de Natal do Bem, o app mostra as linhas especiais 989, 990 e 991 com trajetos, horários, tarifas e as datas especiais do evento, direto na tela inicial.</p>
         </article>
 
         <article class="card glass c-3 reveal">
@@ -607,8 +524,8 @@
       <div class="priv">
         <article class="card glass reveal">
           <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
-          <h3>Saldo e CPF protegidos</h3>
-          <p>Ficam guardados no seu aparelho. Se você ativar a sincronização, eles são cifrados com uma senha só sua antes de irem para a nuvem, e ninguém consegue ler sem ela.</p>
+          <h3>Saldo, CPF e login protegidos</h3>
+          <p>Ficam guardados no seu aparelho. Se você ativar o cofre com sua conta Google, o login do Portal do Bilhete Único e seus dados são cifrados com uma senha só sua antes de irem para a nuvem, e ninguém consegue ler sem ela.</p>
         </article>
         <article class="card glass reveal">
           <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5c1.9 0 3.6.5 5.1 1.3M22 12s-3.5 6.5-10 6.5c-1.9 0-3.6-.5-5.1-1.3"/><path d="M3 3l18 18"/></svg></div>
@@ -632,7 +549,7 @@
       <div class="faq">
         <details class="glass reveal">
           <summary>Precisa instalar alguma coisa?</summary>
-          <p>Não. Abra o site e use. Se quiser o ícone na tela inicial, no Android toque em “Instalar”. No iPhone, abra no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+          <p>Não. Abra o site e use. Se quiser o ícone na tela inicial, no Android toque em “Instalar”. No iPhone, abra no Safari, toque nos três pontinhos na barra de baixo, depois em “Compartilhar”, em “Adicionar à Tela de Início” e em “Adicionar”.</p>
         </details>
         <details class="glass reveal">
           <summary>De onde vêm os horários?</summary>
@@ -661,7 +578,7 @@
     <section class="final reveal" aria-labelledby="t-final">
       <div class="final-box glass">
         <h2 class="display" id="t-final">Chega de<br><em>perder o baú.</em></h2>
-        <a class="btn btn-y" href="/" id="ctaBtn" style="padding:20px 46px;font-size:15px"><img src="/bau.svg" alt="" width="20" height="20" /> Abrir o app agora</a>
+        <a class="btn btn-y" href="/" id="ctaBtn" style="padding:20px 46px;font-size:15px"><img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Abrir o app agora</a>
         <small>Grátis · Sem cadastro · Funciona no celular</small>
       </div>
     </section>
@@ -807,7 +724,8 @@
 
       function showSteps() {
         var steps = isIos ? [
-          { t: 'Toque em Compartilhar', d: 'O ícone <img src="/share.png" alt="Compartilhar"> na barra inferior do Safari' },
+          { t: 'Toque nos três pontinhos', d: 'O botão de menu na barra de baixo do Safari, ao lado do endereço do site' },
+          { t: 'Toque em "Compartilhar"', d: 'A opção com o ícone <svg viewBox="0 0 14 14" width="13" height="13" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px" aria-hidden="true"><path d="M7 1v7.5"/><path d="M4 3.8 7 1l3 2.8"/><path d="M3.5 6H2v7h10V6h-1.5"/></svg> que aparece no menu' },
           { t: 'Role para baixo', d: 'Procure "Adicionar à Tela de Início"' },
           { t: 'Toque em "Adicionar"', d: 'O app aparecerá na sua tela inicial!' },
         ] : [

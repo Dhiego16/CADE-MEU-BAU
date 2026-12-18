@@ -10,6 +10,7 @@ import { normalizeStop } from '../../utils/usage';
 import UpdatedAgo from '../UpdatedAgo';
 import VanishedBusCard from '../VanishedBusCard';
 import { VanishedBus } from '../../utils/vanishedBuses';
+import { PinIcon, ShareIcon, StarIcon } from '../icons';
 
 interface FavsTabProps {
   routines: RoutineItem[];
@@ -69,7 +70,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
 
     <div className="flex items-center justify-between px-2 mb-2">
       <h2 className={`text-[10px] font-black uppercase tracking-[0.5em] ${theme.subtext} flex items-center gap-2`}>
-        <img src="/favorito.png" alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} /> Minha Garagem
+        <span className="text-yellow-400"><StarIcon size={18} filled /></span> Minha Garagem
       </h2>
       {favorites.length > 0 && !isFavoritesLoading && (
         <button
@@ -125,7 +126,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
     {!isFavoritesLoading && sortByPriority(Object.entries(groupedFavLines), priorityStop).map(([pontoId, lines]) => (
       <div key={pontoId} className="space-y-3">
         <div className="flex items-center gap-2 px-1 pt-2">
-          📍
+          <PinIcon size={14} className={theme.subtext} />
           <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>Ponto {pontoId}</span>
           <div className={`flex-1 h-px ${theme.divider}`} />
           <button
@@ -133,7 +134,7 @@ const FavsTab: React.FC<FavsTabProps> = ({
             className={`text-[8px] font-black uppercase tracking-widest ${theme.subtext} opacity-50 active:opacity-100 transition-opacity`}
             aria-label="Compartilhar ponto"
           >
-            🔗
+            <ShareIcon size={14} />
           </button>
         </div>
         {lines.map((line, i) => {

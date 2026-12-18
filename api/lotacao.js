@@ -11,6 +11,7 @@
 // Nenhum dado pessoal: só ponto, linha, nível, faixa de horário e um id aleatório do aparelho.
 
 import { getRealDb } from './_db.js';
+import { origemPermitida, chaveRelatoValida, ipDoPedido, hashIp, consumirCotaDiaria } from './_antiAbuso.js';
 
 const KEY_RE = /^\d{1,6}::[0-9A-Za-z_.\-]{1,16}$/;
 const BUCKETS = ['pico_manha', 'pico_tarde', 'fora'];
@@ -100,21 +101,22 @@ export function makeHandler(getDb) {
 
     // ── Gravação ───────────────────────────────────────────────────────────
     if (req.method === 'POST') {
-      const ip = String(req.headers?.['x-forwarded-for'] ?? 'x').split(',')[0].trim();
+      if (!origemPermitida(req)) return res.status(403).json({ erro: 'Origem não permitida.' });
+      const ip = ipDoPedido(req);
       if (rateLimited(ip)) return res.status(429).json({ erro: 'Muitos relatos. Tente mais tarde.' });
 
       let body = req.body;
       if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
       const { k, n, b, c } = body ?? {};
 
-      if (typeof k !== 'string' || !KEY_RE.test(k)) return res.status(400).json({ erro: 'Chave inválida.' });
+      if (!chaveRelatoValida(k)) return res.status(400).json({ erro: 'Chave inválida.' });
       if (![1, 2, 3].includes(n)) return res.status(400).json({ erro: 'Nível inválido.' });
       if (!BUCKETS.includes(b)) return res.status(400).json({ erro: 'Faixa inválida.' });
       if (typeof c !== 'string' || !CLIENT_RE.test(c)) return res.status(400).json({ erro: 'Id inválido.' });
 
       const now = Date.now();
       const device = c.slice(0, 12);
-      const entry = { n, b, t: now, c: device };
+      const entry = { n, b, t: now, c: device, h: hashIp(ip) };
 
       try {
         const ref = db.collection('lotacao').doc(docId(k));
@@ -122,12 +124,14 @@ export function makeHandler(getDb) {
           const snap = await tx.get(ref);
           let items = snap.exists ? (snap.data().items ?? []) : [];
           items = items.filter(it => now - it.t < MAX_AGE_MS);
-          if (items.some(it => it.c === device && now - it.t < SAME_DEVICE_GAP_MS)) return 'dup';
+          if (items.some(it => (it.c === device || it.h === entry.h) && now - it.t < SAME_DEVICE_GAP_MS)) return 'dup';
+          if (!(await consumirCotaDiaria(tx, db, now))) return 'teto';
           items.push(entry);
           if (items.length > MAX_ITEMS) items = items.slice(items.length - MAX_ITEMS);
           tx.set(ref, { items, updatedAt: now });
           return 'ok';
         });
+        if (result === 'teto') return res.status(429).json({ erro: 'Muitos relatos hoje. Tente amanhã.' });
         return res.status(200).json({ ok: result === 'ok', motivo: result === 'dup' ? 'duplicada' : undefined });
       } catch (err) {
         console.error('lotacao POST:', err?.message);

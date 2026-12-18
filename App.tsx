@@ -28,6 +28,7 @@ import SuggestionCard from './components/SuggestionCard';
 
 // Modals
 import GuidedTour, { TOUR_STEPS, TOUR_DONE_KEY } from './components/GuidedTour';
+import FavoriteHintTour from './components/FavoriteHintTour';
 import AlertModal from './components/modals/AlertModal';
 import AlertsPanel from './components/modals/AlertsPanel';
 import NicknameModal from './components/modals/NicknameModal';
@@ -43,6 +44,14 @@ import PopupHost from './components/PopupHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
 import { camposBuscaVazios } from './utils/limparBusca';
+import { decidirAtualizacaoNaVolta } from './utils/voltaAoApp';
+import {
+  chooseFavoriteHintLine,
+  localDateKey,
+  markFavoriteHintShown,
+  readFavoriteHintLastShown,
+  shouldShowFavoriteHint,
+} from './utils/favoriteHint';
 
 import { trackEvent, markSearchSource } from './utils/analytics';
 import { Suggestion, suggestNow, recordUsage, normalizeStop } from './utils/usage';
@@ -56,6 +65,8 @@ interface MiniMapConfig {
   stopLat: number;
   stopLng: number;
   stopNome: string;
+  stopId?: string;
+  stopConhecido?: boolean;
   destination: string;
 }
 
@@ -77,6 +88,17 @@ const App: React.FC = () => {
   // ── Tour guiado (primeira abertura) ──────────────────────────────────────
   const [showTour, setShowTour] = useState(false);
   const [tourStep, setTourStep] = useState(0);
+
+  // ── Aviso guiado de favoritar (busca manual, sem favoritos, 1x/dia) ─────
+  const [favoriteHint, setFavoriteHint] = useState<{
+    searchId: number;
+    targetKey: string;
+    lineNumber: string;
+  } | null>(null);
+  // Busca já avaliada para o aviso: fechar o balão não faz ele voltar na
+  // mesma busca, e quem já tinha favorito ao buscar não recebe o aviso
+  // depois só por desfavoritar.
+  const favoriteHintAttemptedSearchRef = useRef<number | null>(null);
 
   const finishTour = useCallback(() => {
     try { localStorage.setItem(TOUR_DONE_KEY, 'true'); } catch { /* ignore */ }
@@ -126,6 +148,9 @@ const App: React.FC = () => {
   const mapRefreshTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const prevTabRef = useRef<string>('');
+  // A rolagem do app é desta div interna (a janela não rola: o layout é
+  // h-screen overflow-hidden). Quem precisa voltar ao topo usa este ref.
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const pontoCacheRef = useRef<Map<string, { data: BusLine[]; ts: number }>>(new Map());
 
   // ── Hooks ──────────────────────────────────────────────────────────────────
@@ -147,7 +172,7 @@ const App: React.FC = () => {
     errorMsg, setErrorMsg,
     countdown, setCountdown,
     staleData,
-    searchUpdatedAt, favsUpdatedAt,
+    searchUpdatedAt, favsUpdatedAt, lastCompletedSearch,
     searchHistory,
     liveLineMap,
     mergeLines,
@@ -238,6 +263,74 @@ const App: React.FC = () => {
   }, [destFilter]);
 
   const displayedBusLines = useMemo(() => processLines(busLines), [busLines, processLines]);
+
+  // Decide o aviso de favoritar quando uma busca manual termina com
+  // resultado. Com outro tour/modal aberto, adia (não consome a busca);
+  // a data de exibição só é gravada quando o destaque aparece de verdade.
+  useEffect(() => {
+    if (!lastCompletedSearch) return;
+    if (favoriteHintAttemptedSearchRef.current === lastCompletedSearch.id) return;
+    if (activeTab !== 'search') return;
+
+    const popupAberto = typeof document !== 'undefined' &&
+      !!document.querySelector('[role="alertdialog"]');
+    const blocked = isSplash || showTour || !!notifications.showAlertModal ||
+      showAlertsPanel || !!editingNickname || pwa.showIosInstructions ||
+      showAccount || tripMode.isActive || popupAberto;
+    if (blocked || isLoading) return;
+
+    // Já tinha favorito quando buscou: consome esta busca sem avisar.
+    if (favorites.length > 0) {
+      favoriteHintAttemptedSearchRef.current = lastCompletedSearch.id;
+      return;
+    }
+
+    const today = localDateKey();
+    const lastShownDate = readFavoriteHintLastShown(localStorage);
+    if (!shouldShowFavoriteHint({
+      searchSource: lastCompletedSearch.source,
+      favoritesCount: favorites.length,
+      visibleLinesCount: displayedBusLines.length,
+      isLoading,
+      hasError: !!errorMsg,
+      blocked,
+      lastShownDate,
+      today,
+    })) {
+      // Já mostrou hoje, ou a busca não foi manual: consome. Resultado
+      // filtrado/vazio ou erro apenas adia — limpar o filtro pode revelar
+      // a linha desta mesma busca manual.
+      if (lastShownDate === today || lastCompletedSearch.source !== 'manual') {
+        favoriteHintAttemptedSearchRef.current = lastCompletedSearch.id;
+      }
+      return;
+    }
+
+    const target = chooseFavoriteHintLine(displayedBusLines, lastCompletedSearch.lineFilter);
+    if (!target) return;
+    favoriteHintAttemptedSearchRef.current = lastCompletedSearch.id;
+    setFavoriteHint({
+      searchId: lastCompletedSearch.id,
+      targetKey: `${target.stopSource ?? stopId}::${target.number}`,
+      lineNumber: target.number,
+    });
+  }, [
+    lastCompletedSearch, activeTab, isSplash, showTour,
+    notifications.showAlertModal, showAlertsPanel, editingNickname,
+    pwa.showIosInstructions, showAccount, tripMode.isActive, isLoading,
+    favorites.length, displayedBusLines, errorMsg, stopId,
+  ]);
+
+  // O aviso some ao favoritar qualquer linha, trocar de aba, dar erro ou
+  // a linha destacada sair dos resultados visíveis.
+  useEffect(() => {
+    if (!favoriteHint) return;
+    const targetStillVisible = displayedBusLines.some(line =>
+      `${line.stopSource ?? stopId}::${line.number}` === favoriteHint.targetKey);
+    if (favorites.length > 0 || activeTab !== 'search' || !!errorMsg || !targetStillVisible) {
+      setFavoriteHint(null);
+    }
+  }, [favoriteHint, favorites.length, activeTab, errorMsg, displayedBusLines, stopId]);
   const displayedFavLines = useMemo(() => processLines(favoriteBusLines), [favoriteBusLines, processLines]);
 
   // ── Paradas da linha no mapa (marcadores, sem traçado) ────────────────────
@@ -283,13 +376,13 @@ const App: React.FC = () => {
   const getStopCoords = useCallback((stopSource: string) => {
     const normalizedId = stopSource.padStart(5, '0');
     const fromRef = pontosDataRef.current.find(p => p.id === normalizedId);
-    if (fromRef) return fromRef;
+    if (fromRef) return { ...fromRef, conhecido: true };
     const fromJson = (PONTOS_DATA as Array<{ id: string; lat: number; lng: number; nome: string }>)
       .find(p => p.id === normalizedId);
-    if (fromJson) return { ...fromJson, marker: null as unknown as LeafletMarker };
+    if (fromJson) return { ...fromJson, conhecido: true, marker: null as unknown as LeafletMarker };
     const fromExtra = findExtraStop(normalizedId);
-    if (fromExtra) return { ...fromExtra, marker: null as unknown as LeafletMarker };
-    return { lat: -16.7200, lng: -49.0900, nome: `Ponto ${stopSource}`, id: stopSource, marker: null as unknown as LeafletMarker };
+    if (fromExtra) return { ...fromExtra, conhecido: true, marker: null as unknown as LeafletMarker };
+    return { lat: -16.7200, lng: -49.0900, nome: `Ponto ${stopSource}`, id: stopSource, conhecido: false, marker: null as unknown as LeafletMarker };
   }, []);
 
   const routineTracking = useRoutineTracking(routinesHook.activeRoutine, performSearch, getStopCoords);
@@ -414,12 +507,44 @@ const App: React.FC = () => {
   }, [selectedStop]);
 
   // ── Pull to refresh ────────────────────────────────────────────────────────
-  const pullEnabled = (activeTab === 'search' && busLines.length > 0) || (activeTab === 'favs' && favoriteBusLines.length > 0);
-  const onPullRefresh = useCallback(() => {
-    if (activeTab === 'search') handleSearch();
-    else loadFavoritesWithCurrentFavs();
-  }, [activeTab, handleSearch, loadFavoritesWithCurrentFavs]);
-  const { pulling, pullDist } = usePullToRefresh(onPullRefresh, pullEnabled);
+  // Puxar do topo atualiza a aba ativa (Busca, Favoritos ou saldo do
+  // SitPass). Não arma com splash, tour, aviso de favorito, modal ou
+  // Modo Viagem abertos.
+  const pullBlocked = isSplash || showTour || !!favoriteHint || showAccount ||
+    showAlertsPanel || tripMode.isActive || pwa.showIosInstructions ||
+    !!notifications.showAlertModal;
+
+  // Toque no logo: volta para a tela inicial — aba Busca com a busca
+  // limpa (mesma limpeza de apagar o ponto) e rolagem ao topo. Não
+  // dispara por baixo de modal/tour/aviso abertos e não mexe em
+  // favoritos, SitPass nem alertas.
+  const goHome = useCallback(() => {
+    if (pullBlocked) return;
+    setActiveTab('search');
+    setStopId('');
+    setLineFilter('');
+    setDestFilter('');
+    limparBusca();
+    // Rola o contêiner interno (rolar a janela não faz nada aqui, ela
+    // não rola). No próximo frame, já com a busca limpa e a
+    // altura nova aplicada, para a rolagem suave não ser cancelada
+    // pelo encolhimento do conteúdo.
+    requestAnimationFrame(() => {
+      scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }, [pullBlocked, setStopId, setLineFilter, limparBusca]);
+  const pullEnabled = !pullBlocked && (
+    (activeTab === 'search' && busLines.length > 0) ||
+    (activeTab === 'favs' && favoriteBusLines.length > 0) ||
+    (activeTab === 'sitpass' && sitpass.conectado)
+  );
+  const onPullRefresh = useCallback(async () => {
+    if (activeTab === 'search') { markSearchSource('refresh'); await handleSearch(); }
+    else if (activeTab === 'favs') await loadFavoritesSchedules(favorites);
+    else if (activeTab === 'sitpass') await sitpass.atualizarFavorito();
+  }, [activeTab, handleSearch, loadFavoritesSchedules, favorites, sitpass]);
+  const { pullOffset, pullDragging, pullRefreshing, pullReady } =
+    usePullToRefresh(onPullRefresh, pullEnabled);
 
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -461,6 +586,49 @@ const App: React.FC = () => {
   useEffect(() => { loadFavoritesRef.current = loadFavoritesWithCurrentFavs; }, [loadFavoritesWithCurrentFavs]);
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
 
+  // ── Voltar ao app atualiza na hora ─────────────────────────────────────
+  // Deixou em segundo plano e voltou: a aba ativa refaz a consulta já,
+  // sem esperar o ciclo de 20s nem puxar para atualizar. Silencioso:
+  // os dados atuais ficam na tela até os novos chegarem (handleSearch e
+  // loadFavoritesSchedules só mostram skeleton com a tela vazia).
+  // SitPass tem cooldown maior (portal); eventos duplicados da volta
+  // (visibilitychange + pageshow + focus) contam uma vez só.
+  const voltaRef = useRef({ ultimoDisparoEm: null as number | null, sitpassEm: Date.now() });
+  const estadoVoltaRef = useRef({ pullBlocked, busLines, favoriteBusLines, stopId, errorMsg, favorites, sitpass, searchUpdatedAt, favsUpdatedAt, isLoading, isFavoritesLoading });
+  estadoVoltaRef.current = { pullBlocked, busLines, favoriteBusLines, stopId, errorMsg, favorites, sitpass, searchUpdatedAt, favsUpdatedAt, isLoading, isFavoritesLoading };
+  useEffect(() => {
+    const aoVoltar = () => {
+      if (document.visibilityState !== 'visible') return;
+      const e = estadoVoltaRef.current;
+      const aba = activeTabRef.current;
+      const acao = decidirAtualizacaoNaVolta({
+        aba,
+        bloqueado: e.pullBlocked,
+        ocupado: aba === 'search' ? e.isLoading : aba === 'favs' ? e.isFavoritesLoading : e.sitpass.favoritoLoading,
+        temBusca: !!e.stopId.trim() && (e.busLines.length > 0 || !!e.errorMsg),
+        temFavoritos: e.favorites.length > 0 && e.favoriteBusLines.length > 0,
+        sitpassConectado: e.sitpass.conectado,
+        agora: Date.now(),
+        atualizadoEm: { busca: e.searchUpdatedAt, favoritos: e.favsUpdatedAt, sitpass: voltaRef.current.sitpassEm },
+        ultimoDisparoEm: voltaRef.current.ultimoDisparoEm,
+      });
+      if (!acao) return;
+      voltaRef.current.ultimoDisparoEm = Date.now();
+      if (acao === 'busca') { markSearchSource('refresh'); handleSearchRef.current(); }
+      else if (acao === 'favoritos') loadFavoritesRef.current();
+      else { voltaRef.current.sitpassEm = Date.now(); void e.sitpass.atualizarFavorito(); }
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('pageshow', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar);
+      window.removeEventListener('pageshow', aoVoltar);
+      window.removeEventListener('focus', aoVoltar);
+    };
+  }, []);
+
+
   useEffect(() => {
     const shouldRun =
       (activeTab === 'search' && busLines.length > 0 && !isLoading) ||
@@ -471,7 +639,7 @@ const App: React.FC = () => {
     timerRef.current = setInterval(() => {
       setCountdown(prev => {
         if (prev <= 1) {
-          if (activeTabRef.current === 'search') handleSearchRef.current();
+          if (activeTabRef.current === 'search') { markSearchSource('refresh'); handleSearchRef.current(); }
           else loadFavoritesRef.current();
           return REFRESH_INTERVAL;
         }
@@ -652,6 +820,18 @@ const App: React.FC = () => {
         />
       )}
 
+      {favoriteHint && activeTab === 'search' && (
+        <FavoriteHintTour
+          targetKey={favoriteHint.targetKey}
+          lineNumber={favoriteHint.lineNumber}
+          lightTheme={lightTheme}
+          theme={theme}
+          onClose={() => setFavoriteHint(null)}
+          onUnavailable={() => setFavoriteHint(null)}
+          onShown={() => markFavoriteHintShown(localStorage)}
+        />
+      )}
+
       {notifications.showAlertModal && (
         <AlertModal
           lineKey={notifications.showAlertModal}
@@ -702,7 +882,7 @@ const App: React.FC = () => {
 
       {pwa.showIosInstructions && (
         <IosInstallModal
-          isIosDevice={pwa.isIosDevice}
+          platform={pwa.installPlatform}
           theme={theme}
           onClose={() => pwa.setShowIosInstructions(false)}
           onDismiss={pwa.dismissInstallBanner}
@@ -726,6 +906,7 @@ const App: React.FC = () => {
         userPhoto={cloud.user?.photo ?? null}
         userInitial={cloud.user ? (cloud.user.name || cloud.user.email).charAt(0).toUpperCase() : null}
         onOpenAccount={() => setShowAccount(true)}
+        onGoHome={goHome}
       />
 
       {showAccount && (
@@ -739,22 +920,49 @@ const App: React.FC = () => {
       )}
 
       {/* ── Pull-to-refresh indicator ───────────────────────────────────────── */}
-      {pulling && (
+      {/* Fixo logo abaixo do cabeçalho (o antigo ficava no fluxo, escondido
+          atrás dele) e acompanha o conteúdo descendo com o dedo. */}
+      {(pullOffset > 0 || pullRefreshing) && (
         <div
-          className="flex items-center justify-center gap-2 overflow-hidden transition-all"
-          style={{ height: Math.min(pullDist, 56), opacity: Math.min(pullDist / 72, 1) }}
+          aria-live="polite"
+          className="pointer-events-none fixed left-1/2 z-40 flex items-center gap-2 rounded-full border border-yellow-400/40 bg-black/80 px-3 py-1.5 shadow-lg backdrop-blur"
+          style={{
+            top: 'calc(env(safe-area-inset-top, 0px) + 76px)',
+            transform: `translate(-50%, ${Math.max(0, pullOffset - 44)}px)`,
+            opacity: Math.min(1, pullOffset / 40),
+            transition: pullDragging ? 'none' : 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease',
+          }}
         >
-          <div className={`w-4 h-4 border-2 border-yellow-400 border-t-transparent rounded-full ${pullDist >= 72 ? 'animate-spin' : ''}`} />
-          <span className={`text-[9px] font-black uppercase tracking-widest ${theme.subtext}`}>
-            {pullDist >= 72 ? 'Solte para atualizar' : 'Puxe para atualizar'}
+          <svg
+            viewBox="0 0 24 24"
+            className={`h-4 w-4 text-yellow-400 ${pullRefreshing ? 'animate-spin' : ''}`}
+            style={pullRefreshing ? undefined : { transform: `rotate(${pullOffset * 3}deg)` }}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <path d="M21 3v6h-6" />
+          </svg>
+          <span className="text-[9px] font-black uppercase tracking-widest text-yellow-100">
+            {pullRefreshing ? 'Atualizando' : pullReady ? 'Solte para atualizar' : 'Puxe para atualizar'}
           </span>
         </div>
       )}
 
       {/* ── Main scrollable container ────────────────────────────────────────── */}
       <div
+        ref={scrollContainerRef}
         className="flex-grow overflow-y-auto app-container px-4"
         style={{
+          // Pull-to-refresh: o conteúdo acompanha o dedo com resistência e
+          // volta suave ao soltar (sem transição enquanto o dedo puxa).
+          transform: pullOffset > 0 ? `translateY(${pullOffset}px)` : undefined,
+          transition: pullDragging ? 'none' : 'transform 0.35s cubic-bezier(0.22, 1, 0.36, 1)',
+          willChange: pullOffset > 0 ? 'transform' : undefined,
           paddingTop: 'calc(env(safe-area-inset-top, 0px) + 72px)',
           // A barra de navegação flutuante ocupa 80px acima da safe-area
           // inferior (68px de altura + 12px de folga). O respiro aqui
@@ -772,7 +980,7 @@ const App: React.FC = () => {
           marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 92px)',
         }}
       >
-        <PWABanners pwa={pwa} />
+        <PWABanners pwa={pwa} ocultarInstall={activeTab === 'map'} />
 
         {suggestion && (
           (activeTab === 'search' && busLines.length === 0 && !isLoading && !errorMsg && !routinesHook.activeRoutine) ||

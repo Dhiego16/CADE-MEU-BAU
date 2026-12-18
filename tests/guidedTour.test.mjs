@@ -32,7 +32,7 @@ buildSync({
 
 const { default: GuidedTour, TOUR_STEPS, TOUR_DONE_KEY, computeTooltipPlacement } = await import(pathToFileURL(outFile).href);
 
-const theme = { card: 'bg-zinc-900', subtext: 'text-zinc-400' };
+const theme = { card: 'bg-zinc-900', subtext: 'text-zinc-400', text: 'text-white' };
 const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/u;
 
 function render(step) {
@@ -56,6 +56,15 @@ test('tour tem 6 passos na ordem pedida, cada um com alvo e aba', () => {
     assert.ok(s.title.length > 0 && s.desc.length > 0);
     assert.ok(s.icon.startsWith('/'));
     assert.ok(!EMOJI.test(s.title + s.desc), `emoji no passo ${s.id}`);
+  }
+});
+
+test('o ícone de cada passo existe de verdade em public/ (sem imagem quebrada)', () => {
+  for (const s of TOUR_STEPS) {
+    assert.ok(
+      existsSync(join(root, 'public', s.icon)),
+      `ícone do passo ${s.id} não existe: public${s.icon}`,
+    );
   }
 });
 
@@ -142,4 +151,32 @@ test('o modal antigo foi removido e não há referência morta a ele', () => {
   assert.ok(!app.includes('showOnboarding') && !app.includes('onboardingStep'));
   assert.ok(app.includes('GuidedTour'));
   assert.ok(app.includes('goToTourStep'));
+});
+
+test('tema claro: título do tour e "Mapa de Pontos" usam a cor de texto do tema (não branco sobre branco)', () => {
+  const lightThemeTokens = { card: 'bg-white border-gray-200', subtext: 'text-gray-500', text: 'text-gray-900' };
+  const html = renderToStaticMarkup(React.createElement(GuidedTour, {
+    step: 0,
+    lightTheme: true,
+    theme: lightThemeTokens,
+    onNext: () => {},
+    onBack: () => {},
+    onSkip: () => {},
+    onFinish: () => {},
+  }));
+  assert.ok(html.includes('text-gray-900'), 'título do tour sem a cor de texto do tema claro');
+  assert.ok(!html.includes('text-white'), 'título do tour ainda branco no tema claro');
+  assert.ok(html.includes('bg-gray-300'), 'pontinhos inativos do tour invisíveis no tema claro');
+  assert.ok(!html.includes('bg-white/20'), 'pontinhos do tour ainda brancos no tema claro');
+
+  const mapTab = readFileSync(join(root, 'components/tabs/MapTab.tsx'), 'utf8');
+  assert.ok(
+    mapTab.includes('${theme.text}`}>Mapa de Pontos'),
+    'título "Mapa de Pontos" do onboarding sem a cor de texto do tema',
+  );
+  assert.ok(!mapTab.includes('text-white leading-tight">Mapa de Pontos'));
+  assert.ok(
+    mapTab.includes("lightTheme ? 'bg-gray-300' : 'bg-white/20'"),
+    'alça do painel do mapa invisível no tema claro',
+  );
 });

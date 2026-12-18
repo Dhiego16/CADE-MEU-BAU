@@ -1,10 +1,14 @@
 // ─── Cofre do SitPass ────────────────────────────────────────────────────────
-// Criptografa os dados sensíveis (CPFs, cartão favorito, último saldo) NO APARELHO
-// antes de mandá-los para a nuvem. O servidor só enxerga texto cifrado: a senha
-// nunca sai daqui. AES-256-GCM, chave derivada da senha por PBKDF2 (SHA-256).
+// Criptografa os dados sensíveis (CPFs, cartão favorito, último saldo e o
+// login do Portal do Bilhete Único) NO APARELHO antes de mandá-los para a
+// nuvem. O servidor só enxerga texto cifrado: a senha do cofre nunca sai
+// daqui, e o login do portal só existe em claro na memória do aparelho
+// depois de desbloquear o cofre. AES-256-GCM, chave derivada da senha por
+// PBKDF2 (SHA-256).
 
 import type { CartaoFavorito } from '../hooks/useSitpass';
 import type { SaldoHistorico } from '../types';
+import type { PortalCreds } from './portalCreds';
 
 export const VAULT_RESTORED_EVENT = 'cade-sitpass-restored';
 
@@ -19,6 +23,12 @@ export interface VaultPayload {
   cpfs: string[];
   favorito: CartaoFavorito | null;
   saldo: SaldoHistorico | null;
+  // Login do Portal do Bilhete Único (recurso de 16/12/2026). Cofres
+  // antigos não têm estes campos: normalizePayload preenche com
+  // null/0, então cofre antigo abre igual e cofre novo continua legível.
+  portal: PortalCreds | null;
+  portalAtualizadoEm: number; // quando o login acima foi conectado/atualizado
+  portalRemovidoEm: number; // marca de remoção: desconectar/401 não ressuscita
 }
 export interface VaultBlob { v: 1; salt: string; iv: string; ct: string }
 
@@ -93,7 +103,20 @@ export function normalizePayload(p: Partial<VaultPayload> | null | undefined): V
         hora: str(s.hora, 10),
       }
     : null;
-  return { cpfs: [...new Set(cpfs)].slice(0, MAX_CPFS), favorito, saldo };
+  const po = p?.portal as Partial<PortalCreds> | null | undefined;
+  const cpfPortal = typeof po?.cpf === 'string' ? po.cpf.replace(/\D/g, '') : '';
+  const portal: PortalCreds | null = cpfPortal.length === 11 && typeof po?.senha === 'string' && po.senha
+    ? { cpf: cpfPortal, senha: po.senha.slice(0, 200) }
+    : null;
+  const ts = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  return {
+    cpfs: [...new Set(cpfs)].slice(0, MAX_CPFS),
+    favorito,
+    saldo,
+    portal,
+    portalAtualizadoEm: portal ? ts(p?.portalAtualizadoEm) : 0,
+    portalRemovidoEm: ts(p?.portalRemovidoEm),
+  };
 }
 
 export const snapshotPayload = (p: VaultPayload): string => JSON.stringify(normalizePayload(p));
@@ -107,12 +130,35 @@ function saldoTime(s: SaldoHistorico | null): number {
   return Number.isFinite(t) ? t : 0;
 }
 
+/**
+ * Decide o login do portal na mescla aparelho × cofre: vence o login mais
+ * novo, mas uma remoção (desconectar ou senha inválida) mais nova que ele
+ * apaga — assim o login desconectado não ressuscita ao abrir o cofre, e
+ * reconectar depois da remoção volta a valer.
+ */
+export function mergePortal(
+  local: Pick<VaultPayload, 'portal' | 'portalAtualizadoEm' | 'portalRemovidoEm'>,
+  remote: Pick<VaultPayload, 'portal' | 'portalAtualizadoEm' | 'portalRemovidoEm'> | null,
+): Pick<VaultPayload, 'portal' | 'portalAtualizadoEm' | 'portalRemovidoEm'> {
+  const removidoEm = Math.max(local.portalRemovidoEm || 0, remote?.portalRemovidoEm || 0);
+  const candidatos = [
+    local.portal ? { portal: local.portal, em: local.portalAtualizadoEm || 0 } : null,
+    remote?.portal ? { portal: remote.portal, em: remote.portalAtualizadoEm || 0 } : null,
+  ].filter((c): c is { portal: PortalCreds; em: number } => !!c);
+  const vencedor = candidatos.sort((a, b) => b.em - a.em)[0];
+  if (!vencedor || vencedor.em <= removidoEm) {
+    return { portal: null, portalAtualizadoEm: 0, portalRemovidoEm: removidoEm };
+  }
+  return { portal: vencedor.portal, portalAtualizadoEm: vencedor.em, portalRemovidoEm: removidoEm };
+}
+
 export function mergePayload(local: VaultPayload, remote: VaultPayload | null): VaultPayload {
-  if (!remote) return normalizePayload(local);
+  if (!remote) return normalizePayload({ ...local, ...mergePortal(local, null) });
   return normalizePayload({
     cpfs: [...local.cpfs, ...remote.cpfs],
     favorito: local.favorito ?? remote.favorito,
     saldo: saldoTime(remote.saldo) > saldoTime(local.saldo) ? remote.saldo : (local.saldo ?? remote.saldo),
+    ...mergePortal(local, remote),
   });
 }
 
@@ -121,13 +167,27 @@ const readJson = <T,>(k: string, fallback: T): T => {
   try { const raw = localStorage.getItem(k); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
 };
 
-export const readLocalPayload = (): VaultPayload => normalizePayload({
+/**
+ * Dados locais síncronos. O login do portal fica cifrado com a chave do
+ * aparelho (utils/portalCreds.ts), então quem chama passa a parte do
+ * portal já decifrada; sem ela, o payload vai sem login.
+ */
+export const readLocalPayload = (
+  portalPart?: Pick<VaultPayload, 'portal' | 'portalAtualizadoEm' | 'portalRemovidoEm'>,
+): VaultPayload => normalizePayload({
   cpfs: readJson<string[]>(CPFS_KEY, []),
   favorito: readJson<CartaoFavorito | null>(FAV_KEY, null),
   saldo: readJson<SaldoHistorico | null>(SALDO_KEY, null),
+  portal: portalPart?.portal ?? null,
+  portalAtualizadoEm: portalPart?.portalAtualizadoEm ?? 0,
+  portalRemovidoEm: portalPart?.portalRemovidoEm ?? 0,
 });
 
-/** Grava no aparelho e avisa as telas para recarregarem. */
+/**
+ * Grava no aparelho e avisa as telas para recarregarem. O login do portal
+ * NÃO é gravado aqui (ele tem armazenamento cifrado próprio); quem chama
+ * aplica a parte do portal via savePortalCreds/clearPortalCreds.
+ */
 export function writeLocalPayload(p: VaultPayload): void {
   const n = normalizePayload(p);
   try {

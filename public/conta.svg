@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Conta — pessoa única, mesmo estilo do rota.svg/relogio.svg: azul #2563EB, formas cheias -->
+  <circle cx="256" cy="168" r="96" fill="#2563EB"/>
+  <path d="M64 480 C64 356 150 296 256 296 C362 296 448 356 448 480 Z" fill="#2563EB"/>
+</svg>

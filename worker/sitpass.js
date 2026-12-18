@@ -30,7 +30,9 @@ const HEADERS_PORTAL = {
 // Android/iOS (Capacitor) e o ambiente local de desenvolvimento. Sem isso,
 // qualquer site poderia usar o Worker para testar CPF e senha no portal.
 const ORIGENS_PERMITIDAS = new Set([
-  'https://cademeubau.vercel.app',
+  'https://cademeubau.com.br',
+  'https://www.cademeubau.com.br',
+  'https://cademeubau.vercel.app', // endereço antigo, mantido em paralelo
   'https://localhost', // Capacitor Android
   'capacitor://localhost', // Capacitor iOS
 ]);

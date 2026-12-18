@@ -11,13 +11,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { getRealDb, getRealIncrement } from './_db.js';
 import { dayId, lerUso } from './_uso.js';
+import { origemPermitida, ipDoPedido } from './_antiAbuso.js';
 
 export { dayId };
 
 const EVENTS = new Set([
   'search', 'favorite_add', 'favorite_remove', 'trip_start', 'trip_cancel', 'tab_view',
   'theme_toggle', 'share', 'alert_create', 'suggestion_click', 'lotacao_report', 'nao_passou_report', 'first_open',
-  'install_prompt_shown', 'install_accepted', 'app_installed',
+  'install_prompt_shown', 'install_accepted', 'app_installed', 'sitpass_saved',
 ]);
 const LINE_STOP_EVENTS = new Set(['search', 'favorite_add', 'trip_start', 'share', 'lotacao_report', 'nao_passou_report']);
 const SOURCES = new Set(['manual', 'history', 'nearby', 'suggestion', 'map', 'link']);
@@ -25,7 +26,7 @@ const TABS = new Set(['search', 'favs', 'map', 'sitpass', 'route']);
 const KINDS = new Set(['line', 'stop']);
 const LEVELS = new Set(['1', '2', '3']);
 const LINE_RE = /^[0-9A-Za-z]{1,6}$/;
-const STOP_RE = /^\d{1,6}$/;
+const STOP_RE = /^\d{1,5}$/; // aggregate completa com zero à esquerda (9005 -> 09005)
 
 const MAX_EVENTS_PER_BATCH = 30;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -85,7 +86,8 @@ export function makeHandler(getDb, getIncrement) {
 
     // ── Gravação (aberta, em lote) ─────────────────────────────────────────
     if (req.method === 'POST') {
-      const ip = String(req.headers?.['x-forwarded-for'] ?? 'x').split(',')[0].trim();
+      if (!origemPermitida(req)) return res.status(403).json({ erro: 'Origem não permitida.' });
+      const ip = ipDoPedido(req);
       if (rateLimited(ip)) return res.status(429).json({ erro: 'Muitos envios.' });
 
       let body = req.body;

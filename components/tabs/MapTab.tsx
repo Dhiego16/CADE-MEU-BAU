@@ -3,9 +3,11 @@ import { BusLine, ThemeTokens, LeafletLib, LeafletMap, LeafletMarker, PontoDataW
 import { haptic } from '../../utils';
 import { escapeHtml } from '../../utils/escapeHtml';
 import MiniMap from '../MiniMap';
+import MapSkeleton, { useMapSkeleton } from '../MapSkeleton';
 import PONTOS_DATA from '../../pontos.json';
 import { loadLeaflet } from '../../utils/leaflet';
-import { BulbIcon, LinkIcon, PinIcon, SearchIcon, SignalIcon, WalkingIcon } from '../icons';
+import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../../utils/mapTiles';
+import { BulbIcon, PinIcon, SearchIcon, ShareIcon, SignalIcon, WalkingIcon } from '../icons';
 import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
 
 interface MiniMapConfig {
@@ -71,46 +73,6 @@ const StopLineSkeleton: React.FC<{ light: boolean }> = ({ light }) => (
   </div>
 );
 
-// ── Skeleton do mapa inteiro ──────────────────────────────────────────────────
-const MapSkeleton: React.FC<{ theme: ThemeTokens; light: boolean }> = ({ theme, light }) => (
-  <div className={`absolute inset-0 z-[999] ${theme.bg} flex flex-col`}>
-    {/* Simula tiles do mapa */}
-    <div className="flex-1 relative overflow-hidden animate-pulse">
-      <div className={`absolute inset-0 ${light ? 'bg-gray-200' : 'bg-slate-800'}`} />
-      {/* Grade de tiles */}
-      <div className="absolute inset-0 grid grid-cols-3 grid-rows-4 gap-0.5 opacity-40">
-        {Array.from({ length: 12 }).map((_, i) => (
-          <div key={i} className={`${light ? 'bg-gray-300' : 'bg-slate-700'}`} />
-        ))}
-      </div>
-      {/* Marcadores simulados */}
-      {[
-        { top: '30%', left: '40%' },
-        { top: '50%', left: '55%' },
-        { top: '45%', left: '30%' },
-        { top: '60%', left: '60%' },
-        { top: '35%', left: '65%' },
-      ].map((pos, i) => (
-        <div
-          key={i}
-          className={`absolute w-6 h-6 rounded-full ${light ? 'bg-gray-400' : 'bg-slate-600'}`}
-          style={{ top: pos.top, left: pos.left, transform: 'translate(-50%, -50%)' }}
-        />
-      ))}
-      {/* Texto de loading centralizado */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-        <div className="w-10 h-10 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
-        <p className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext}`}>
-          Carregando mapa...
-        </p>
-        <p className={`text-[9px] font-bold ${theme.subtext} opacity-50`}>
-          Buscando sua localização
-        </p>
-      </div>
-    </div>
-  </div>
-);
-
 const MapTab: React.FC<MapTabProps> = ({
   activeTab, theme, lightTheme,
   activeMiniMap, miniMapRefreshKey,
@@ -124,6 +86,7 @@ const MapTab: React.FC<MapTabProps> = ({
   userLocationRef, filtrarMarkersPorRaioRef,
 }) => {
   const [mapLoaded, setMapLoaded] = useState(false);
+  const { estadoSkeleton, ligarTiles } = useMapSkeleton(activeTab === 'map');
   const [locating, setLocating] = useState(false);
 
   useEffect(() => {
@@ -142,7 +105,9 @@ const MapTab: React.FC<MapTabProps> = ({
       const L = (window as unknown as { L: LeafletLib }).L;
 
       const map = L.map(mapRef.current, { center: [-16.7200, -49.0900], zoom: 14, zoomControl: false });
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 }).addTo(map);
+      const camadaTiles = L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS);
+      ligarTiles(camadaTiles);
+      camadaTiles.addTo(map);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
       const pontoIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [36, 36], iconAnchor: [18, 36], popupAnchor: [0, -36] });
@@ -275,7 +240,7 @@ const MapTab: React.FC<MapTabProps> = ({
       <div ref={mapRef} style={{ width: '100%', height: '100%' }} />
 
       {/* Skeleton do mapa enquanto não carregou */}
-      {!mapLoaded && <MapSkeleton theme={theme} light={lightTheme} />}
+      <MapSkeleton estado={estadoSkeleton} light={lightTheme} />
 
       {/* Faixas do topo do mapa, empilhadas para não se cobrirem */}
       <div className="absolute top-3 left-3 right-3 z-[1000] flex flex-col gap-2 pointer-events-none">
@@ -344,7 +309,7 @@ const MapTab: React.FC<MapTabProps> = ({
           >
             <div className="text-center space-y-3">
               <img src="/mapa.png" alt="" style={{ width: 40, height: 40, objectFit: 'contain' }} />
-              <p className="font-black text-base uppercase tracking-tight text-white leading-tight">Mapa de Pontos</p>
+              <p className={`font-black text-base uppercase tracking-tight leading-tight ${theme.text}`}>Mapa de Pontos</p>
               <p className={`text-sm ${theme.subtext} leading-relaxed`}>
                 Toque em qualquer marcador no mapa para ver as linhas que passam naquele ponto.
               </p>
@@ -380,7 +345,7 @@ const MapTab: React.FC<MapTabProps> = ({
           }}
         >
           <div className="flex justify-center pt-3 pb-1 shrink-0 cursor-grab">
-            <div className="w-10 h-1 rounded-full bg-white/20" />
+            <div className={`w-10 h-1 rounded-full ${lightTheme ? 'bg-gray-300' : 'bg-white/20'}`} />
           </div>
 
           <div className="flex items-start justify-between px-5 pt-2 pb-3 shrink-0">
@@ -397,7 +362,7 @@ const MapTab: React.FC<MapTabProps> = ({
                   onClick={() => onShareStop(selectedStop.id, selectedStop.nome)}
                   className="shrink-0 p-1.5 rounded-xl bg-white/5 border border-white/10 active:scale-95 transition-all flex items-center justify-center"
                   aria-label="Compartilhar ponto"
-                ><LinkIcon size={16} /></button>
+                ><ShareIcon size={16} /></button>
               </div>
               <div className="flex items-center gap-3 mt-0.5">
                 <p className={`text-[10px] font-bold ${theme.subtext}`}>Nº {selectedStop.id}</p>
@@ -490,7 +455,7 @@ const MapTab: React.FC<MapTabProps> = ({
                           className={`rounded-xl p-2 transition-all active:scale-95 border ${isMapMiniActive ? 'bg-blue-600 border-blue-500' : 'bg-blue-600/15 border-blue-500/30'}`}
                           aria-label="Ver ao vivo"
                         >
-                          <img src="/onibus_realtime.png" alt="Ao vivo" style={{ width: 18, height: 18, objectFit: 'contain' }} />
+                          <img src="/onibus.svg" alt="Ao vivo" style={{ width: 18, height: 18, objectFit: 'contain' }} />
                         </button>
                       )}
                       <button

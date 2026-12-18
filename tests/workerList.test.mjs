@@ -83,7 +83,7 @@ function makeFetch(pontoByLine) {
   const pushes = [];
   const fetchFn = async (url, opts) => {
     const u = String(url);
-    if (u.startsWith('https://cademeubau.vercel.app/api/ponto')) {
+    if (u.startsWith('https://cademeubau.com.br/api/ponto')) {
       const line = new URL(u).searchParams.get('linha');
       return {
         ok: true,

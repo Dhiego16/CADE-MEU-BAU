@@ -121,7 +121,11 @@ export interface LeafletLib {
   icon: (opts: object) => object;
   marker: (latlng: [number, number], opts: object) => LeafletMarker;
   map: (el: HTMLElement, opts: object) => LeafletMap;
-  tileLayer: (url: string, opts: object) => { addTo: (map: LeafletMap) => void };
+  tileLayer: (url: string, opts: object) => {
+    addTo: (map: LeafletMap) => void;
+    on: (event: string, handler: () => void) => unknown;
+    off: (event: string, handler: () => void) => unknown;
+  };
   control: { zoom: (opts: object) => { addTo: (map: LeafletMap) => void } };
   divIcon: (opts: object) => object;
   polyline: (coords: [number, number][], opts: object) => { addTo: (map: LeafletMap) => unknown; remove: () => void };

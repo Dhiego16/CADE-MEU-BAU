@@ -3,9 +3,38 @@ import { CloudSync } from './useCloudSync';
 import { readVaultDoc, writeVaultDoc, deleteVaultDoc, watchVaultDoc } from '../utils/cloud';
 import {
   VaultPayload, VaultBlob, MIN_PASSPHRASE,
-  newSalt, deriveKey, encryptPayload, decryptPayload, mergePayload, snapshotPayload,
+  newSalt, deriveKey, encryptPayload, decryptPayload, mergePayload, mergePortal, snapshotPayload,
   readLocalPayload, writeLocalPayload, saveDeviceKey, loadDeviceKey, clearDeviceKey,
 } from '../utils/vault';
+import {
+  PORTAL_CREDS_EVENT, clearPortalCreds, loadPortalCreds, readPortalMarkers, savePortalCreds,
+} from '../utils/portalCreds';
+
+type PortalPart = Pick<VaultPayload, 'portal' | 'portalAtualizadoEm' | 'portalRemovidoEm'>;
+const PORTAL_VAZIO: PortalPart = { portal: null, portalAtualizadoEm: 0, portalRemovidoEm: 0 };
+
+/** Parte do portal como está neste aparelho (login decifrado + carimbos). */
+async function localPortalPart(): Promise<PortalPart> {
+  const [creds, markers] = await Promise.all([loadPortalCreds(), Promise.resolve(readPortalMarkers())]);
+  if (!creds) return { portal: null, portalAtualizadoEm: 0, portalRemovidoEm: markers.removidoEm };
+  // Conexão anterior a este recurso, sem carimbo: carimba agora para ela
+  // entrar no cofre como a mais nova na primeira abertura.
+  const conectadoEm = markers.conectadoEm || Date.now();
+  if (!markers.conectadoEm) await savePortalCreds(creds, conectadoEm);
+  return { portal: creds, portalAtualizadoEm: conectadoEm, portalRemovidoEm: markers.removidoEm };
+}
+
+/** Aplica no aparelho o login decidido pela mescla (restaura ou remove). */
+async function applyPortalPart(part: PortalPart): Promise<void> {
+  const atual = await loadPortalCreds();
+  if (part.portal) {
+    if (!atual || atual.cpf !== part.portal.cpf || atual.senha !== part.portal.senha) {
+      await savePortalCreds(part.portal, part.portalAtualizadoEm || Date.now());
+    }
+  } else if (atual) {
+    await clearPortalCreds(part.portalRemovidoEm || Date.now());
+  }
+}
 
 export type VaultState = 'off' | 'needs_login' | 'checking' | 'none' | 'locked' | 'unlocked' | 'error';
 
@@ -33,6 +62,7 @@ export function useSitpassVault(cloud: CloudSync): SitpassVault {
   const [attempt, setAttempt] = useState(0);
 
   const keyRef = useRef<CryptoKey | null>(null);
+  const portalRef = useRef<PortalPart>(PORTAL_VAZIO);
   const saltRef = useRef('');
   const lastSynced = useRef('');
   const unsubRef = useRef<(() => void) | null>(null);
@@ -42,12 +72,13 @@ export function useSitpassVault(cloud: CloudSync): SitpassVault {
     unsubRef.current?.(); unsubRef.current = null;
     if (pushTimer.current) { clearTimeout(pushTimer.current); pushTimer.current = null; }
     keyRef.current = null;
+    portalRef.current = PORTAL_VAZIO;
   }, []);
 
   /** Abre o cofre com a chave: mescla com o aparelho, grava o que faltar e passa a escutar a nuvem. */
   const activate = useCallback(async (u: string, key: CryptoKey, salt: string, remoteBlob: VaultBlob | null) => {
     const remote = remoteBlob ? await decryptPayload(key, u, remoteBlob) : null; // lança se a senha estiver errada
-    const local = readLocalPayload();
+    const local = readLocalPayload(await localPortalPart());
     const merged = mergePayload(local, remote);
 
     if (!remote || snapshotPayload(merged) !== snapshotPayload(remote)) {
@@ -55,7 +86,15 @@ export function useSitpassVault(cloud: CloudSync): SitpassVault {
     }
     keyRef.current = key;
     saltRef.current = salt;
+    portalRef.current = {
+      portal: merged.portal,
+      portalAtualizadoEm: merged.portalAtualizadoEm,
+      portalRemovidoEm: merged.portalRemovidoEm,
+    };
     lastSynced.current = snapshotPayload(merged);
+    // Restaura (ou remove) a conexão do portal neste aparelho e avisa as
+    // telas: a aba SitPass já mostra o saldo atualizando, sem pedir login.
+    await applyPortalPart(portalRef.current);
     if (snapshotPayload(merged) !== snapshotPayload(local)) writeLocalPayload(merged);
 
     unsubRef.current?.();
@@ -70,8 +109,20 @@ export function useSitpassVault(cloud: CloudSync): SitpassVault {
       try {
         const p = await decryptPayload(keyRef.current!, u, blob);
         if (snapshotPayload(p) === lastSynced.current) return;
-        lastSynced.current = snapshotPayload(p);
-        writeLocalPayload(p);
+        // Mescla o login com o deste aparelho para uma conexão feita aqui
+        // (ainda não enviada) não ser apagada por uma versão antiga da nuvem.
+        const merged = { ...p, ...mergePortal(await localPortalPart(), p) };
+        portalRef.current = {
+          portal: merged.portal,
+          portalAtualizadoEm: merged.portalAtualizadoEm,
+          portalRemovidoEm: merged.portalRemovidoEm,
+        };
+        lastSynced.current = snapshotPayload(merged);
+        await applyPortalPart(portalRef.current);
+        writeLocalPayload(merged);
+        if (snapshotPayload(merged) !== snapshotPayload(p)) {
+          await writeVaultDoc(u, await encryptPayload(keyRef.current!, u, merged, saltRef.current));
+        }
         setLastSyncAt(Date.now());
       } catch { teardown(); setState('locked'); }
     });
@@ -112,24 +163,32 @@ export function useSitpassVault(cloud: CloudSync): SitpassVault {
     if (state !== 'unlocked' || !uid) return;
     const check = () => {
       if (!keyRef.current) return;
-      if (snapshotPayload(readLocalPayload()) === lastSynced.current) return;
-      if (pushTimer.current) clearTimeout(pushTimer.current);
-      pushTimer.current = setTimeout(async () => {
-        const cur = readLocalPayload();
-        try {
-          await writeVaultDoc(uid, await encryptPayload(keyRef.current!, uid, cur, saltRef.current));
-          lastSynced.current = snapshotPayload(cur);
-          setLastSyncAt(Date.now());
-          setError(null);
-        } catch { setError('Falha ao sincronizar os cartões.'); }
-      }, PUSH_DEBOUNCE_MS);
+      void (async () => {
+        // Relê o login do aparelho: conectar, desconectar ou senha
+        // inválida (401) refletem no cofre na próxima sincronização.
+        const part = await localPortalPart();
+        portalRef.current = part;
+        if (snapshotPayload(readLocalPayload(part)) === lastSynced.current) return;
+        if (pushTimer.current) clearTimeout(pushTimer.current);
+        pushTimer.current = setTimeout(async () => {
+          const cur = readLocalPayload(await localPortalPart());
+          try {
+            await writeVaultDoc(uid, await encryptPayload(keyRef.current!, uid, cur, saltRef.current));
+            lastSynced.current = snapshotPayload(cur);
+            setLastSyncAt(Date.now());
+            setError(null);
+          } catch { setError('Falha ao sincronizar os cartões.'); }
+        }, PUSH_DEBOUNCE_MS);
+      })();
     };
     const id = setInterval(check, POLL_MS);
     document.addEventListener('visibilitychange', check);
+    window.addEventListener(PORTAL_CREDS_EVENT, check);
     check();
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', check);
+      window.removeEventListener(PORTAL_CREDS_EVENT, check);
       if (pushTimer.current) { clearTimeout(pushTimer.current); pushTimer.current = null; }
     };
   }, [state, uid]);

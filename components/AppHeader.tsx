@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { haptic } from '../utils';
+import { fotoContaUrl } from '../utils/avatar';
 
 interface AppHeaderProps {
   theme: ThemeTokens;
@@ -19,6 +20,8 @@ interface AppHeaderProps {
   userPhoto: string | null;
   userInitial: string | null;
   onOpenAccount: () => void;
+  /** Toque no logo: volta para a tela inicial (aba Busca limpa). */
+  onGoHome?: () => void;
 }
 
 const AppHeader: React.FC<AppHeaderProps> = ({
@@ -37,7 +40,11 @@ const AppHeader: React.FC<AppHeaderProps> = ({
   userPhoto,
   userInitial,
   onOpenAccount,
+  onGoHome,
 }) => {
+  const [fotoFalhou, setFotoFalhou] = useState(false);
+  useEffect(() => { setFotoFalhou(false); }, [userPhoto]);
+  const fotoUrl = fotoContaUrl(userPhoto);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [showOfflineBanner, setShowOfflineBanner] = useState(false);
 
@@ -72,12 +79,17 @@ const AppHeader: React.FC<AppHeaderProps> = ({
       style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 8px)' }}
     >
       <div className="mx-auto flex w-full max-w-md items-center justify-between gap-2">
-        {/* Botão flutuante: logo */}
-        <div className={`${glass} pointer-events-auto rounded-full px-4 py-2.5`}>
-          <div className={`font-black italic ${logoColor} text-base tracking-tighter skew-x-[-10deg] whitespace-nowrap`}>
+        {/* Botão flutuante: logo (volta para a tela inicial) */}
+        <button
+          type="button"
+          onClick={() => { onGoHome?.(); haptic(30); }}
+          className={`${glass} pointer-events-auto rounded-full px-4 py-2.5 transition-transform active:scale-95`}
+          aria-label="Voltar para a tela inicial"
+        >
+          <span className={`block font-black italic ${logoColor} text-base tracking-tighter skew-x-[-10deg] whitespace-nowrap`}>
             CADÊ MEU BAÚ?
-          </div>
-        </div>
+          </span>
+        </button>
 
         <div className="flex items-center gap-2">
           {/* Botão flutuante: contador (aparece/some com animação) */}
@@ -130,8 +142,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({
             className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center overflow-hidden rounded-full transition-transform active:scale-90`}
             aria-label="Minha conta"
           >
-            {userPhoto ? (
-              <img src={userPhoto} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+            {fotoUrl && !fotoFalhou ? (
+              <img src={fotoUrl} alt="" referrerPolicy="no-referrer" onError={() => setFotoFalhou(true)} className="h-full w-full object-cover" />
             ) : userInitial ? (
               <span className="flex h-full w-full items-center justify-center bg-yellow-400 font-black text-black">
                 {userInitial}

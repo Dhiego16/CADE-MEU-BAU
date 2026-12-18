@@ -14,6 +14,7 @@ import {
 } from '../utils/sitpass';
 import { PortalCreds, clearPortalCreds, hasPortalCreds, loadPortalCreds, savePortalCreds } from '../utils/portalCreds';
 import { VAULT_RESTORED_EVENT } from '../utils/vault';
+import { markSitpassSaved } from '../utils/analytics';
 
 const FAVORITO_KEY = 'cade_meu_bau_sitpass_favorito';
 const SALDO_KEY = 'cade_meu_bau_saldo_historico';
@@ -158,6 +159,7 @@ export function useSitpass() {
       const lista = await consultarPortal(creds);
       if (salvar) {
         const salvou = await savePortalCreds(creds);
+        if (salvou) markSitpassSaved(); // contagem anônima pro Admin (sem dado pessoal)
         setConectado(salvou);
         if (!salvou) setErroConexao('Saldo consultado, mas não foi possível salvar a conta neste aparelho.');
       }
@@ -248,16 +250,30 @@ export function useSitpass() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // O cofre na nuvem restaurou dados neste aparelho: relê favorito e saldo
+  // O cofre na nuvem restaurou dados neste aparelho: relê favorito e saldo.
+  // Se a restauração trouxe a conexão do portal (login guardado no cofre),
+  // já atualiza o saldo sozinho, sem pedir CPF/senha.
+  const conectadoRef = useRef(conectado);
+  useEffect(() => { conectadoRef.current = conectado; }, [conectado]);
   useEffect(() => {
     const reload = () => {
       try { setSaldoHistorico(JSON.parse(localStorage.getItem(SALDO_KEY) || 'null')); } catch { setSaldoHistorico(null); }
       try { setFavorito(JSON.parse(localStorage.getItem(FAVORITO_KEY) || 'null')); } catch { setFavorito(null); }
-      setConectado(hasPortalCreds());
+      const agoraConectado = hasPortalCreds();
+      setConectado(agoraConectado);
+      if (agoraConectado && !conectadoRef.current) void atualizarFavorito();
+      if (!agoraConectado && conectadoRef.current) {
+        // Desconectou em outro aparelho e o cofre propagou a remoção.
+        setCartoes([]);
+        setFavoritoSaldo(null);
+        setFavoritoDataSaldo(null);
+        setFavoritoAtualizadoAs(null);
+      }
+      conectadoRef.current = agoraConectado;
     };
     window.addEventListener(VAULT_RESTORED_EVENT, reload);
     return () => window.removeEventListener(VAULT_RESTORED_EVENT, reload);
-  }, []);
+  }, [atualizarFavorito]);
 
   return {
     // conta do portal

@@ -3,6 +3,9 @@ import { haptic } from '../utils';
 import { trackEvent } from '../utils/analytics';
 import {
   BUSCA_OK_EVENT,
+  InstallPlatform,
+  detectInstallPlatform,
+  isStandaloneInstalled,
   getVisits,
   hasSeenValue,
   isSnoozed,
@@ -17,6 +20,7 @@ export interface UsePWAReturn {
   showUpdateBanner: boolean;
   isInstalled: boolean;
   isIosDevice: boolean;
+  installPlatform: InstallPlatform;
   handleInstall: () => Promise<void>;
   dismissInstallBanner: () => void;
   setShowIosInstructions: (v: boolean) => void;
@@ -32,7 +36,10 @@ export function usePWA(): UsePWAReturn {
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
   const [isInstalled, setIsInstalled] = useState(() =>
-    window.matchMedia('(display-mode: standalone)').matches
+    isStandaloneInstalled(
+      window.matchMedia('(display-mode: standalone)').matches,
+      (navigator as Navigator & { standalone?: boolean }).standalone,
+    )
   );
   const [showUpdateBanner, setShowUpdateBanner] = useState(false);
 
@@ -43,7 +50,8 @@ export function usePWA(): UsePWAReturn {
   const installedRef = useRef(isInstalled);
   installedRef.current = isInstalled;
 
-  const isIosDevice = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const installPlatform = detectInstallPlatform(navigator.userAgent, navigator.maxTouchPoints);
+  const isIosDevice = installPlatform === 'iphone-safari' || installPlatform === 'ipad-safari' || installPlatform === 'ios-outro';
 
   const hideInstallBanner = useCallback(() => {
     bannerVisibleRef.current = false;
@@ -51,7 +59,7 @@ export function usePWA(): UsePWAReturn {
     setShowInstallBanner(false);
   }, []);
 
-  // ── Banner de instalação: só depois de ver valor; fechar é "depois" ───────
+  // ── Banner de instalação: desde a 1ª visita; fechar é "depois" ───────────
   useEffect(() => {
     if (isInstalled) return;
 
@@ -59,6 +67,8 @@ export function usePWA(): UsePWAReturn {
 
     const tryShow = () => {
       if (installedRef.current || bannerVisibleRef.current) return;
+      // Firefox de PC não instala PWA: não prometer o que não dá.
+      if (installPlatform === 'desktop-outro') return;
       const visits = getVisits(localStorage);
       const ok = shouldShowInstallBanner({
         installed: false,
@@ -74,13 +84,7 @@ export function usePWA(): UsePWAReturn {
       }
     };
 
-    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
-
     const timers: Array<ReturnType<typeof setTimeout>> = [];
-    if (isIos && isSafari) {
-      timers.push(setTimeout(tryShow, 3000));
-    }
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -100,7 +104,9 @@ export function usePWA(): UsePWAReturn {
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
     window.addEventListener(BUSCA_OK_EVENT, onBuscaOk);
-    timers.push(setTimeout(tryShow, 4000));
+    // Respiro de 6s na 1ª visita: a pessoa vê o app antes do convite;
+    // busca com resultado chama tryShow na hora (onBuscaOk).
+    timers.push(setTimeout(tryShow, 6000));
 
     return () => {
       timers.forEach(clearTimeout);
@@ -108,7 +114,7 @@ export function usePWA(): UsePWAReturn {
       window.removeEventListener('appinstalled', onInstalled);
       window.removeEventListener(BUSCA_OK_EVENT, onBuscaOk);
     };
-  }, [isInstalled, hideInstallBanner]);
+  }, [isInstalled, hideInstallBanner, installPlatform, isIosDevice]);
 
   // ── Service Worker update detection ───────────────────────────────────────
   useEffect(() => {
@@ -174,6 +180,7 @@ export function usePWA(): UsePWAReturn {
     showUpdateBanner,
     isInstalled,
     isIosDevice,
+    installPlatform,
     handleInstall,
     dismissInstallBanner,
     setShowIosInstructions,

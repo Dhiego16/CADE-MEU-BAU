@@ -10,7 +10,6 @@ export const ICONS = {
   noFavorito:  '/no_favorito.png',
   alertOn:     '/alert_on.png',
   alertOff:    '/alert_off.png',
-  share:       '/share.png',
   editar:      '/editar.png',
   fechar:      '/fechar.png',
 
@@ -27,7 +26,7 @@ export const ICONS = {
 
   // Mapa / Realtime
   pontoMapa:   '/ponto.png',
-  onibusLive:  '/onibus_realtime.png',
+  onibusLive:  '/onibus.svg',
 
   // Logo / App
   logo:        '/logo.png',

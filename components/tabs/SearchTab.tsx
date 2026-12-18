@@ -25,6 +25,8 @@ interface MiniMapConfig {
   stopLat: number;
   stopLng: number;
   stopNome: string;
+  stopId?: string;
+  stopConhecido?: boolean;
   destination: string;
 }
 
@@ -61,7 +63,7 @@ interface SearchTabProps {
   theme: ThemeTokens;
   cardProps: Omit<BusLineCardProps, 'line' | 'staggerIndex'>;
   parseTime: (t?: string) => number;
-  getStopCoords: (id: string) => { lat: number; lng: number; nome: string; id: string };
+  getStopCoords: (id: string) => { lat: number; lng: number; nome: string; id: string; conhecido?: boolean };
   selectedStop: { id: string; nome: string } | null;
   nearbyStops: NearbyStop[];
   locationStatus: 'idle' | 'loading' | 'granted' | 'denied' | 'unavailable';
@@ -164,7 +166,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
     not_found:    { icon: '/ponto.png',        title: 'Ponto não encontrado', desc: `O ponto "${stopId}" não existe ou está inativo.`,         color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
     no_buses:     { icon: '/relogio.svg',    title: 'Sem ônibus agora',     desc: `Nenhum ônibus previsto para o ponto "${stopId}" neste momento — pode ser fora do horário de operação. Tente novamente mais tarde.`, color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
     layout_unknown: { icon: '/alerta.png',   title: 'Horários desatualizados', desc: 'A fonte dos horários mudou o formato e não conseguimos ler as previsões agora. Tente novamente em alguns minutos.', color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
-    no_lines:     { icon: '/onibus_realtime.png', title: 'Linha não opera aqui', desc: `A linha "${lineFilter}" não para neste ponto agora.`, color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
+    no_lines:     { icon: '/onibus.svg', title: 'Linha não opera aqui', desc: `A linha "${lineFilter}" não para neste ponto agora.`, color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
     invalid_stop: { icon: '/alerta.png',    title: 'Número inválido',      desc: 'Digite um número de ponto válido. Ex: 31700',             color: 'border-red-500/30 text-red-400 bg-red-500/10' },
   };
 
@@ -467,12 +469,14 @@ const SearchTab: React.FC<SearchTabProps> = ({
                         stopLat: stopCoords.lat,
                         stopLng: stopCoords.lng,
                         stopNome: selectedStop?.nome ?? stopCoords.nome ?? `Ponto ${sId}`,
+                        stopId: sId,
+                        stopConhecido: stopCoords.conhecido !== false,
                         destination: line.destination,
                       });
                     }}
                     className={`w-full mt-1 py-2.5 rounded-2xl font-black text-[10px] uppercase tracking-widest flex items-center justify-center gap-2 active:scale-95 transition-all ${isActive ? 'bg-blue-700 text-white' : 'bg-blue-600/15 text-blue-400 border border-blue-500/30'}`}
                   >
-                    <img src="/onibus_realtime.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+                    <img src="/onibus.svg" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
                     {isActive ? 'Fechar mapa ao vivo' : `Ver linha ${line.number} ao vivo`}
                     {!isActive && <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />}
                   </button>
@@ -484,6 +488,8 @@ const SearchTab: React.FC<SearchTabProps> = ({
                     stopLat={activeMiniMap.stopLat}
                     stopLng={activeMiniMap.stopLng}
                     stopNome={activeMiniMap.stopNome}
+                    stopId={activeMiniMap.stopId}
+                    stopConhecido={activeMiniMap.stopConhecido}
                     lineNumber={activeMiniMap.lineNumber}
                     destination={activeMiniMap.destination}
                     refreshKey={miniMapRefreshKey}
@@ -516,7 +522,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
 
           {busLines.length === 0 && !errorMsg && !showNearbySection && (
             <div className="py-20 text-center opacity-10 flex flex-col items-center">
-              <img src="/onibus_realtime.png" alt="" className="mb-6" style={{ width: 90, height: 90, objectFit: 'contain', opacity: 0.15 }} />
+              <img src="/onibus.svg" alt="" className="mb-6" style={{ width: 90, height: 90, objectFit: 'contain', opacity: 0.15 }} />
               <p className={`font-black text-[12px] uppercase tracking-[0.5em] px-10 leading-relaxed ${theme.subtext}`}>
                 Aguardando número do ponto...
               </p>

@@ -1,7 +1,7 @@
 // Ícones SVG inline do app (traço, currentColor) — substituem os emojis
 // que existiam na interface. Estilo azul/amarelo do app; o tamanho e a cor
 // vêm de `size` e do `color` do elemento pai.
-import type { SVGProps } from 'react';
+import type { CSSProperties, SVGProps } from 'react';
 
 type IconProps = { size?: number; className?: string };
 
@@ -38,12 +38,16 @@ export const PinIcon = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+// Mesmo desenho do marcador /onibus.svg (frente do ônibus: para-brisa
+// dividido, retrovisores e faróis), em traço currentColor para os cards.
 export const BusIcon = ({ size = 16, className }: IconProps) => (
   <svg {...svgProps(size, className)}>
-    <path d="M3 16V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    <path d="M3 10h18" />
-    <circle cx="7.5" cy="18.5" r="1.6" />
-    <circle cx="16.5" cy="18.5" r="1.6" />
+    <path d="M5 17V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5V17a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />
+    <path d="M7.5 7h4v4.5h-4zM12.5 7h4v4.5h-4z" />
+    <path d="M5 11H3.8A.8.8 0 0 1 3 10.2V8.8A.8.8 0 0 1 3.8 8H5M19 11h1.2a.8.8 0 0 0 .8-.8V8.8A.8.8 0 0 0 20.2 8H19" />
+    <circle cx="8.2" cy="15.4" r="1" />
+    <circle cx="15.8" cy="15.4" r="1" />
+    <path d="M10.6 15.4h2.8M7.5 19v1.5M16.5 19v1.5" />
   </svg>
 );
 
@@ -166,5 +170,45 @@ export const RunnerIcon = ({ size = 18, className }: IconProps) => (
 export const ChevronDownIcon = ({ size = 16, className }: IconProps) => (
   <svg {...svgProps(size, className)}>
     <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+// Ícone de compartilhar do app: quadrado com seta para cima (símbolo
+// clássico do iOS), desenhado em SVG — é o ÚNICO ícone de compartilhar
+// da interface (modal de instalação, botões de compartilhar linha/ponto).
+// Sem emoji e sem imagem externa; cor via `color` (padrão: currentColor).
+export const ShareIcon = ({ size = 20, className, color, style }: IconProps & { color?: string; style?: CSSProperties }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 14 14"
+    fill="none"
+    stroke={color ?? 'currentColor'}
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    role="img"
+    aria-label="Compartilhar"
+    className={className}
+    style={style}
+  >
+    <path d="M7 1v7.5" />
+    <path d="M4 3.8 7 1l3 2.8" />
+    <path d="M3.5 6H2v7h10V6h-1.5" />
+  </svg>
+);
+
+// Estrela de favoritar: `filled` = linha favoritada (preenchida);
+// sem filled, só o contorno. A cor vem do elemento pai (currentColor) —
+// nunca imagem preta, que sumia no tema escuro.
+export const StarIcon = ({ size = 20, className, filled = false }: IconProps & { filled?: boolean }) => (
+  <svg {...svgProps(size, className)} fill={filled ? 'currentColor' : 'none'}>
+    <path d="m12 3 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.9-5.4 2.9 1-6L3.3 9.4l6-.9L12 3Z" />
+  </svg>
+);
+
+export const CloseIcon = ({ size = 18, className }: IconProps) => (
+  <svg {...svgProps(size, className)}>
+    <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );

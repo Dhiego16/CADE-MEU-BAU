@@ -57,7 +57,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
           <div className="flex-1 min-w-0">
             <p className="font-black text-[10px] uppercase tracking-widest">Cartões em qualquer aparelho</p>
             <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
-              Entre com o Google para guardar seus CPFs e o cartão favorito na nuvem, protegidos por uma senha só sua.
+              Entre com o Google para guardar seus CPFs, o cartão favorito e o login do Portal do Bilhete Único na nuvem, protegidos por uma senha só sua.
             </p>
           </div>
         </div>
@@ -104,7 +104,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
             haptic(30);
             const ok = await confirmar({
               titulo: 'Apagar da nuvem',
-              mensagem: 'Apagar os cartões da nuvem? Eles continuam neste aparelho, mas deixam de sincronizar.',
+              mensagem: 'Apagar o cofre da nuvem? Os dados continuam neste aparelho, mas deixam de sincronizar.',
               textoConfirmar: 'Apagar',
               perigo: true,
             });
@@ -177,7 +177,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
         <div className="flex-1 min-w-0">
           <p className="font-black text-[10px] uppercase tracking-widest">Guardar cartões na nuvem</p>
           <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
-            CPFs, cartão favorito e último saldo são criptografados neste aparelho antes de subir. A senha não sai daqui.
+            CPFs, cartão favorito, último saldo e o login do Portal do Bilhete Único são criptografados neste aparelho antes de subir. A senha do cofre não sai daqui e, sem ela, ninguém lê o conteúdo.
             Se você esquecer, não dá para recuperar.
           </p>
         </div>

@@ -5,6 +5,7 @@ import { haptic } from '../utils';
 import { termoJaAceito, registrarAceite } from '../utils/termos';
 import TermoPrivacidade from './TermoPrivacidade';
 import { confirmar } from '../utils/popup';
+import { fotoContaUrl } from '../utils/avatar';
 
 interface CloudSyncCardProps {
   cloud: CloudSync;
@@ -25,6 +26,8 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
   const [, setTick] = useState(0);
   const [termoAceito, setTermoAceito] = useState<boolean>(() => termoJaAceito('conta'));
   const [menuAberto, setMenuAberto] = useState(false);
+  const [fotoFalhou, setFotoFalhou] = useState(false);
+  useEffect(() => { setFotoFalhou(false); }, [cloud.user?.photo]);
   useEffect(() => {
     if (!cloud.user) return;
     const id = setInterval(() => setTick(t => t + 1), 15000);
@@ -68,8 +71,9 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
     : cloud.status === 'error' ? 'Falha ao sincronizar'
     : `Sincronizado ${ago(cloud.lastSyncAt)}`.trim();
 
-  const avatar = cloud.user.photo ? (
-    <img src={cloud.user.photo} alt="" referrerPolicy="no-referrer" className="w-9 h-9 rounded-full shrink-0" />
+  const fotoUrl = fotoContaUrl(cloud.user.photo);
+  const avatar = fotoUrl && !fotoFalhou ? (
+    <img src={fotoUrl} alt="" referrerPolicy="no-referrer" onError={() => setFotoFalhou(true)} className="w-9 h-9 rounded-full shrink-0 object-cover" />
   ) : (
     <span className="w-9 h-9 rounded-full bg-yellow-400 text-black font-black flex items-center justify-center shrink-0">
       {first.charAt(0).toUpperCase()}

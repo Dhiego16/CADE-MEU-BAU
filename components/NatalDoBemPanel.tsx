@@ -3,6 +3,7 @@ import { ThemeTokens } from '../types';
 import { BusIcon, ChevronDownIcon, ClockIcon } from './icons';
 import {
   NATAL_DO_BEM_LINHAS,
+  NATAL_DO_BEM_DATAS_ESPECIAIS,
   NATAL_DO_BEM_TARIFA,
   NATAL_DO_BEM_FIM_TEXTO,
   NATAL_DO_BEM_EXPANDIDO_INICIAL,
@@ -67,6 +68,17 @@ const NatalDoBemPanel: React.FC<{
           <p className={`text-[9px] font-bold leading-relaxed ${theme.subtext}`}>
             Ônibus para o Centro Cultural Oscar Niemeyer. 989 gratuita · 990 e 991: {formatarTarifa(NATAL_DO_BEM_TARIFA)} · até {NATAL_DO_BEM_FIM_TEXTO}
           </p>
+          <div className="space-y-1.5">
+            <p className="text-[10px] font-black uppercase tracking-widest text-yellow-400 flex items-center gap-1.5">
+              <ClockIcon size={12} />
+              Datas especiais de dezembro
+            </p>
+            {NATAL_DO_BEM_DATAS_ESPECIAIS.map(d => (
+              <p key={d.data} className={`text-[10px] font-bold leading-relaxed ${theme.subtext} pl-1`}>
+                <span className={`font-black ${theme.text}`}>{d.rotulo}:</span> {d.descricao}
+              </p>
+            ))}
+          </div>
           <div className="space-y-4">
             {NATAL_DO_BEM_LINHAS.map(l => (
               <div key={l.numero} className="space-y-1.5">

@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ThemeTokens, LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
+import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { escapeHtml } from '../utils/escapeHtml';
 import { trajetoMapa, type OpcaoRota, type PontoTrajeto } from '../utils/planejador';
+import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
+import { estiloContornoRota, estiloRotaAPe, estiloRotaOnibus } from '../utils/rotaVisual';
 
 export interface RouteMapProps {
   opcao: OpcaoRota;
@@ -41,6 +44,7 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
   const isMountedRef = useRef(true);
 
   const [mapReady, setMapReady] = useState(false);
+  const { estadoSkeleton, ligarTiles } = useMapSkeleton();
 
   const limparCamadas = () => {
     camadasRef.current.forEach((c) => c.remove());
@@ -52,11 +56,16 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
     limparCamadas();
     const { pontos, pernas } = trajetoMapa(opcao, userLoc);
 
-    // Trechos: ônibus em amarelo cheio, a pé em azul tracejado.
+    // Trechos com contorno claro por baixo: ônibus em amarelo cheio, a pé
+    // em azul tracejado (mesmo visual da rota do Modo Viagem).
     for (const perna of pernas) {
-      const linha = L.polyline([perna.de, perna.para], perna.tipo === 'ape'
-        ? { color: '#3b82f6', weight: 3, opacity: 0.85, dashArray: '6, 6' }
-        : { color: '#fbbf24', weight: 4, opacity: 0.9 });
+      const tracejada = perna.tipo === 'ape';
+      const contorno = L.polyline([perna.de, perna.para], estiloContornoRota(tracejada));
+      contorno.addTo(map);
+      camadasRef.current.push(contorno);
+      const linha = L.polyline([perna.de, perna.para], tracejada
+        ? estiloRotaAPe(true)
+        : estiloRotaOnibus());
       linha.addTo(map);
       camadasRef.current.push(linha);
     }
@@ -119,7 +128,9 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
         attributionControl: false,
       } as object);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      const camadaTiles = L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS);
+      ligarTiles(camadaTiles);
+      camadaTiles.addTo(map);
 
       leafletMapRef.current = map;
       if (isMountedRef.current) setMapReady(true);
@@ -146,17 +157,7 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
   const areaMapa = (
     <div style={{ position: 'relative', height, width: '100%' }}>
       <div ref={mapDivRef} style={{ height: '100%', width: '100%' }} />
-      {!mapReady && (
-        <div
-          className="absolute inset-0 flex items-center justify-center gap-2"
-          style={{ background: lightTheme ? '#eff6ff' : '#0f172a' }}
-        >
-          <div className="w-5 h-5 border-2 border-yellow-400 border-t-transparent rounded-full animate-spin" />
-          <span className={`text-[10px] font-black uppercase tracking-widest ${theme.subtext}`}>
-            Carregando...
-          </span>
-        </div>
-      )}
+      <MapSkeleton estado={estadoSkeleton} light={lightTheme} compacto />
     </div>
   );
 

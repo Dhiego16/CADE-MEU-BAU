@@ -11,8 +11,8 @@ import {
   normalizarNumeroPonto,
   validarSugestao,
 } from '../utils/sugerirPonto.ts';
-import {
-  origemPermitidaSugestao,
+import worker, {
+  metadataSugestao,
   validarSugestaoPonto,
 } from '../worker/cade-meu-bau-alerts.js';
 
@@ -104,12 +104,92 @@ test('Worker repete a validação: número, bbox e referência hostil', () => {
   assert.equal(validarSugestaoPonto({ numero: '99999', lat: 'x', lng: COORDS_OK.lng }).ok, false);
 });
 
-test('Worker: CORS só das origens do app', () => {
-  assert.equal(origemPermitidaSugestao('https://cademeubau.vercel.app'), true);
-  assert.equal(origemPermitidaSugestao('https://localhost'), true);
-  assert.equal(origemPermitidaSugestao('capacitor://localhost'), true);
-  assert.equal(origemPermitidaSugestao('http://localhost:5173'), true);
-  assert.equal(origemPermitidaSugestao('https://site-qualquer.com'), false);
-  assert.equal(origemPermitidaSugestao(null), false);
-  assert.equal(origemPermitidaSugestao(''), false);
+test('Worker: /sugerir-ponto aceita app e sandbox (proteção é validação + limite + moderação)', async () => {
+  // Inclusive "null" (iframe sandbox do Admin) e origem qualquer: quem
+  // barra spam é a validação de número/bbox, o limite de 5/h por IP e
+  // a moderação manual. Corpo inválido prova que passou do CORS e caiu
+  // na validação, sem enfileirar nada.
+  const kv = {
+    get: async () => null,
+    put: async () => { throw new Error('não devia gravar'); },
+  };
+  for (const origin of ['https://cademeubau.com.br', 'null']) {
+    const res = await worker.fetch(new Request('https://worker.example/sugerir-ponto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: origin },
+      body: JSON.stringify({ numero: 'x' }),
+    }), { ALERTS_KV: kv });
+    assert.equal(res.status, 400, origin);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'),
+      origin === 'null' ? '*' : origin);
+  }
+});
+
+test('Worker admin: listagem usa metadata da chave, sem KV.get por sugestão', async () => {
+  const dados = { numero: '30417', lat: -16.7659, lng: -49.34921, referencia: 'Terminal', criadoEm: '2026-12-17T23:00:00.000Z' };
+  assert.deepEqual(metadataSugestao(dados), dados);
+  let gets = 0;
+  const kv = {
+    list: async ({ prefix }) => ({
+      list_complete: true,
+      keys: prefix === 'sugestao:'
+        ? Array.from({ length: 80 }, (_, i) => ({ name: `sugestao:${i}:a`, metadata: dados }))
+        : [],
+    }),
+    get: async () => { gets += 1; return null; },
+    put: async () => {},
+  };
+  const res = await worker.fetch(new Request('https://worker.example/admin/sugestoes', {
+    headers: { 'X-Admin-Pin': 'pin-de-teste' },
+  }), { ALERTS_KV: kv, ADMIN_PIN: 'pin-de-teste' });
+  assert.equal(res.status, 200);
+  const corpo = await res.json();
+  assert.equal(corpo.sugestoes.length, 80);
+  assert.equal(corpo.truncado, false);
+  // Só o get do rate limit do PIN; nenhum get por sugestão.
+  assert.equal(gets, 1);
+});
+
+test('Worker admin: PIN confere só exato e nome do ponto aprovado', async () => {
+  const { pinConfere, nomePontoAprovado } = await import('../worker/cade-meu-bau-alerts.js');
+  assert.equal(pinConfere('12345678', '12345678'), true);
+  assert.equal(pinConfere('12345679', '12345678'), false);
+  assert.equal(pinConfere('1234567', '12345678'), false);
+  assert.equal(pinConfere('', '12345678'), false);
+  assert.equal(pinConfere(null, '12345678'), false);
+  assert.equal(pinConfere('12345678', ''), false);
+  assert.equal(nomePontoAprovado({ numero: '30417', referencia: 'Terminal Garavelo' }), 'Terminal Garavelo (30417)');
+  assert.equal(nomePontoAprovado({ numero: '30417', referencia: '' }), 'Ponto 30417');
+});
+
+test('Worker CORS: origem de fora não é ecoada em sugerir-ponto nem admin', async () => {
+  const kv = { get: async () => null, put: async () => {} };
+  const env = { ALERTS_KV: kv, ADMIN_PIN: 'pin-de-teste' };
+  // Preflight de site qualquer: sem Access-Control-Allow-Origin.
+  for (const rota of ['/sugerir-ponto', '/admin/sugestoes']) {
+    const res = await worker.fetch(new Request(`https://worker.example${rota}`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://site-qualquer.com', 'Access-Control-Request-Method': 'POST' },
+    }), env);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), null, rota);
+  }
+  // Admin: origem permitida é ecoada; PIN continua exigido (401 sem ele).
+  const pre = await worker.fetch(new Request('https://worker.example/admin/sugestoes', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://admin.cademeubau.com.br', 'Access-Control-Request-Method': 'GET' },
+  }), env);
+  assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://admin.cademeubau.com.br');
+  assert.match(pre.headers.get('Access-Control-Allow-Headers'), /X-Admin-Pin/);
+  const semPin = await worker.fetch(new Request('https://worker.example/admin/sugestoes', {
+    headers: { Origin: 'https://admin.cademeubau.com.br' },
+  }), env);
+  assert.equal(semPin.status, 401);
+  assert.equal(semPin.headers.get('Access-Control-Allow-Origin'), 'https://admin.cademeubau.com.br');
+  // Sugerir: app e admin ecoados.
+  for (const origin of ['https://cademeubau.com.br', 'https://admin.cademeubau.com.br']) {
+    const res = await worker.fetch(new Request('https://worker.example/sugerir-ponto', {
+      method: 'OPTIONS', headers: { Origin: origin },
+    }), env);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), origin);
+  }
 });

@@ -25,10 +25,13 @@
 // "Sugerir um ponto" (POST /sugerir-ponto): contribuição da comunidade
 // para expandir a base de pontos. A sugestão validada fica na fila de
 // moderação do KV com chave `sugestao:<timestamp>:<id>` (JSON com
-// numero, lat, lng, referencia, criadoEm) — sem expiração. Moderação v1
-// é manual: listar as chaves com esse prefixo no namespace ALERTS_KV
-// (ex.: cloudflare.py kv-list), conferir cada sugestão e, aprovada,
-// adicionar ao pontos.json do repo e apagar a chave. ATENÇÃO: a
+// numero, lat, lng, referencia, criadoEm) — sem expiração. Moderação
+// pelo Admin Cadê Meu Baú: GET /admin/sugestoes lista, POST
+// /admin/sugestoes/aprovar e /recusar decidem — todos exigem o header
+// X-Admin-Pin conferindo com o secret ADMIN_PIN do Worker (nunca na
+// página). Aprovar publica no pontos.json do repo via API do GitHub
+// usando o secret GITHUB_TOKEN do Worker; sem esse secret, a sugestão
+// vira `aprovada:<...>` no KV para o assistente publicar. ATENÇÃO: a
 // referência é texto livre de estranhos (dado hostil) — ao aprovar,
 // monte o `nome` do ponto só com texto limpo (a limpeza daqui já tira
 // marcação/aspas/controle e limita a 80 chars) e nunca renderize esse
@@ -75,31 +78,60 @@ function json(data, status = 200) {
   });
 }
 
-// ── "Sugerir um ponto" ────────────────────────────────────────────────────
-// Diferente dos alertas, esta rota só aceita chamadas das origens do app
-// (mesma lista do Worker do SitPass): é escrita pública no KV, então
-// qualquer site chamando daqui viraria spam na fila de moderação.
-const ORIGENS_SUGERIR_PONTO = new Set([
+// ── CORS das rotas de sugestão/admin ──────────────────────────────────────
+// Só origens do app e do Admin são ecoadas. Exceções deliberadas para o
+// espaço Admin reserva (iframe sandbox no Muse): Origin "null" e
+// hosts muse.ai continuam aceitos, senão o espaço quebra — o Admin
+// principal hoje é admin.cademeubau.com.br (login Google). CORS não é
+// autenticação: curl ignora CORS e Origin pode ser forjado fora do
+// navegador; a proteção real é validação + limite por IP + moderação
+// (sugerir) e PIN no servidor (admin). Apertar o CORS só impede que
+// outros sites usem estas rotas a partir do navegador dos visitantes.
+const ORIGENS_APP = [
+  'https://cademeubau.com.br',
+  'https://www.cademeubau.com.br',
   'https://cademeubau.vercel.app',
-  'https://localhost', // Capacitor Android
-  'capacitor://localhost', // Capacitor iOS
-]);
+];
+const ORIGENS_ADMIN = [
+  'https://admin.cademeubau.com.br',
+  'https://cade-meu-bau-admin.vercel.app',
+];
 
-export function origemPermitidaSugestao(origin) {
+function origemCorsPermitida(origin, permitidas) {
   if (!origin) return false;
-  if (ORIGENS_SUGERIR_PONTO.has(origin)) return true;
-  return /^http:\/\/localhost(:\d+)?$/.test(origin); // dev local
+  if (permitidas.includes(origin)) return true;
+  try {
+    const { hostname, protocol } = new URL(origin);
+    if (hostname === 'muse.ai' || hostname.endsWith('.muse.ai')) return true;
+    if ((hostname === 'localhost' || hostname === '127.0.0.1')
+      && (protocol === 'http:' || protocol === 'https:')) return true;
+  } catch { /* origem inválida */ }
+  return false;
 }
 
-function corsSugestao(request) {
+function headersCors(request, permitidas, methods, headers) {
   const origin = request.headers.get('Origin');
-  if (!origemPermitidaSugestao(origin)) return {};
-  return {
-    'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+  const out = {
+    'Access-Control-Allow-Methods': methods,
+    'Access-Control-Allow-Headers': headers,
     'Vary': 'Origin',
   };
+  if (origin === 'null') {
+    // Iframe sandbox (espaço Admin reserva): sem origem ecoável.
+    out['Access-Control-Allow-Origin'] = '*';
+  } else if (origemCorsPermitida(origin, permitidas)) {
+    out['Access-Control-Allow-Origin'] = origin;
+  }
+  // Origem de fora: sem Access-Control-Allow-Origin, o navegador
+  // bloqueia a leitura/preflight. A resposta em si não muda.
+  return out;
+}
+
+// ── "Sugerir um ponto" ────────────────────────────────────────────────────
+function corsSugestao(request) {
+  return headersCors(
+    request, [...ORIGENS_APP, ...ORIGENS_ADMIN], 'POST, OPTIONS', 'Content-Type',
+  );
 }
 
 function jsonSugestao(data, status, request) {
@@ -171,9 +203,6 @@ async function excedeuLimiteSugestoes(request, env) {
 }
 
 async function sugerirPonto(request, env) {
-  if (!origemPermitidaSugestao(request.headers.get('Origin'))) {
-    return jsonSugestao({ erro: 'Origem não permitida.' }, 403, request);
-  }
   if (!env.ALERTS_KV) return jsonSugestao({ erro: 'KV não configurado' }, 500, request);
   if (await excedeuLimiteSugestoes(request, env)) {
     return jsonSugestao(
@@ -192,12 +221,231 @@ async function sugerirPonto(request, env) {
 
   const id = crypto.randomUUID().slice(0, 8);
   const key = `sugestao:${Date.now()}:${id}`;
-  await env.ALERTS_KV.put(key, JSON.stringify({
-    ...validacao.dados,
-    criadoEm: new Date().toISOString(),
-  }));
+  const dados = { ...validacao.dados, criadoEm: new Date().toISOString() };
+  // Metadata na chave: a listagem do Admin lê tudo do list(), sem um
+  // KV.get por sugestão (limite de subrequests por invocação no free).
+  await env.ALERTS_KV.put(key, JSON.stringify(dados), {
+    metadata: metadataSugestao(dados),
+  });
   return jsonSugestao({ ok: true }, 200, request);
 }
+
+// ── Moderação de sugestões (Admin) ───────────────────────────────────────
+// Endpoints administrativos exigem PIN (header X-Admin-Pin) conferindo
+// com o secret ADMIN_PIN. O Admin é página estática: nenhum segredo vai
+// embutido nela; o PIN fica só no aparelho do Dhiego e o token do GitHub
+// (secret GITHUB_TOKEN, opcional) só no Worker.
+export function pinConfere(recebido, esperado) {
+  if (!esperado || typeof recebido !== 'string' || !recebido) return false;
+  // Comparação em tempo constante (sem vazar posição do erro).
+  let diff = recebido.length ^ esperado.length;
+  const n = Math.max(recebido.length, esperado.length);
+  for (let i = 0; i < n; i++) {
+    diff |= (recebido.charCodeAt(i % recebido.length) || 0)
+      ^ (esperado.charCodeAt(i % esperado.length) || 0);
+  }
+  return diff === 0;
+}
+
+export function nomePontoAprovado(dados) {
+  const ref = String(dados?.referencia ?? '').trim();
+  return ref ? `${ref} (${dados.numero})` : `Ponto ${dados.numero}`;
+}
+
+function corsAdmin(request) {
+  // Só o Admin (subdomínio + endereço temporário) e o espaço reserva
+  // (sandbox/muse.ai, ver headersCors). PIN continua exigido sempre.
+  return headersCors(
+    request, ORIGENS_ADMIN, 'GET, POST, OPTIONS', 'Content-Type, X-Admin-Pin',
+  );
+}
+
+function jsonAdmin(data, status, request) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...corsAdmin(request) },
+  });
+}
+
+async function adminAutorizado(request, env) {
+  if (!env.ADMIN_PIN) return false;
+  const ip = request.headers.get('CF-Connecting-IP') || 'sem-ip';
+  const chave = `rl:admin:${ip}`;
+  try {
+    const tentativas = Number(await env.ALERTS_KV.get(chave)) || 0;
+    if (tentativas >= 20) return false;
+    if (!pinConfere(request.headers.get('X-Admin-Pin'), env.ADMIN_PIN)) {
+      await env.ALERTS_KV.put(chave, String(tentativas + 1), { expirationTtl: 3600 });
+      return false;
+    }
+    return true;
+  } catch {
+    return pinConfere(request.headers.get('X-Admin-Pin'), env.ADMIN_PIN);
+  }
+}
+
+// Resumo da sugestão guardado como metadata da chave no KV (limite de
+// 1024 bytes; referencia já vem limpa e limitada a 80 chars). Com isso
+// a listagem do Admin não faz um KV.get por sugestão — no plano free
+// são 50 subrequests por invocação, e uma fila com ~50 pendentes
+// quebrava o /admin/sugestoes. Exportada para teste.
+export function metadataSugestao(dados) {
+  return {
+    numero: dados.numero, lat: dados.lat, lng: dados.lng,
+    referencia: dados.referencia ?? '', criadoEm: dados.criadoEm ?? null,
+  };
+}
+
+// Sugestões antigas, gravadas antes da metadata, ainda precisam de
+// KV.get na listagem. Teto para nunca estourar o limite de
+// subrequests: se houver mais antigas que isso, a resposta marca
+// truncado e o resto aparece conforme as primeiras forem decididas
+// (nada expira nem é apagado).
+const LIMITE_GETS_LEGADO = 40;
+
+async function listarSugestoesAdmin(request, env) {
+  const pendentes = [];
+  let getsLegado = 0;
+  let truncado = false;
+  for (const prefixo of ['sugestao:', 'aprovada:']) {
+    const list = await env.ALERTS_KV.list({ prefix: prefixo, limit: 1000 });
+    if (list.list_complete === false) truncado = true;
+    for (const { name, metadata } of list.keys) {
+      let dados = metadata?.numero ? metadata : null;
+      if (!dados) {
+        if (getsLegado >= LIMITE_GETS_LEGADO) { truncado = true; continue; }
+        getsLegado += 1;
+        dados = await env.ALERTS_KV.get(name, 'json');
+      }
+      if (dados) {
+        pendentes.push({
+          key: name,
+          status: prefixo === 'aprovada:' ? 'aprovada' : 'pendente',
+          numero: dados.numero, lat: dados.lat, lng: dados.lng,
+          referencia: dados.referencia ?? '', criadoEm: dados.criadoEm ?? null,
+        });
+      }
+    }
+  }
+  pendentes.sort((a, b) => String(a.criadoEm ?? '').localeCompare(String(b.criadoEm ?? '')));
+  return jsonAdmin({ ok: true, sugestoes: pendentes, truncado }, 200, request);
+}
+
+function b64DeTexto(texto) {
+  const bytes = new TextEncoder().encode(texto);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+
+function textoDeB64(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ''));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+// Publica o ponto aprovado no pontos.json do repo via API do GitHub.
+// Retorna 'publicado', 'ja-existia' ou lança erro.
+async function publicarPontoNoRepo(env, dados) {
+  const headers = {
+    'Authorization': `Bearer ${env.GITHUB_TOKEN}`,
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'cade-meu-bau-alerts',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  const url = 'https://api.github.com/repos/Dhiego16/CADE-MEU-BAU/contents/pontos.json';
+  const atual = await fetch(url, { headers });
+  if (!atual.ok) throw new Error(`GitHub leu pontos.json: ${atual.status}`);
+  const arquivo = await atual.json();
+  const pontos = JSON.parse(textoDeB64(arquivo.content));
+  if (pontos.some((p) => p.id === dados.numero)) return 'ja-existia';
+  pontos.push({
+    id: dados.numero, lat: dados.lat, lng: dados.lng,
+    nome: nomePontoAprovado(dados),
+  });
+  const put = await fetch(url, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: `feat: ponto ${dados.numero} aprovado no admin`,
+      content: b64DeTexto(`${JSON.stringify(pontos, null, 2)}\n`),
+      sha: arquivo.sha,
+    }),
+  });
+  if (!put.ok) throw new Error(`GitHub gravou pontos.json: ${put.status}`);
+  return 'publicado';
+}
+
+async function decidirSugestaoAdmin(request, env, aprovar) {
+  let corpo;
+  try { corpo = await request.json(); } catch {
+    return jsonAdmin({ erro: 'Pedido inválido.' }, 400, request);
+  }
+  const key = String(corpo?.key ?? '');
+  if (!/^(sugestao|aprovada):\d+:[a-z0-9]+$/i.test(key)) {
+    return jsonAdmin({ erro: 'Sugestão inválida.' }, 400, request);
+  }
+  const dados = await env.ALERTS_KV.get(key, 'json');
+  if (!dados) return jsonAdmin({ erro: 'Sugestão não encontrada.' }, 404, request);
+
+  if (!aprovar) {
+    await env.ALERTS_KV.delete(key);
+    return jsonAdmin({ ok: true, recusada: true }, 200, request);
+  }
+
+  const validacao = validarSugestaoPonto(dados);
+  if (!validacao.ok) return jsonAdmin({ erro: validacao.erro }, 400, request);
+
+  if (env.GITHUB_TOKEN) {
+    try {
+      const resultado = await publicarPontoNoRepo(env, validacao.dados);
+      await env.ALERTS_KV.delete(key);
+      return jsonAdmin(
+        { ok: true, publicado: resultado === 'publicado', jaExistia: resultado === 'ja-existia' },
+        200, request,
+      );
+    } catch (err) {
+      console.error('Falha publicando ponto aprovado:', err.message);
+      return jsonAdmin(
+        { erro: 'Não consegui publicar no app agora. A sugestão continua na fila.' },
+        502, request,
+      );
+    }
+  }
+
+  // Sem token do GitHub no Worker: marca aprovada para o assistente
+  // publicar (a rotina de vigilância lê chaves aprovada:).
+  if (!key.startsWith('aprovada:')) {
+    await env.ALERTS_KV.put(`aprovada:${key.slice('sugestao:'.length)}`,
+      JSON.stringify({ ...dados, aprovadoEm: new Date().toISOString() }),
+      { metadata: metadataSugestao(dados) });
+    await env.ALERTS_KV.delete(key);
+  }
+  return jsonAdmin({ ok: true, publicado: false, aguardandoPublicacao: true }, 200, request);
+}
+
+async function adminSugestoes(request, env, url) {
+  if (!env.ALERTS_KV) return jsonAdmin({ erro: 'KV não configurado' }, 500, request);
+  if (!env.ADMIN_PIN) {
+    return jsonAdmin({ erro: 'PIN do admin não configurado no servidor.' }, 503, request);
+  }
+  if (!(await adminAutorizado(request, env))) {
+    return jsonAdmin({ erro: 'PIN incorreto.' }, 401, request);
+  }
+  if (url.pathname === '/admin/sugestoes' && request.method === 'GET') {
+    return listarSugestoesAdmin(request, env);
+  }
+  if (url.pathname === '/admin/sugestoes/aprovar' && request.method === 'POST') {
+    return decidirSugestaoAdmin(request, env, true);
+  }
+  if (url.pathname === '/admin/sugestoes/recusar' && request.method === 'POST') {
+    return decidirSugestaoAdmin(request, env, false);
+  }
+  return jsonAdmin({ erro: 'Not found' }, 404, request);
+}
+
 
 function concatBytes(...parts) {
   const total = parts.reduce((n, p) => n + p.length, 0);
@@ -319,7 +567,7 @@ async function checkOneShotAlerts(env, names) {
 
     try {
       const res = await fetch(
-        `https://cademeubau.vercel.app/api/ponto?ponto=${stopId}&linha=${lineNumber}`
+        `https://cademeubau.com.br/api/ponto?ponto=${stopId}&linha=${lineNumber}`
       );
       if (!res.ok) return;
       const data = await res.json();
@@ -385,7 +633,7 @@ async function checkRecurringAlerts(env, names) {
 
     try {
       const res = await fetch(
-        `https://cademeubau.vercel.app/api/ponto?ponto=${stopId}&linha=${lineNumber}`
+        `https://cademeubau.com.br/api/ponto?ponto=${stopId}&linha=${lineNumber}`
       );
       if (!res.ok) return;
       const data = await res.json();
@@ -525,14 +773,22 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // "Sugerir um ponto": CORS restrito às origens do app (antes do
-    // preflight genérico dos alertas, que libera qualquer origem).
+    // "Sugerir um ponto": CORS só app/Admin/espaço reserva (ver acima),
+    // com validação + limite por IP + moderação manual segurando o spam.
     if (url.pathname === '/sugerir-ponto') {
       if (request.method === 'OPTIONS') {
         return new Response(null, { headers: corsSugestao(request) });
       }
       if (request.method === 'POST') return sugerirPonto(request, env);
       return jsonSugestao({ erro: 'Not found' }, 404, request);
+    }
+
+    // Moderação de sugestões (Admin): PIN obrigatório (ver acima).
+    if (url.pathname.startsWith('/admin/')) {
+      if (request.method === 'OPTIONS') {
+        return new Response(null, { headers: corsAdmin(request) });
+      }
+      return adminSugestoes(request, env, url);
     }
 
     if (request.method === 'OPTIONS') {

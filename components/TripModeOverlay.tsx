@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ThemeTokens } from '../types';
-import { TripTarget, UserLocation, RouteInfo } from '../hooks/useTripMode';
+import { TripTarget, UserLocation } from '../hooks/useTripMode';
+import type { RotaAPe } from '../utils/rotaAPe';
 import { haptic } from '../utils';
 import { escapeHtml } from '../utils/escapeHtml';
 import { LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
+import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { TargetIcon } from './icons';
+import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
+import { estiloContornoRota, estiloRotaAPe } from '../utils/rotaVisual';
 
 interface TripModeOverlayProps {
   tripTarget: TripTarget;
@@ -13,7 +17,7 @@ interface TripModeOverlayProps {
   isArriving: boolean;
   urgencyStatus: 'ok' | 'hurry' | 'arrived_at_stop';
   userLocation: UserLocation | null;
-  routeInfo: RouteInfo | null;
+  routeInfo: RotaAPe | null;
   locationStatus: 'idle' | 'loading' | 'granted' | 'denied';
   theme: ThemeTokens;
   lightTheme: boolean;
@@ -93,7 +97,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   const stopMarkerRef = useRef<LeafletMarker | null>(null);
   const busMarkerRef = useRef<LeafletMarker | null>(null);
   const otherBusMarkersRef = useRef<Map<string, LeafletMarker>>(new Map());
-  const routeLayerRef = useRef<unknown>(null);
+  const routeLayerRef = useRef<Array<{ remove: () => void }>>([]);
   const isMountedRef = useRef(true);
   const busIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -107,6 +111,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   const followingRef = useRef(true);
 
   const [mapReady, setMapReady] = useState(false);
+  const { estadoSkeleton, ligarTiles } = useMapSkeleton();
   const [following, setFollowing] = useState(true);
   const [busInfo, setBusInfo] = useState<BusInfo>({ status: 'searching', distM: null, updatedAt: null });
 
@@ -229,7 +234,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
         moveBusMarker(trackedPos);
       } else {
         const busIcon = L.divIcon({
-          html: '<div class="trip-bus"><span class="trip-bus-ring"></span><img src="/onibus_realtime.png" alt="" /></div>',
+          html: '<div class="trip-bus"><span class="trip-bus-ring"></span><img src="/onibus.svg" alt="" /></div>',
           className: '',
           iconSize: [40, 40],
           iconAnchor: [20, 38],
@@ -289,10 +294,19 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
         attributionControl: false,
       } as object);
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      const camadaTiles = L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS);
+      ligarTiles(camadaTiles);
+      camadaTiles.addTo(map);
 
-      const stopIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [32, 32], iconAnchor: [16, 32] });
-      stopMarkerRef.current = L.marker([tripTarget.stopLat, tripTarget.stopLng], { icon: stopIcon })
+      // Destino destacado combinando com a rota azul: selo azul com anel
+      // branco e o ícone do ponto dentro.
+      const stopIcon = L.divIcon({
+        html: '<div class="trip-destino"><img src="/ponto.png" alt="" /></div>',
+        className: '',
+        iconSize: [40, 40],
+        iconAnchor: [20, 20],
+      } as object);
+      stopMarkerRef.current = L.marker([tripTarget.stopLat, tripTarget.stopLng], { icon: stopIcon, zIndexOffset: 950 })
         .addTo(map)
         .bindPopup(escapeHtml(tripTarget.stopNome));
 
@@ -320,6 +334,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
       if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
       if (userCircleRef.current) { userCircleRef.current.remove(); userCircleRef.current = null; }
       if (stopMarkerRef.current) { stopMarkerRef.current.remove(); stopMarkerRef.current = null; }
+      routeLayerRef.current.forEach((l) => l.remove()); routeLayerRef.current = [];
       if (leafletMapRef.current) { leafletMapRef.current.remove(); leafletMapRef.current = null; }
     };
   }, []); // eslint-disable-line
@@ -374,18 +389,22 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
     const L = getL();
     if (!L) return;
 
-    if (routeLayerRef.current) (routeLayerRef.current as { remove: () => void }).remove();
+    routeLayerRef.current.forEach((l) => l.remove());
+    routeLayerRef.current = [];
 
     const latLngs = routeInfo.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]);
-    const line = L.polyline(latLngs, {
-      color: hurry ? '#ef4444' : '#3b82f6',
-      weight: 4,
-      opacity: 0.8,
-      dashArray: '8, 6',
-    });
+    // Rota a pé em azul grosso com contorno claro por baixo (estilo dos apps
+    // de entrega, na paleta do app). Fallback em linha reta: o mesmo azul,
+    // tracejado — é só um guia de direção, não o caminho a pé.
+    const contorno = L.polyline(latLngs, estiloContornoRota(routeInfo.aproximada) as object);
+    contorno.addTo(leafletMapRef.current);
+    const line = L.polyline(latLngs, estiloRotaAPe(routeInfo.aproximada) as object);
     line.addTo(leafletMapRef.current);
-    routeLayerRef.current = line;
-  }, [routeInfo, hurry, mapReady]);
+    routeLayerRef.current = [
+      contorno as { remove: () => void },
+      line as { remove: () => void },
+    ];
+  }, [routeInfo, mapReady]);
 
   const bgGradient = atStop
     ? 'linear-gradient(160deg, #052005 0%, #0f3d0f 100%)'
@@ -423,12 +442,15 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
         .trip-bus-other { width:12px; height:12px; border-radius:50%; background:#fbbf24; border:2px solid #fff; opacity:0.75; box-shadow:0 0 4px rgba(0,0,0,0.4); }
         .trip-user { position:relative; width:22px; height:22px; }
         .trip-user-dot { position:absolute; left:3px; top:3px; width:16px; height:16px; border-radius:50%; background:#3b82f6; border:3px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,0.4); z-index:2; }
+        .trip-destino { width:40px; height:40px; border-radius:50%; background:#2563eb; border:3px solid #fff; box-shadow:0 2px 10px rgba(0,0,0,0.45); display:flex; align-items:center; justify-content:center; }
+        .trip-destino img { width:24px; height:24px; object-fit:contain; }
         .trip-user-ring { position:absolute; left:0; top:0; width:22px; height:22px; border-radius:50%; background:rgba(59,130,246,0.5); animation:tripRing 2s ease-out infinite; z-index:1; }
       `}</style>
 
       {/* ── Mapa ─────────────────────────────────────────────────────────── */}
       <div style={{ flex: '1', position: 'relative', minHeight: 0 }}>
         <div ref={mapDivRef} style={{ width: '100%', height: '100%' }} />
+        <MapSkeleton estado={estadoSkeleton} light={false} />
 
         {/* Status badge */}
         <div
@@ -553,6 +575,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
                     {routeInfo.distanceM < 1000
                       ? `${Math.round(routeInfo.distanceM)}m`
                       : `${(routeInfo.distanceM / 1000).toFixed(1)}km`}
+                    {routeInfo.aproximada ? ' em linha reta' : ' pelas ruas · OSRM'}
                   </p>
                 </div>
               )}

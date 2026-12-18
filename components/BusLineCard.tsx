@@ -16,6 +16,7 @@ import {
 import { trackEvent } from '../utils/analytics';
 import NaoPassouRow from './NaoPassouRow';
 import { temParadasDaLinha } from '../utils/paradasLinha';
+import { ShareIcon, StarIcon } from './icons';
 
 const CONF_LABEL = { alta: 'alta', media: 'média', baixa: 'baixa' } as const;
 const CONF_DOTS = { alta: 3, media: 2, baixa: 1 } as const;
@@ -174,7 +175,7 @@ export interface BusLineCardProps {
 
 const BusLineCard = memo(({
   line, isRemoving = false, staggerIndex = 0,
-  stopId, favorites, activeAlerts, lightTheme: _lightTheme, theme,
+  stopId, favorites, activeAlerts, lightTheme, theme,
   onToggleFavorite, onStartLongPress, onCancelLongPress,
   onRemoveAlert, onShowAlertModal, onShare, onStartTrip, onVerParadasLinha, isLive = null,
 }: BusLineCardProps) => {
@@ -238,11 +239,15 @@ const BusLineCard = memo(({
           <button
             onClick={e => { e.stopPropagation(); onToggleFavorite(line); }}
             className="transition-all duration-200 active:scale-150 p-2"
+            data-favorite-button
+            data-favorite-key={key}
+            aria-label={isFav ? `Desfavoritar linha ${line.number}` : `Favoritar linha ${line.number}`}
+            title={isFav ? 'Remover dos favoritos' : 'Favoritar linha'}
           >
-            <img
-              src={isFav ? '/favorito.png' : '/no_favorito.png'}
-              alt="Favorito"
-              style={{width:28, height:28, objectFit:'contain', opacity: isFav ? 1 : 0.4}}
+            <StarIcon
+              size={28}
+              filled={isFav}
+              className={isFav ? 'text-yellow-400' : lightTheme ? 'text-amber-600/70' : 'text-yellow-400/60'}
             />
           </button>
           <button
@@ -264,8 +269,9 @@ const BusLineCard = memo(({
           <button
             onClick={e => { e.stopPropagation(); onShare(sId, line.number); haptic(30); }}
             className="p-1.5 transition-all active:scale-125"
+            aria-label="Compartilhar linha"
           >
-            <img src="/share.png" alt="Compartilhar" style={{width:24, height:24, objectFit:'contain', opacity: 0.5}} />
+            <ShareIcon size={24} color="#facc15" style={{ opacity: 0.5 }} />
           </button>
 {onStartTrip && (
   <button

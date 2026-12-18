@@ -1,10 +1,13 @@
 // Contador de eventos de uso (próprio, sem dado pessoal). Os eventos vão em lote pra
 // /api/eventos, que só soma contagens por dia. Respeita o "Não rastrear" do navegador.
 
+export type SearchSource =
+  | 'manual' | 'history' | 'nearby' | 'suggestion' | 'map' | 'link' | 'refresh';
+
 type Props = {
   line?: string;
   stop?: string;
-  src?: 'manual' | 'history' | 'nearby' | 'suggestion' | 'map' | 'link';
+  src?: SearchSource;
   tab?: 'search' | 'favs' | 'map' | 'sitpass' | 'route';
   nivel?: 1 | 2 | 3;
   kind?: 'line' | 'stop';
@@ -12,7 +15,7 @@ type Props = {
 export type EventName =
   | 'search' | 'favorite_add' | 'favorite_remove' | 'trip_start' | 'trip_cancel' | 'tab_view'
   | 'theme_toggle' | 'share' | 'alert_create' | 'suggestion_click' | 'lotacao_report' | 'nao_passou_report' | 'first_open'
-  | 'install_prompt_shown' | 'install_accepted' | 'app_installed';
+  | 'install_prompt_shown' | 'install_accepted' | 'app_installed' | 'sitpass_saved';
 
 const ENDPOINT = '/api/eventos';
 const FLUSH_MS = 15_000;
@@ -111,10 +114,28 @@ export function markFirstOpen(): void {
 }
 
 // De onde veio a busca (digitada, histórico, ponto próximo…): quem dispara marca antes de buscar.
-let pendingSource: NonNullable<Props['src']> = 'manual';
-export const markSearchSource = (src: NonNullable<Props['src']>): void => { pendingSource = src; };
-export function consumeSearchSource(): NonNullable<Props['src']> {
+let pendingSource: SearchSource = 'manual';
+export const markSearchSource = (src: SearchSource): void => { pendingSource = src; };
+export function consumeSearchSource(): SearchSource {
   const s = pendingSource;
   pendingSource = 'manual';
   return s;
+}
+
+// ── SitPass salvo neste aparelho ────────────────────────────────────────────
+// Conta 1x por aparelho quando a pessoa salva a conexão do SitPass (marca
+// local, sem CPF/cartão/identificação). Quem tem conta Google + cofre já
+// aparece na contagem de cofres do Admin; este evento cobre também quem
+// salvou só no aparelho. Limitação: limpar os dados do navegador e salvar
+// de novo conta outra vez; quem já tinha salvo antes deste evento só conta
+// se salvar de novo.
+const SITPASS_SAVED_KEY = 'cade_meu_bau_sitpass_contado';
+
+export function markSitpassSaved(): void {
+  if (!enabled()) return;
+  try {
+    if (localStorage.getItem(SITPASS_SAVED_KEY)) return;
+    localStorage.setItem(SITPASS_SAVED_KEY, '1');
+    trackEvent('sitpass_saved');
+  } catch { /* sem localStorage: não conta, pra não contar várias vezes */ }
 }

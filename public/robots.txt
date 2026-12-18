@@ -1,0 +1,7 @@
+# Cadê meu Baú? — ônibus em tempo real em Goiânia e região
+# App e página /sobre liberados para indexação; API fora dos buscadores.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://cademeubau.com.br/sitemap.xml
