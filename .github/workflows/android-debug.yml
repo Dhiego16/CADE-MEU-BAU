@@ -1,4 +1,4 @@
-name: Android debug build
+name: Android beta APK
 
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
       - '.github/workflows/android-debug.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-android:
@@ -43,7 +43,7 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Ícone do app e permissões (localização e notificações)
+      - name: Ícone do app, permissões e versão beta
         run: |
           pip install --quiet pillow
           python3 scripts/android_preparar.py
@@ -54,10 +54,29 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Preparar arquivo do APK beta
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk cade-meu-bau-beta.apk
+          ls -lh cade-meu-bau-beta.apk
+
+      - name: Upload APK (artefato do build)
         uses: actions/upload-artifact@v4
         with:
-          name: cade-meu-bau-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: cade-meu-bau-beta-apk
+          path: cade-meu-bau-beta.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Link estável de download usado na página /sobre:
+      # https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android-beta/cade-meu-bau-beta.apk
+      - name: Publicar APK beta na release android-beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="Versão de teste (beta) do Cadê Meu Baú para Android, gerada em $(date -u +%d/%m/%Y). Abre o app publicado em cademeubau.com.br. É um APK de teste assinado em modo debug: o Android vai pedir para permitir a instalação de fonte desconhecida. Alertas push ainda não funcionam nesta versão; para alertas, use o app instalado pela tela inicial (PWA)."
+          if gh release view android-beta >/dev/null 2>&1; then
+            gh release upload android-beta cade-meu-bau-beta.apk --clobber
+            gh release edit android-beta --title "Cadê Meu Baú Android (beta)" --notes "$NOTAS" --prerelease
+          else
+            gh release create android-beta cade-meu-bau-beta.apk --title "Cadê Meu Baú Android (beta)" --notes "$NOTAS" --prerelease
+          fi

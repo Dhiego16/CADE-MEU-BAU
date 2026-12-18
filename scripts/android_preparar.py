@@ -10,9 +10,12 @@ Roda no CI depois de `npx cap add android` + `npx cap sync android`:
    aproximada) e de notificações. A geolocalização da WebView funciona
    com isso: o BridgeWebChromeClient do Capacitor pede a permissão em
    tempo de execução quando o site chama navigator.geolocation.
+4. Carimba a versão beta identificável no build.gradle (versionCode e
+   versionName), para a pessoa saber qual APK de teste instalou.
 
 Requer Pillow (pip install pillow).
 """
+import re
 import sys
 from pathlib import Path
 
@@ -22,6 +25,11 @@ ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "android" / "app" / "src" / "main" / "res"
 MANIFEST = ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
 FONTE = ROOT / "public" / "icons" / "icon-512x512-maskable.png"
+BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
+
+# Versão do APK beta de teste (link na página /sobre).
+VERSAO_CODIGO = 20261218
+VERSAO_NOME = "1.1.0-beta.20261218"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -61,8 +69,6 @@ def gerar_icones() -> str:
     valores = RES / "values" / "ic_launcher_background.xml"
     if valores.exists():
         texto = valores.read_text(encoding="utf-8")
-        import re
-
         texto = re.sub(r"#[0-9A-Fa-f]{6,8}", fundo, texto, count=1)
         valores.write_text(texto, encoding="utf-8")
     return fundo
@@ -81,13 +87,31 @@ def declarar_permissoes() -> list[str]:
     return adicionadas
 
 
+def ajustar_versao() -> str:
+    texto = BUILD_GRADLE.read_text(encoding="utf-8")
+    texto, n_codigo = re.subn(
+        r"versionCode\s+\d+", f"versionCode {VERSAO_CODIGO}", texto, count=1
+    )
+    texto, n_nome = re.subn(
+        r'versionName\s+"[^"]*"', f'versionName "{VERSAO_NOME}"', texto, count=1
+    )
+    if not n_codigo or not n_nome:
+        raise SystemExit("versionCode/versionName não encontrados no build.gradle")
+    BUILD_GRADLE.write_text(texto, encoding="utf-8")
+    return VERSAO_NOME
+
+
 def main() -> int:
     if not MANIFEST.exists():
         print(f"AndroidManifest não encontrado: {MANIFEST}", file=sys.stderr)
         return 1
     fundo = gerar_icones()
     adicionadas = declarar_permissoes()
-    print(f"Ícones gerados (fundo {fundo}); permissões adicionadas: {adicionadas}")
+    versao = ajustar_versao()
+    print(
+        f"Ícones gerados (fundo {fundo}); permissões adicionadas: {adicionadas}; "
+        f"versão {versao} ({VERSAO_CODIGO})"
+    )
     return 0
 
 
