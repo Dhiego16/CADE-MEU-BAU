@@ -26,7 +26,7 @@ const TABS = new Set(['search', 'favs', 'map', 'sitpass', 'route']);
 const KINDS = new Set(['line', 'stop']);
 const LEVELS = new Set(['1', '2', '3']);
 const LINE_RE = /^[0-9A-Za-z]{1,6}$/;
-const STOP_RE = /^\d{5}$/;
+const STOP_RE = /^\d{1,5}$/; // aggregate completa com zero à esquerda (9005 -> 09005)
 
 const MAX_EVENTS_PER_BATCH = 30;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
