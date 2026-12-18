@@ -188,10 +188,12 @@ async function sugerirPonto(request, env) {
 
   const id = crypto.randomUUID().slice(0, 8);
   const key = `sugestao:${Date.now()}:${id}`;
-  await env.ALERTS_KV.put(key, JSON.stringify({
-    ...validacao.dados,
-    criadoEm: new Date().toISOString(),
-  }));
+  const dados = { ...validacao.dados, criadoEm: new Date().toISOString() };
+  // Metadata na chave: a listagem do Admin lê tudo do list(), sem um
+  // KV.get por sugestão (limite de subrequests por invocação no free).
+  await env.ALERTS_KV.put(key, JSON.stringify(dados), {
+    metadata: metadataSugestao(dados),
+  });
   return jsonSugestao({ ok: true }, 200, request);
 }
 
@@ -251,12 +253,39 @@ async function adminAutorizado(request, env) {
   }
 }
 
+// Resumo da sugestão guardado como metadata da chave no KV (limite de
+// 1024 bytes; referencia já vem limpa e limitada a 80 chars). Com isso
+// a listagem do Admin não faz um KV.get por sugestão — no plano free
+// são 50 subrequests por invocação, e uma fila com ~50 pendentes
+// quebrava o /admin/sugestoes. Exportada para teste.
+export function metadataSugestao(dados) {
+  return {
+    numero: dados.numero, lat: dados.lat, lng: dados.lng,
+    referencia: dados.referencia ?? '', criadoEm: dados.criadoEm ?? null,
+  };
+}
+
+// Sugestões antigas, gravadas antes da metadata, ainda precisam de
+// KV.get na listagem. Teto para nunca estourar o limite de
+// subrequests: se houver mais antigas que isso, a resposta marca
+// truncado e o resto aparece conforme as primeiras forem decididas
+// (nada expira nem é apagado).
+const LIMITE_GETS_LEGADO = 40;
+
 async function listarSugestoesAdmin(request, env) {
   const pendentes = [];
+  let getsLegado = 0;
+  let truncado = false;
   for (const prefixo of ['sugestao:', 'aprovada:']) {
-    const list = await env.ALERTS_KV.list({ prefix: prefixo });
-    for (const { name } of list.keys) {
-      const dados = await env.ALERTS_KV.get(name, 'json');
+    const list = await env.ALERTS_KV.list({ prefix: prefixo, limit: 1000 });
+    if (list.list_complete === false) truncado = true;
+    for (const { name, metadata } of list.keys) {
+      let dados = metadata?.numero ? metadata : null;
+      if (!dados) {
+        if (getsLegado >= LIMITE_GETS_LEGADO) { truncado = true; continue; }
+        getsLegado += 1;
+        dados = await env.ALERTS_KV.get(name, 'json');
+      }
       if (dados) {
         pendentes.push({
           key: name,
@@ -268,7 +297,7 @@ async function listarSugestoesAdmin(request, env) {
     }
   }
   pendentes.sort((a, b) => String(a.criadoEm ?? '').localeCompare(String(b.criadoEm ?? '')));
-  return jsonAdmin({ ok: true, sugestoes: pendentes }, 200, request);
+  return jsonAdmin({ ok: true, sugestoes: pendentes, truncado }, 200, request);
 }
 
 function b64DeTexto(texto) {
@@ -359,7 +388,8 @@ async function decidirSugestaoAdmin(request, env, aprovar) {
   // publicar (a rotina de vigilância lê chaves aprovada:).
   if (!key.startsWith('aprovada:')) {
     await env.ALERTS_KV.put(`aprovada:${key.slice('sugestao:'.length)}`,
-      JSON.stringify({ ...dados, aprovadoEm: new Date().toISOString() }));
+      JSON.stringify({ ...dados, aprovadoEm: new Date().toISOString() }),
+      { metadata: metadataSugestao(dados) });
     await env.ALERTS_KV.delete(key);
   }
   return jsonAdmin({ ok: true, publicado: false, aguardandoPublicacao: true }, 200, request);
