@@ -42,13 +42,13 @@ function mockRes() {
   };
 }
 
-async function chamar(query, fetchImpl) {
+async function chamar(query, fetchImpl, headers) {
   const { default: handler } = await import('../api/tiles.js');
   const original = globalThis.fetch;
   globalThis.fetch = fetchImpl;
   try {
     const res = mockRes();
-    await handler({ method: 'GET', query }, res);
+    await handler({ method: 'GET', query, headers }, res);
     return res;
   } finally {
     globalThis.fetch = original;
@@ -130,4 +130,41 @@ test('se o OSM devolver página de bloqueio (não-imagem), proxy cai para o Esri
 test('proxy devolve 502 limpo se OSM e Esri falharem', async () => {
   const res = await chamar({ z: '14', x: '5958', y: '9123' }, async () => ({ ok: false, status: 500 }));
   assert.equal(res.statusCode, 502);
+});
+
+test('proxy recusa hotlink: Referer/Origin de fora leva 403 sem chamar upstream', async () => {
+  let chamou = false;
+  const fetchEspiao = async () => { chamou = true; throw new Error('não devia chamar'); };
+  for (const headers of [
+    { referer: 'https://site-qualquer.com/pagina' },
+    { origin: 'https://site-qualquer.com' },
+    { referer: 'https://cademeubau.com.br.evil.com/' },
+  ]) {
+    const res = await chamar({ z: '14', x: '5958', y: '9123' }, fetchEspiao, headers);
+    assert.equal(res.statusCode, 403, JSON.stringify(headers));
+    assert.equal(res.headers['Access-Control-Allow-Origin'], undefined);
+  }
+  assert.equal(chamou, false);
+});
+
+test('proxy aceita app, admin, localhost e ausência de Referer (APK/sandbox)', async () => {
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+  const fetchOk = async () => respostaImagem(png, 'image/png');
+  for (const headers of [
+    { referer: 'https://cademeubau.com.br/' },
+    { referer: 'https://admin.cademeubau.com.br/' },
+    { referer: 'https://cade-meu-bau-admin.vercel.app/' },
+    { referer: 'https://cademeubau.vercel.app/' },
+    { origin: 'http://localhost:5173' },
+    { origin: 'null' },
+    undefined,
+  ]) {
+    const res = await chamar({ z: '14', x: '5958', y: '9123' }, fetchOk, headers);
+    assert.equal(res.statusCode, 200, JSON.stringify(headers));
+    assert.equal(res.headers['X-Tile-Source'], 'osm');
+  }
+  // CORS ecoa só origem permitida, nunca '*'.
+  const res = await chamar({ z: '14', x: '5958', y: '9123' }, fetchOk,
+    { origin: 'https://admin.cademeubau.com.br' });
+  assert.equal(res.headers['Access-Control-Allow-Origin'], 'https://admin.cademeubau.com.br');
 });
