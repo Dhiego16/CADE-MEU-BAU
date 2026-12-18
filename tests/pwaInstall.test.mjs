@@ -35,10 +35,10 @@ test('recordVisit conta as visitas', () => {
   assert.equal(getVisits(s), 2);
 });
 
-test('não viu valor na 1ª visita sem busca', () => {
+test('convite já pode aparecer na 1ª visita (conversão baixa na regra antiga)', () => {
   const s = new FakeStore();
   recordVisit(s);
-  assert.equal(hasSeenValue(s), false);
+  assert.equal(hasSeenValue(s), true);
   assert.equal(hasSuccessfulSearch(s), false);
 });
 
@@ -57,7 +57,8 @@ test('viu valor após a primeira busca com resultado, ainda na 1ª visita', () =
   assert.equal(hasSeenValue(s), true);
 });
 
-test('snooze esconde por 7 dias', () => {
+test('snooze esconde por no máximo 3 dias', () => {
+  assert.equal(SNOOZE_MS, 3 * 24 * 3600 * 1000);
   const s = new FakeStore();
   recordVisit(s);
   snoozeInstall(s, NOW, 1);
@@ -66,12 +67,12 @@ test('snooze esconde por 7 dias', () => {
   assert.equal(isSnoozed(s, NOW + SNOOZE_MS + 1, 1), false);
 });
 
-test('snooze expira antes: reaparece 2 visitas depois do dismiss', () => {
+test('snooze expira antes: reaparece na visita seguinte ao dismiss', () => {
   const s = new FakeStore();
   recordVisit(s); // visita 1: dispensou
   snoozeInstall(s, NOW, 1);
-  assert.equal(isSnoozed(s, NOW, 2), true);  // 2ª visita: ainda em snooze
-  assert.equal(isSnoozed(s, NOW, 3), false); // 3ª visita: reaparece
+  assert.equal(isSnoozed(s, NOW, 1), true);  // mesma visita: não insiste
+  assert.equal(isSnoozed(s, NOW, 2), false); // visita seguinte: reaparece
 });
 
 test('dismiss antigo permanente vira snooze e a flag é removida', () => {
