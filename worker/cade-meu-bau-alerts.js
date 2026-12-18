@@ -78,23 +78,60 @@ function json(data, status = 200) {
   });
 }
 
-// ── "Sugerir um ponto" ────────────────────────────────────────────────────
-// CORS liberado para qualquer origem NESTA rota (inclusive Origin "null",
-// de iframe sandbox — é assim que o Admin Cadê Meu Baú, espaço do Muse no
-// iPhone, chama daqui; a origem real dele não é muse.ai). CORS não é
-// segurança aqui: qualquer um chama o endpoint com curl e Origin falso.
-// A proteção real é a validação abaixo + limite de 5/h por IP + fila de
-// moderação manual (nada entra direto no app). Os outros endpoints do
-// Worker (push/alertas) não mudam.
-function corsSugestao(request) {
+// ── CORS das rotas de sugestão/admin ──────────────────────────────────────
+// Só origens do app e do Admin são ecoadas. Exceções deliberadas para o
+// espaço Admin reserva (iframe sandbox no Muse): Origin "null" e
+// hosts muse.ai continuam aceitos, senão o espaço quebra — o Admin
+// principal hoje é admin.cademeubau.com.br (login Google). CORS não é
+// autenticação: curl ignora CORS e Origin pode ser forjado fora do
+// navegador; a proteção real é validação + limite por IP + moderação
+// (sugerir) e PIN no servidor (admin). Apertar o CORS só impede que
+// outros sites usem estas rotas a partir do navegador dos visitantes.
+const ORIGENS_APP = [
+  'https://cademeubau.com.br',
+  'https://www.cademeubau.com.br',
+  'https://cademeubau.vercel.app',
+];
+const ORIGENS_ADMIN = [
+  'https://admin.cademeubau.com.br',
+  'https://cade-meu-bau-admin.vercel.app',
+];
+
+function origemCorsPermitida(origin, permitidas) {
+  if (!origin) return false;
+  if (permitidas.includes(origin)) return true;
+  try {
+    const { hostname, protocol } = new URL(origin);
+    if (hostname === 'muse.ai' || hostname.endsWith('.muse.ai')) return true;
+    if ((hostname === 'localhost' || hostname === '127.0.0.1')
+      && (protocol === 'http:' || protocol === 'https:')) return true;
+  } catch { /* origem inválida */ }
+  return false;
+}
+
+function headersCors(request, permitidas, methods, headers) {
   const origin = request.headers.get('Origin');
-  return {
-    // Ecoa a origem recebida; sem origem ou "null" (sandbox), libera geral.
-    'Access-Control-Allow-Origin': origin && origin !== 'null' ? origin : '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+  const out = {
+    'Access-Control-Allow-Methods': methods,
+    'Access-Control-Allow-Headers': headers,
     'Vary': 'Origin',
   };
+  if (origin === 'null') {
+    // Iframe sandbox (espaço Admin reserva): sem origem ecoável.
+    out['Access-Control-Allow-Origin'] = '*';
+  } else if (origemCorsPermitida(origin, permitidas)) {
+    out['Access-Control-Allow-Origin'] = origin;
+  }
+  // Origem de fora: sem Access-Control-Allow-Origin, o navegador
+  // bloqueia a leitura/preflight. A resposta em si não muda.
+  return out;
+}
+
+// ── "Sugerir um ponto" ────────────────────────────────────────────────────
+function corsSugestao(request) {
+  return headersCors(
+    request, [...ORIGENS_APP, ...ORIGENS_ADMIN], 'POST, OPTIONS', 'Content-Type',
+  );
 }
 
 function jsonSugestao(data, status, request) {
@@ -216,13 +253,11 @@ export function nomePontoAprovado(dados) {
 }
 
 function corsAdmin(request) {
-  const origin = request.headers.get('Origin');
-  return {
-    'Access-Control-Allow-Origin': origin && origin !== 'null' ? origin : '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Pin',
-    'Vary': 'Origin',
-  };
+  // Só o Admin (subdomínio + endereço temporário) e o espaço reserva
+  // (sandbox/muse.ai, ver headersCors). PIN continua exigido sempre.
+  return headersCors(
+    request, ORIGENS_ADMIN, 'GET, POST, OPTIONS', 'Content-Type, X-Admin-Pin',
+  );
 }
 
 function jsonAdmin(data, status, request) {
@@ -738,8 +773,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // "Sugerir um ponto": CORS liberado nesta rota (ver acima), com
-    // validação + limite por IP + moderação manual segurando o spam.
+    // "Sugerir um ponto": CORS só app/Admin/espaço reserva (ver acima),
+    // com validação + limite por IP + moderação manual segurando o spam.
     if (url.pathname === '/sugerir-ponto') {
       if (request.method === 'OPTIONS') {
         return new Response(null, { headers: corsSugestao(request) });
