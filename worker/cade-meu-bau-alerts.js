@@ -86,10 +86,6 @@ function json(data, status = 200) {
 // A proteção real é a validação abaixo + limite de 5/h por IP + fila de
 // moderação manual (nada entra direto no app). Os outros endpoints do
 // Worker (push/alertas) não mudam.
-export function origemPermitidaSugestao(origin) {
-  return true;
-}
-
 function corsSugestao(request) {
   const origin = request.headers.get('Origin');
   return {
