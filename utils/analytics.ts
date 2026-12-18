@@ -18,7 +18,8 @@ export type EventName =
   | 'install_prompt_shown' | 'install_accepted' | 'app_installed' | 'sitpass_saved';
 
 const ENDPOINT = '/api/eventos';
-const FLUSH_MS = 15_000;
+// Lote curto: quem abre, busca e fecha em poucos segundos não pode perder o registro.
+const FLUSH_MS = 5_000;
 const MAX_BATCH = 30;
 
 const queue: Array<{ e: EventName; p?: Props }> = [];
@@ -40,7 +41,10 @@ function flush(useBeacon = false): void {
     const body = JSON.stringify({ ev: queue.splice(0, MAX_BATCH) });
     try {
       if (useBeacon && typeof navigator.sendBeacon === 'function') {
-        navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'application/json' }));
+        // text/plain de propósito: application/json no sendBeacon dispara
+        // preflight CORS, que o navegador pode cancelar ao fechar a aba e o
+        // lote some sem erro. O servidor lê o corpo como texto e faz o parse.
+        navigator.sendBeacon(ENDPOINT, new Blob([body], { type: 'text/plain;charset=UTF-8' }));
       } else {
         fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true })
           .catch(() => { /* sem rede: perde o lote, sem problema */ });
