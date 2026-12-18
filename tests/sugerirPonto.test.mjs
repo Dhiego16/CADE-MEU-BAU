@@ -161,3 +161,35 @@ test('Worker admin: PIN confere só exato e nome do ponto aprovado', async () =>
   assert.equal(nomePontoAprovado({ numero: '30417', referencia: 'Terminal Garavelo' }), 'Terminal Garavelo (30417)');
   assert.equal(nomePontoAprovado({ numero: '30417', referencia: '' }), 'Ponto 30417');
 });
+
+test('Worker CORS: origem de fora não é ecoada em sugerir-ponto nem admin', async () => {
+  const kv = { get: async () => null, put: async () => {} };
+  const env = { ALERTS_KV: kv, ADMIN_PIN: 'pin-de-teste' };
+  // Preflight de site qualquer: sem Access-Control-Allow-Origin.
+  for (const rota of ['/sugerir-ponto', '/admin/sugestoes']) {
+    const res = await worker.fetch(new Request(`https://worker.example${rota}`, {
+      method: 'OPTIONS',
+      headers: { Origin: 'https://site-qualquer.com', 'Access-Control-Request-Method': 'POST' },
+    }), env);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), null, rota);
+  }
+  // Admin: origem permitida é ecoada; PIN continua exigido (401 sem ele).
+  const pre = await worker.fetch(new Request('https://worker.example/admin/sugestoes', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://admin.cademeubau.com.br', 'Access-Control-Request-Method': 'GET' },
+  }), env);
+  assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://admin.cademeubau.com.br');
+  assert.match(pre.headers.get('Access-Control-Allow-Headers'), /X-Admin-Pin/);
+  const semPin = await worker.fetch(new Request('https://worker.example/admin/sugestoes', {
+    headers: { Origin: 'https://admin.cademeubau.com.br' },
+  }), env);
+  assert.equal(semPin.status, 401);
+  assert.equal(semPin.headers.get('Access-Control-Allow-Origin'), 'https://admin.cademeubau.com.br');
+  // Sugerir: app e admin ecoados.
+  for (const origin of ['https://cademeubau.com.br', 'https://admin.cademeubau.com.br']) {
+    const res = await worker.fetch(new Request('https://worker.example/sugerir-ponto', {
+      method: 'OPTIONS', headers: { Origin: origin },
+    }), env);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), origin);
+  }
+});
