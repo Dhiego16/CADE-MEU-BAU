@@ -59,7 +59,7 @@ export function usePWA(): UsePWAReturn {
     setShowInstallBanner(false);
   }, []);
 
-  // ── Banner de instalação: só depois de ver valor; fechar é "depois" ───────
+  // ── Banner de instalação: desde a 1ª visita; fechar é "depois" ───────────
   useEffect(() => {
     if (isInstalled) return;
 
@@ -85,9 +85,6 @@ export function usePWA(): UsePWAReturn {
     };
 
     const timers: Array<ReturnType<typeof setTimeout>> = [];
-    if (isIosDevice) {
-      timers.push(setTimeout(tryShow, 3000));
-    }
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -107,7 +104,9 @@ export function usePWA(): UsePWAReturn {
     window.addEventListener('beforeinstallprompt', onPrompt);
     window.addEventListener('appinstalled', onInstalled);
     window.addEventListener(BUSCA_OK_EVENT, onBuscaOk);
-    timers.push(setTimeout(tryShow, 4000));
+    // Respiro de 6s na 1ª visita: a pessoa vê o app antes do convite;
+    // busca com resultado chama tryShow na hora (onBuscaOk).
+    timers.push(setTimeout(tryShow, 6000));
 
     return () => {
       timers.forEach(clearTimeout);
