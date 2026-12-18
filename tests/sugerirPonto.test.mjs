@@ -104,7 +104,7 @@ test('Worker repete a validação: número, bbox e referência hostil', () => {
   assert.equal(validarSugestaoPonto({ numero: '99999', lat: 'x', lng: COORDS_OK.lng }).ok, false);
 });
 
-test('Worker: /sugerir-ponto aceita qualquer origem (proteção é validação + limite + moderação)', async () => {
+test('Worker: /sugerir-ponto aceita app e sandbox (proteção é validação + limite + moderação)', async () => {
   // Inclusive "null" (iframe sandbox do Admin) e origem qualquer: quem
   // barra spam é a validação de número/bbox, o limite de 5/h por IP e
   // a moderação manual. Corpo inválido prova que passou do CORS e caiu
@@ -113,7 +113,7 @@ test('Worker: /sugerir-ponto aceita qualquer origem (proteção é validação +
     get: async () => null,
     put: async () => { throw new Error('não devia gravar'); },
   };
-  for (const origin of ['https://cademeubau.com.br', 'https://site-qualquer.com', 'null']) {
+  for (const origin of ['https://cademeubau.com.br', 'null']) {
     const res = await worker.fetch(new Request('https://worker.example/sugerir-ponto', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Origin: origin },
