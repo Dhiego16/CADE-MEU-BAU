@@ -980,7 +980,7 @@ const App: React.FC = () => {
           marginBottom: 'calc(env(safe-area-inset-bottom, 0px) + 92px)',
         }}
       >
-        <PWABanners pwa={pwa} />
+        <PWABanners pwa={pwa} ocultarInstall={activeTab === 'map'} />
 
         {suggestion && (
           (activeTab === 'search' && busLines.length === 0 && !isLoading && !errorMsg && !routinesHook.activeRoutine) ||
