@@ -1,0 +1,82 @@
+name: Android beta APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/android-capacitor
+    paths:
+      - '**'
+      - '.github/workflows/android-debug.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Generate Android project
+        run: npx cap add android
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Ícone do app, permissões e versão beta
+        run: |
+          pip install --quiet pillow
+          python3 scripts/android_preparar.py
+
+      - name: Build debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Preparar arquivo do APK beta
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk cade-meu-bau-beta.apk
+          ls -lh cade-meu-bau-beta.apk
+
+      - name: Upload APK (artefato do build)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cade-meu-bau-beta-apk
+          path: cade-meu-bau-beta.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # Link estável de download usado na página /sobre:
+      # https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android-beta/cade-meu-bau-beta.apk
+      - name: Publicar APK beta na release android-beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTAS="Versão de teste (beta) do Cadê Meu Baú para Android, gerada em $(date -u +%d/%m/%Y). Abre o app publicado em cademeubau.com.br. É um APK de teste assinado em modo debug: o Android vai pedir para permitir a instalação de fonte desconhecida. Alertas push ainda não funcionam nesta versão; para alertas, use o app instalado pela tela inicial (PWA)."
+          if gh release view android-beta >/dev/null 2>&1; then
+            gh release upload android-beta cade-meu-bau-beta.apk --clobber
+            gh release edit android-beta --title "Cadê Meu Baú Android (beta)" --notes "$NOTAS" --prerelease
+          else
+            gh release create android-beta cade-meu-bau-beta.apk --title "Cadê Meu Baú Android (beta)" --notes "$NOTAS" --prerelease
+          fi
