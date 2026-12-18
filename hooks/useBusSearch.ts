@@ -235,6 +235,19 @@ export function useBusSearch() {
       else if (error === 'layout_unknown') setErrorMsg('layout_unknown');
       else if (error === 'invalid_stop') setErrorMsg('invalid_stop');
 
+      // Contagem de buscas: a pessoa pesquisou, conta — mesmo sem ônibus
+      // agora (madrugada), ponto sem linhas ou não encontrado. Antes o
+      // evento só saía dentro do bloco de sucesso (lines.length > 0), e
+      // busca fora do horário de operação nunca aparecia nas estatísticas.
+      // Só não conta atualização automática nem repetição da mesma consulta.
+      if (!sameQuery && searchSource !== 'refresh') {
+        trackEvent('search', {
+          stop: normalizeStop(idToSearch) ?? undefined,
+          line: normalizeLine((forcedFilter ?? lineFilter).trim()) ?? undefined,
+          src: searchSource,
+        });
+      }
+
       if (lines.length > 0 && !error) {
         // Atualização automática não substitui a busca do usuário: se um
         // modal estava aberto quando a busca manual terminou, o aviso de
@@ -268,16 +281,11 @@ export function useBusSearch() {
           window.dispatchEvent(new Event(BUSCA_OK_EVENT));
         } catch { /* nunca quebra a busca */ }
         addToHistory(idToSearch);
-        // Hábito de uso (sugestão por horário) e contagem de buscas: só quando a consulta muda,
-        // pra a atualização automática a cada 30s não contar como busca nova.
+        // Hábito de uso (sugestão por horário): só busca com resultado e
+        // quando a consulta muda, pra atualização automática não contar.
         if (!sameQuery && searchSource !== 'refresh') {
           const lineUsed = (forcedFilter ?? lineFilter).trim();
           recordUsage(idToSearch, lineUsed);
-          trackEvent('search', {
-            stop: normalizeStop(idToSearch) ?? undefined,
-            line: normalizeLine(lineUsed) ?? undefined,
-            src: searchSource,
-          });
         }
 
         // ── Fetches de realtime com AbortController compartilhado ───────────
