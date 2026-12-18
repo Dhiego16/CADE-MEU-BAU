@@ -783,7 +783,7 @@ const App: React.FC = () => {
   `;
 
   return (
-    <div className={`h-screen w-screen ${theme.bg} ${theme.text} flex flex-col relative overflow-hidden transition-colors duration-300`}>
+    <div className={`h-screen w-full max-w-full ${theme.bg} ${theme.text} flex flex-col relative overflow-hidden transition-colors duration-300`}>
       <style>{globalStyles}</style>
       <PopupHost theme={theme} lightTheme={lightTheme} />
 
