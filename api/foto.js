@@ -38,6 +38,7 @@ export default async function handler(req, res) {
   try {
     const fotoRes = await fetch(url, {
       signal: controller.signal,
+      redirect: 'error', // nunca seguir redirect para fora do googleusercontent
       headers: { 'User-Agent': USER_AGENT },
     });
     clearTimeout(timeout);
@@ -47,7 +48,16 @@ export default async function handler(req, res) {
       return res.status(502).json({ erro: 'Foto indisponível no momento.' });
     }
 
+    // Teto de tamanho: foto de perfil é pequena; resposta gigante é abuso/erro.
+    const MAX_BYTES = 2 * 1024 * 1024;
+    const declarado = Number(fotoRes.headers.get('content-length'));
+    if (Number.isFinite(declarado) && declarado > MAX_BYTES) {
+      return res.status(502).json({ erro: 'Foto indisponível no momento.' });
+    }
     const imagem = Buffer.from(await fotoRes.arrayBuffer());
+    if (imagem.length > MAX_BYTES) {
+      return res.status(502).json({ erro: 'Foto indisponível no momento.' });
+    }
     res.setHeader('Content-Type', tipo);
     res.setHeader(
       'Cache-Control',
