@@ -18,7 +18,7 @@ export { dayId };
 const EVENTS = new Set([
   'search', 'favorite_add', 'favorite_remove', 'trip_start', 'trip_cancel', 'tab_view',
   'theme_toggle', 'share', 'alert_create', 'suggestion_click', 'lotacao_report', 'nao_passou_report', 'first_open',
-  'install_prompt_shown', 'install_accepted', 'app_installed',
+  'install_prompt_shown', 'install_accepted', 'app_installed', 'sitpass_saved',
 ]);
 const LINE_STOP_EVENTS = new Set(['search', 'favorite_add', 'trip_start', 'share', 'lotacao_report', 'nao_passou_report']);
 const SOURCES = new Set(['manual', 'history', 'nearby', 'suggestion', 'map', 'link']);
