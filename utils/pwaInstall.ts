@@ -1,10 +1,12 @@
 // Lógica de exibição do banner de instalação do PWA (pura e testável).
 //
 // Regras:
-// - Momento certo: o banner só aparece depois que o usuário já viu valor —
-//   a partir da 2ª visita, ou logo após a primeira busca com resultado.
-// - Fechar é "depois", não "nunca": o dismiss guarda um snooze de 7 dias, que
-//   expira antes se o usuário voltar mais 2 vezes (a "3ª visita").
+// - Momento certo: o banner aparece já na 1ª visita (com um respiro de
+//   segundos no usePWA) ou logo após a primeira busca com resultado — a
+//   conversão estava baixa porque muita gente não voltava para a 2ª visita.
+// - Fechar é "depois", não "nunca": o dismiss guarda um snooze de 3 dias, que
+//   expira antes se o usuário voltar outra vez (reaparece na visita seguinte,
+//   nunca duas vezes na mesma visita).
 // - Quem dispensou na regra antiga (flag permanente) é migrado: vira snooze
 //   a partir de agora, então o banner pode reaparecer.
 // Só contadores e timestamps neste aparelho, nada que identifique alguém.
@@ -20,12 +22,12 @@ export const SEARCH_OK_KEY = 'cade_meu_bau_busca_ok';
 export const SNOOZE_KEY = 'cade_meu_bau_install_snooze';
 export const LEGACY_DISMISSED_KEY = 'cade_meu_bau_install_dismissed';
 
-/** Dismiss dura 7 dias… */
-export const SNOOZE_MS = 7 * 24 * 3600 * 1000;
-/** …ou até o usuário voltar mais 2 vezes, o que acontecer primeiro. */
-export const SNOOZE_VISITS = 2;
+/** Dismiss dura 3 dias… */
+export const SNOOZE_MS = 3 * 24 * 3600 * 1000;
+/** …ou até a visita seguinte, o que acontecer primeiro. */
+export const SNOOZE_VISITS = 1;
 /** A partir de quantas visitas o banner pode aparecer. */
-export const MIN_VISITS = 2;
+export const MIN_VISITS = 1;
 
 /** Evento disparado quando uma busca retorna ônibus (avisa o usePWA). */
 export const BUSCA_OK_EVENT = 'cade-meu-bau:busca-ok';
@@ -51,7 +53,7 @@ export function hasSuccessfulSearch(store: PwaStore): boolean {
   try { return store.getItem(SEARCH_OK_KEY) === '1'; } catch { return false; }
 }
 
-/** O usuário já viu valor: 2ª visita em diante ou busca com resultado. */
+/** Pode convidar: desde a 1ª visita (o respiro fica no usePWA) ou após busca com resultado. */
 export function hasSeenValue(store: PwaStore): boolean {
   return getVisits(store) >= MIN_VISITS || hasSuccessfulSearch(store);
 }
@@ -71,7 +73,7 @@ function readSnooze(store: PwaStore): Snooze | null {
   } catch { return null; }
 }
 
-/** Dismiss = "depois": esconde por 7 dias (ou até 2 visitas depois). */
+/** Dismiss = "depois": esconde por 3 dias (ou até a visita seguinte). */
 export function snoozeInstall(store: PwaStore, now: number, visits: number): void {
   try { store.setItem(SNOOZE_KEY, JSON.stringify({ until: now + SNOOZE_MS, visits })); } catch { /* ignora */ }
 }
