@@ -1,5 +1,74 @@
 const WORKER_URL = 'https://cade-meu-bau-alerts.cj22233333.workers.dev';
 
+// Inscrição de push: no PWA/navegador é a PushSubscription do Web Push;
+// no APK Android (Capacitor) é o token do Firebase Cloud Messaging.
+// O Worker distingue pelo formato e envia pelo canal certo.
+export type PushInscricao =
+  | PushSubscriptionJSON
+  | { fcmToken: string; platform: 'android' };
+
+function ehAppNativo(): boolean {
+  const cap = (window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+  }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
+let tokenFcmCache: string | null = null;
+
+// Registra o aparelho no FCM (só dentro do APK) e devolve o token.
+// Pede a permissão de notificação do Android 13+ pelo plugin nativo.
+async function registrarFcm(): Promise<{ token?: string; erro?: string }> {
+  if (tokenFcmCache) return { token: tokenFcmCache };
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    let permissao = await PushNotifications.checkPermissions();
+    if (permissao.receive === 'prompt' || permissao.receive === 'prompt-with-rationale') {
+      permissao = await PushNotifications.requestPermissions();
+    }
+    if (permissao.receive !== 'granted') return { erro: 'permission_denied' };
+
+    const token = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('fcm_timeout')), 20000);
+      void PushNotifications.addListener('registration', (t) => {
+        clearTimeout(timer);
+        resolve(t.value);
+      });
+      void PushNotifications.addListener('registrationError', (e) => {
+        clearTimeout(timer);
+        reject(new Error(e.error ?? 'fcm_registration_error'));
+      });
+      // Toque na notificação abre o ponto/linha do alerta.
+      void PushNotifications.addListener('pushNotificationActionPerformed', (acao) => {
+        const url = acao.notification.data?.url;
+        if (typeof url === 'string' && url.startsWith('/')) {
+          window.location.assign(url);
+        }
+      });
+      void PushNotifications.register();
+    });
+    tokenFcmCache = token;
+    return { token };
+  } catch (err) {
+    return { erro: String(err) };
+  }
+}
+
+// Obtém a inscrição do canal certo para este aparelho.
+async function obterInscricao(): Promise<{ inscricao?: PushInscricao; erro?: string }> {
+  if (ehAppNativo()) {
+    const { token, erro } = await registrarFcm();
+    if (!token) return { erro: erro ?? 'push_unavailable' };
+    return { inscricao: { fcmToken: token, platform: 'android' } };
+  }
+  if (!('Notification' in window)) return { erro: 'push_unavailable' };
+  const permission = await Notification.requestPermission();
+  if (permission !== 'granted') return { erro: 'permission_denied' };
+  const subscription = await subscribeToPush();
+  if (!subscription) return { erro: 'push_unavailable' };
+  return { inscricao: subscription.toJSON() };
+}
+
 async function getVapidPublicKey(): Promise<string> {
   const res = await fetch(`${WORKER_URL}/vapid-public-key`);
   const data = await res.json();
@@ -38,17 +107,14 @@ export async function registerAlert(
   thresholdMinutes: number
 ): Promise<{ ok: boolean; key?: string; error?: string }> {
   try {
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') return { ok: false, error: 'permission_denied' };
-
-    const subscription = await subscribeToPush();
-    if (!subscription) return { ok: false, error: 'push_unavailable' };
+    const { inscricao, erro } = await obterInscricao();
+    if (!inscricao) return { ok: false, error: erro ?? 'push_unavailable' };
 
     const res = await fetch(`${WORKER_URL}/alerts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        subscription: subscription.toJSON(),
+        subscription: inscricao,
         stopId,
         lineNumber,
         thresholdMinutes,
@@ -85,17 +151,14 @@ export async function registerRecurringAlert(
   walkMinutes: number = 0
 ): Promise<{ ok: boolean; key?: string; error?: string }> {
   try {
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') return { ok: false, error: 'permission_denied' };
-
-    const subscription = await subscribeToPush();
-    if (!subscription) return { ok: false, error: 'push_unavailable' };
+    const { inscricao, erro } = await obterInscricao();
+    if (!inscricao) return { ok: false, error: erro ?? 'push_unavailable' };
 
     const res = await fetch(`${WORKER_URL}/ralerts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        subscription: subscription.toJSON(),
+        subscription: inscricao,
         stopId,
         lineNumber,
         thresholdMinutes,

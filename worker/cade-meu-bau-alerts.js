@@ -6,7 +6,8 @@
 //   os segredos VAPID NÃO vão no metadata: declará-los sem valor dá erro
 //   10021; omitidos, os valores existentes são preservados).
 //
-// Fluxo: o app registra o alerta (POST /alerts) com a inscrição Web Push;
+// Fluxo: o app registra o alerta (POST /alerts) com a inscrição Web Push
+// (PWA) ou com o token FCM (APK Android, subscription.fcmToken);
 // a cada 2 min (cron) o Worker consulta /api/ponto e, quando o ônibus
 // chega ao limiar, manda o push com os dados do ônibus (payload
 // criptografado aes128gcm, RFC 8291) e apaga o alerta. O alerta dura 6h;
@@ -665,6 +666,10 @@ async function checkRecurringAlerts(env, names) {
 }
 
 async function sendPush(env, subscription, title, body, data = {}) {
+  // APK Android: token FCM em vez de inscrição Web Push.
+  if (subscription?.fcmToken) {
+    return sendFcm(env, subscription.fcmToken, title, body, data);
+  }
   const jwt = await buildVapidJwt(env, subscription.endpoint);
   const payload = JSON.stringify({ title, body, url: data.url ?? '/' });
 
@@ -701,6 +706,135 @@ async function sendPush(env, subscription, title, body, data = {}) {
     return res.status;
   } catch (err) {
     console.error('Falha enviando push:', err.message);
+    return 0;
+  }
+}
+
+
+// ── Firebase Cloud Messaging (APK Android) ─────────────────────────────
+// Envia pelo FCM HTTP v1 usando a conta de serviço do projeto
+// cademeubau-login, guardada como secret FCM_SERVICE_ACCOUNT do Worker
+// (JSON completo da chave, nunca no código). Sem o secret, devolve 0 e
+// o alerta é mantido para nova tentativa, sem afetar o Web Push.
+
+// Monta a mensagem FCM v1. (Exportada para teste.)
+export function montarMensagemFcm(token, title, body, data = {}) {
+  return {
+    message: {
+      token,
+      notification: { title, body },
+      data: { url: data.url ?? '/' },
+      android: {
+        priority: 'high',
+        ttl: '60s',
+        notification: { channel_id: 'alertas', default_sound: true },
+      },
+    },
+  };
+}
+
+// Lê a conta de serviço do secret (aceita JSON puro ou entre aspas).
+// (Exportada para teste.)
+export function lerContaServicoFcm(bruto) {
+  if (!bruto) return null;
+  try {
+    let dados = JSON.parse(bruto);
+    if (typeof dados === 'string') dados = JSON.parse(dados);
+    if (!dados.client_email || !dados.private_key || !dados.project_id) return null;
+    return dados;
+  } catch {
+    return null;
+  }
+}
+
+let fcmTokenCache = { valor: null, expiraEm: 0 };
+
+async function tokenAcessoFcm(env) {
+  const agora = Date.now();
+  if (fcmTokenCache.valor && fcmTokenCache.expiraEm > agora + 60000) {
+    return fcmTokenCache.valor;
+  }
+  const conta = lerContaServicoFcm(env.FCM_SERVICE_ACCOUNT);
+  if (!conta) return null;
+
+  const iat = Math.floor(agora / 1000);
+  const unsigned = `${jsonToB64({ alg: 'RS256', typ: 'JWT' })}.${jsonToB64({
+    iss: conta.client_email,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat,
+    exp: iat + 3600,
+  })}`;
+  const chave = await importarChavePkcs8(conta.private_key);
+  const assinatura = await crypto.subtle.sign(
+    'RSASSA-PKCS1-v1_5', chave, new TextEncoder().encode(unsigned),
+  );
+  const jwt = `${unsigned}.${bufToB64(assinatura)}`;
+
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: jwt,
+    }),
+  });
+  if (!res.ok) {
+    console.error('FCM: falha obtendo token OAuth, status', res.status);
+    return null;
+  }
+  const dados = await res.json();
+  fcmTokenCache = {
+    valor: dados.access_token,
+    expiraEm: agora + (dados.expires_in ?? 3600) * 1000,
+  };
+  return dados.access_token;
+}
+
+async function importarChavePkcs8(pem) {
+  const base64 = pem
+    .replace(/-----BEGIN PRIVATE KEY-----/, '')
+    .replace(/-----END PRIVATE KEY-----/, '')
+    .replace(/\s/g, '');
+  const binario = atob(base64);
+  const bytes = Uint8Array.from(binario, (c) => c.charCodeAt(0));
+  return crypto.subtle.importKey(
+    'pkcs8', bytes,
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+    false, ['sign'],
+  );
+}
+
+async function sendFcm(env, token, title, body, data = {}) {
+  const conta = lerContaServicoFcm(env.FCM_SERVICE_ACCOUNT);
+  if (!conta) {
+    console.error('FCM: secret FCM_SERVICE_ACCOUNT não configurado');
+    return 0;
+  }
+  try {
+    const acesso = await tokenAcessoFcm(env);
+    if (!acesso) return 0;
+    const res = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${conta.project_id}/messages:send`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${acesso}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(montarMensagemFcm(token, title, body, data)),
+      },
+    );
+    console.log('Push FCM enviado, status:', res.status);
+    if (res.ok) return res.status;
+    // Token morto (app desinstalado/registro inválido): devolve 410 para
+    // o chamador apagar o alerta, igual ao Web Push 404/410.
+    const texto = await res.text().catch(() => '');
+    if (res.status === 404 || texto.includes('UNREGISTERED')) return 410;
+    console.error('FCM: envio recusado', res.status, texto.slice(0, 200));
+    return res.status;
+  } catch (err) {
+    console.error('Falha enviando push FCM:', err.message);
     return 0;
   }
 }
@@ -765,6 +899,17 @@ function b64decode(str) {
   return Uint8Array.from(binary, c => c.charCodeAt(0));
 }
 
+// Inscrição válida: Web Push (endpoint https) ou token FCM do APK.
+// (Exportada para teste.)
+export function inscricaoValida(subscription) {
+  if (!subscription || typeof subscription !== 'object') return false;
+  if (typeof subscription.fcmToken === 'string') {
+    return subscription.fcmToken.length >= 20 && subscription.fcmToken.length <= 4096;
+  }
+  return typeof subscription.endpoint === 'string'
+    && subscription.endpoint.startsWith('https://');
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(checkAllAlerts(env));
@@ -809,7 +954,7 @@ export default {
       try {
         if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
         const { subscription, stopId, lineNumber, thresholdMinutes } = await request.json();
-        if (!subscription || !stopId || !lineNumber || !thresholdMinutes) {
+        if (!inscricaoValida(subscription) || !stopId || !lineNumber || !thresholdMinutes) {
           return json({ erro: 'Dados incompletos' }, 400);
         }
         const key = `alert:${stopId}:${lineNumber}:${Date.now()}`;
@@ -845,7 +990,7 @@ export default {
         // Tempo a pé ("hora de sair"): opcional, de 1 a 60 min.
         const walkOk = walkMinutes === undefined || walkMinutes === null
           || (Number.isInteger(walkMinutes) && walkMinutes >= 1 && walkMinutes <= 60);
-        if (!subscription || !stopId || !lineNumber || !thresholdMinutes || !daysOk || !walkOk) {
+        if (!inscricaoValida(subscription) || !stopId || !lineNumber || !thresholdMinutes || !daysOk || !walkOk) {
           return json({ erro: 'Dados incompletos' }, 400);
         }
         const key = `ralert:${stopId}:${lineNumber}:${Date.now()}`;
