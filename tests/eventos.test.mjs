@@ -169,3 +169,27 @@ test('DELETE com a chave apaga só os registros de uso e devolve a contagem', as
 
   delete process.env.EVENTOS_KEY;
 });
+
+test('DELETE com dia apaga só o documento daquele dia', async () => {
+  process.env.EVENTOS_KEY = 'segredo-bem-longo';
+  const db = fakeDb();
+  const h = makeHandler(async () => db, async () => fakeInc);
+  db.store.set('eventos/2026-12-17', { eventos: { search: 1 } });
+  db.store.set('eventos/2026-12-18', { eventos: { search: 1 } });
+
+  assert.equal((await del(h, { dia: '2026-12-18' })).statusCode, 401); // sem chave não apaga
+  assert.equal(db.store.size, 2);
+
+  const ok = await del(h, { key: 'segredo-bem-longo', dia: '2026-12-18' });
+  assert.equal(ok.statusCode, 200);
+  assert.deepEqual(ok.body, { ok: true, dia: '2026-12-18', apagados: 1 });
+  assert.deepEqual([...db.store.keys()], ['eventos/2026-12-17']); // o outro dia fica
+
+  // Dia que não existe: ok, zero apagados. Dia malformado: 400, nada apaga.
+  assert.deepEqual((await del(h, { key: 'segredo-bem-longo', dia: '2026-12-18' })).body,
+    { ok: true, dia: '2026-12-18', apagados: 0 });
+  assert.equal((await del(h, { key: 'segredo-bem-longo', dia: '18/12/2026' })).statusCode, 400);
+  assert.equal(db.store.size, 1);
+
+  delete process.env.EVENTOS_KEY;
+});
