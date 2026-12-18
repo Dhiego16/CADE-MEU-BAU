@@ -11,8 +11,8 @@ import {
   normalizarNumeroPonto,
   validarSugestao,
 } from '../utils/sugerirPonto.ts';
-import {
-  origemPermitidaSugestao,
+import worker, {
+  metadataSugestao,
   validarSugestaoPonto,
 } from '../worker/cade-meu-bau-alerts.js';
 
@@ -104,16 +104,50 @@ test('Worker repete a validação: número, bbox e referência hostil', () => {
   assert.equal(validarSugestaoPonto({ numero: '99999', lat: 'x', lng: COORDS_OK.lng }).ok, false);
 });
 
-test('Worker: CORS liberado no /sugerir-ponto (proteção é validação + limite + moderação)', () => {
-  // Qualquer origem de navegador passa, inclusive "null" (iframe sandbox
-  // do Admin no iPhone) e ausência de origem. Quem barra spam é a
-  // validação de número/bbox, o limite de 5/h por IP e a moderação manual.
-  assert.equal(origemPermitidaSugestao('https://cademeubau.com.br'), true);
-  assert.equal(origemPermitidaSugestao('https://muse.ai'), true);
-  assert.equal(origemPermitidaSugestao('https://site-qualquer.com'), true);
-  assert.equal(origemPermitidaSugestao('null'), true);
-  assert.equal(origemPermitidaSugestao(null), true);
-  assert.equal(origemPermitidaSugestao(''), true);
+test('Worker: /sugerir-ponto aceita qualquer origem (proteção é validação + limite + moderação)', async () => {
+  // Inclusive "null" (iframe sandbox do Admin) e origem qualquer: quem
+  // barra spam é a validação de número/bbox, o limite de 5/h por IP e
+  // a moderação manual. Corpo inválido prova que passou do CORS e caiu
+  // na validação, sem enfileirar nada.
+  const kv = {
+    get: async () => null,
+    put: async () => { throw new Error('não devia gravar'); },
+  };
+  for (const origin of ['https://cademeubau.com.br', 'https://site-qualquer.com', 'null']) {
+    const res = await worker.fetch(new Request('https://worker.example/sugerir-ponto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: origin },
+      body: JSON.stringify({ numero: 'x' }),
+    }), { ALERTS_KV: kv });
+    assert.equal(res.status, 400, origin);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'),
+      origin === 'null' ? '*' : origin);
+  }
+});
+
+test('Worker admin: listagem usa metadata da chave, sem KV.get por sugestão', async () => {
+  const dados = { numero: '30417', lat: -16.7659, lng: -49.34921, referencia: 'Terminal', criadoEm: '2026-12-17T23:00:00.000Z' };
+  assert.deepEqual(metadataSugestao(dados), dados);
+  let gets = 0;
+  const kv = {
+    list: async ({ prefix }) => ({
+      list_complete: true,
+      keys: prefix === 'sugestao:'
+        ? Array.from({ length: 80 }, (_, i) => ({ name: `sugestao:${i}:a`, metadata: dados }))
+        : [],
+    }),
+    get: async () => { gets += 1; return null; },
+    put: async () => {},
+  };
+  const res = await worker.fetch(new Request('https://worker.example/admin/sugestoes', {
+    headers: { 'X-Admin-Pin': 'pin-de-teste' },
+  }), { ALERTS_KV: kv, ADMIN_PIN: 'pin-de-teste' });
+  assert.equal(res.status, 200);
+  const corpo = await res.json();
+  assert.equal(corpo.sugestoes.length, 80);
+  assert.equal(corpo.truncado, false);
+  // Só o get do rate limit do PIN; nenhum get por sugestão.
+  assert.equal(gets, 1);
 });
 
 test('Worker admin: PIN confere só exato e nome do ponto aprovado', async () => {
