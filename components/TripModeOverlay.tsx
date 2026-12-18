@@ -7,7 +7,13 @@ import { escapeHtml } from '../utils/escapeHtml';
 import { LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { loadLeaflet } from '../utils/leaflet';
 import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
-import { TargetIcon } from './icons';
+import { PinIcon, ShareIcon, TargetIcon } from './icons';
+import { linkWhatsAppViagem, mensagemViagem, textoViagem, URL_SOBRE } from '../utils/compartilharViagem';
+import { avaliarDescida, distanciaM, LEITURAS_PARA_CONFIRMAR } from '../utils/avisoDescida';
+import { paradasDaLinha } from '../utils/paradasLinha';
+import { getPonto } from '../utils/planejador';
+import { avisar } from '../utils/popup';
+import { trackEvent } from '../utils/analytics';
 import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
 import { estiloContornoRota, estiloRotaAPe } from '../utils/rotaVisual';
 
@@ -23,6 +29,8 @@ interface TripModeOverlayProps {
   lightTheme: boolean;
   /** A previsão desta linha sumiu do feed antes do horário: provavelmente não vai passar. */
   isVanished?: boolean;
+  /** Ids dos pontos favoritos, para oferecer como ponto de descida. */
+  favoriteStopIds?: string[];
   onCancel: () => void;
 }
 
@@ -84,7 +92,7 @@ const normDestino = (s: string): string =>
 const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   tripTarget, secondsRemaining, isArriving, urgencyStatus,
   userLocation, routeInfo, locationStatus,
-  theme, lightTheme, isVanished = false, onCancel,
+  theme, lightTheme, isVanished = false, favoriteStopIds = [], onCancel,
 }) => {
   const totalSecs = tripTarget.minutesWhenSet * 60;
   const progress = secondsRemaining / Math.max(totalSecs, 1);
@@ -114,6 +122,157 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   const { estadoSkeleton, ligarTiles } = useMapSkeleton();
   const [following, setFollowing] = useState(true);
   const [busInfo, setBusInfo] = useState<BusInfo>({ status: 'searching', distM: null, updatedAt: null });
+
+  // ── Compartilhar viagem + aviso de descida ────────────────────────────────
+  type PontoDescida = { id: string; nome: string; lat: number; lng: number };
+  const [descida, setDescida] = useState<PontoDescida | null>(null);
+  const [escolhendoDescida, setEscolhendoDescida] = useState(false);
+  const [buscaDescida, setBuscaDescida] = useState('');
+  const [estadoDescida, setEstadoDescida] = useState<'longe' | 'perto' | 'chegou'>('longe');
+  const [distDescidaM, setDistDescidaM] = useState<number | null>(null);
+  const [gpsFracoDescida, setGpsFracoDescida] = useState(false);
+  const [menuCompartilhar, setMenuCompartilhar] = useState(false);
+  const leiturasDescidaRef = useRef(0);
+  const avisouDescidaRef = useRef<Set<string>>(new Set());
+  const audioRef = useRef<AudioContext | null>(null);
+  const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
+
+  const dadosViagem = {
+    linha: tripTarget.lineNumber,
+    destino: tripTarget.destination,
+    minutos: Math.ceil(secondsRemaining / 60),
+    pontoDescida: descida?.nome,
+  };
+
+  const compartilharViagem = async () => {
+    haptic(30);
+    trackEvent('share', { kind: 'line', line: tripTarget.lineNumber, stop: tripTarget.stopId });
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'Cadê Meu Baú', text: textoViagem(dadosViagem), url: URL_SOBRE });
+      } catch { /* pessoa cancelou */ }
+    } else {
+      setMenuCompartilhar(v => !v);
+    }
+  };
+
+  const copiarViagem = async () => {
+    setMenuCompartilhar(false);
+    try {
+      await navigator.clipboard.writeText(mensagemViagem(dadosViagem));
+      void avisar('Texto da viagem copiado!');
+    } catch {
+      void avisar('Não consegui copiar neste aparelho. Use o botão do WhatsApp.');
+    }
+  };
+
+  // Som curto de aviso (criado no toque de escolher o ponto, para o
+  // navegador liberar o áudio). iOS não vibra pelo navegador: som + tela.
+  const tocarAviso = (vezes: number) => {
+    try {
+      const ctx = audioRef.current;
+      if (!ctx) return;
+      void ctx.resume();
+      for (let i = 0; i < vezes; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.35 + 0.3);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.35);
+        osc.stop(ctx.currentTime + i * 0.35 + 0.32);
+      }
+    } catch { /* sem som neste aparelho */ }
+  };
+
+  const escolherDescida = (ponto: PontoDescida) => {
+    try {
+      if (!audioRef.current) {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AC) audioRef.current = new AC();
+      }
+    } catch { /* segue sem som */ }
+    leiturasDescidaRef.current = 0;
+    avisouDescidaRef.current.clear();
+    setEstadoDescida('longe');
+    setDistDescidaM(null);
+    setDescida(ponto);
+    setEscolhendoDescida(false);
+    setBuscaDescida('');
+    haptic([40, 30, 80]);
+  };
+
+  const cancelarDescida = () => {
+    setDescida(null);
+    setEstadoDescida('longe');
+    setDistDescidaM(null);
+    leiturasDescidaRef.current = 0;
+    avisouDescidaRef.current.clear();
+    haptic(30);
+  };
+
+  // Mantém a tela ligada enquanto o aviso de descida está armado
+  // (o GPS do navegador para com a tela apagada).
+  useEffect(() => {
+    if (!descida) return;
+    let ativo = true;
+    const pedirWakeLock = async () => {
+      try {
+        const nav = navigator as Navigator & { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } };
+        if (nav.wakeLock && !document.hidden) {
+          const lock = await nav.wakeLock.request('screen');
+          if (ativo) wakeLockRef.current = lock;
+          else void lock.release();
+        }
+      } catch { /* aparelho sem wake lock */ }
+    };
+    void pedirWakeLock();
+    const onVisible = () => { if (!document.hidden) void pedirWakeLock(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      ativo = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      void wakeLockRef.current?.release().catch(() => {});
+      wakeLockRef.current = null;
+    };
+  }, [descida]);
+
+  // Avalia cada leitura de GPS contra o ponto de descida. Exige leituras
+  // seguidas dentro do raio e avisa uma vez por estágio (perto/chegou).
+  useEffect(() => {
+    if (!descida || !userLocation) return;
+    const av = avaliarDescida(userLocation, descida);
+    setDistDescidaM(av.distancia);
+    setGpsFracoDescida(av.gpsFraco);
+    if (av.estado === 'longe') { leiturasDescidaRef.current = 0; return; }
+    leiturasDescidaRef.current += 1;
+    if (leiturasDescidaRef.current < LEITURAS_PARA_CONFIRMAR) return;
+    if (avisouDescidaRef.current.has(av.estado)) return;
+    avisouDescidaRef.current.add(av.estado);
+    setEstadoDescida(av.estado);
+    if (av.estado === 'chegou') {
+      haptic([400, 150, 400, 150, 600]);
+      tocarAviso(3);
+    } else {
+      haptic([250, 120, 250]);
+      tocarAviso(2);
+    }
+  }, [userLocation, descida]); // eslint-disable-line
+
+  const mesmoPonto = (id: string) => id.padStart(5, '0') === tripTarget.stopId.padStart(5, '0');
+  const favoritosDescida: PontoDescida[] = [...new Set(favoriteStopIds)]
+    .filter(id => !mesmoPonto(id))
+    .map(id => getPonto(id))
+    .filter((p): p is PontoDescida => !!p);
+  const paradasDescida: PontoDescida[] = paradasDaLinha(tripTarget.lineNumber)
+    .filter(p => !mesmoPonto(p.id) && !favoritosDescida.some(f => f.id === p.id))
+    .sort((a, b) =>
+      distanciaM({ lat: tripTarget.stopLat, lng: tripTarget.stopLng }, a) -
+      distanciaM({ lat: tripTarget.stopLat, lng: tripTarget.stopLng }, b));
+  const filtroDescida = buscaDescida.trim().toLowerCase();
+  const filtrarDescida = (lista: PontoDescida[]) => !filtroDescida ? lista
+    : lista.filter(p => p.nome.toLowerCase().includes(filtroDescida) || p.id.includes(filtroDescida));
 
   const arrived = secondsRemaining === 0;
   const atStop = urgencyStatus === 'arrived_at_stop';
@@ -595,6 +754,130 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Compartilhar viagem + aviso de descida */}
+        <div className="flex gap-2">
+          <button
+            onClick={() => void compartilharViagem()}
+            className="flex-1 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest active:scale-95 transition-all flex items-center justify-center gap-2"
+            style={{ background: 'rgba(250,204,21,0.15)', color: '#facc15', border: '1px solid rgba(250,204,21,0.4)' }}
+          >
+            <ShareIcon size={14} color="#facc15" /> Compartilhar viagem
+          </button>
+          <button
+            onClick={() => { setEscolhendoDescida(v => !v); haptic(30); }}
+            className="flex-1 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest active:scale-95 transition-all flex items-center justify-center gap-2"
+            style={{ background: descida ? 'rgba(34,197,94,0.18)' : 'rgba(255,255,255,0.08)', color: descida ? '#4ade80' : 'rgba(255,255,255,0.75)', border: `1px solid ${descida ? 'rgba(34,197,94,0.45)' : 'rgba(255,255,255,0.15)'}` }}
+          >
+            <PinIcon size={14} /> {descida ? 'Trocar descida' : 'Avisar minha descida'}
+          </button>
+        </div>
+
+        {menuCompartilhar && (
+          <div className="flex gap-2">
+            <a
+              href={linkWhatsAppViagem(dadosViagem)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMenuCompartilhar(false)}
+              className="flex-1 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest text-center active:scale-95 transition-all"
+              style={{ background: '#22c55e', color: '#052005' }}
+            >
+              Mandar no WhatsApp
+            </a>
+            <button
+              onClick={() => void copiarViagem()}
+              className="flex-1 py-3 rounded-2xl font-black text-[10px] uppercase tracking-widest active:scale-95 transition-all"
+              style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}
+            >
+              Copiar texto
+            </button>
+          </div>
+        )}
+
+        {escolhendoDescida && (
+          <div className="w-full rounded-2xl p-3 flex flex-col gap-2" style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)' }}>
+            <p className="text-[9px] font-black uppercase tracking-widest text-yellow-400">Onde você vai descer?</p>
+            <input
+              value={buscaDescida}
+              onChange={e => setBuscaDescida(e.target.value)}
+              placeholder="Buscar pelo nome ou número do ponto"
+              className="w-full rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none"
+              style={{ background: 'rgba(0,0,0,0.45)', border: '1px solid rgba(255,255,255,0.15)' }}
+            />
+            <div className="flex flex-col gap-1 overflow-y-auto" style={{ maxHeight: 180 }}>
+              {filtrarDescida(favoritosDescida).map(p => (
+                <button key={`fav-${p.id}`} onClick={() => escolherDescida(p)}
+                  className="text-left rounded-xl px-3 py-2.5 active:scale-[0.98] transition-all"
+                  style={{ background: 'rgba(250,204,21,0.12)', border: '1px solid rgba(250,204,21,0.3)' }}>
+                  <span className="block text-[11px] font-black text-white leading-tight">{p.nome}</span>
+                  <span className="block text-[8px] font-bold uppercase tracking-widest text-yellow-400">Favorito · Ponto {p.id}</span>
+                </button>
+              ))}
+              {filtrarDescida(paradasDescida).slice(0, 30).map(p => (
+                <button key={p.id} onClick={() => escolherDescida(p)}
+                  className="text-left rounded-xl px-3 py-2.5 active:scale-[0.98] transition-all"
+                  style={{ background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                  <span className="block text-[11px] font-black text-white leading-tight">{p.nome}</span>
+                  <span className="block text-[8px] font-bold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.4)' }}>Ponto {p.id}</span>
+                </button>
+              ))}
+              {filtrarDescida(favoritosDescida).length === 0 && filtrarDescida(paradasDescida).length === 0 && (
+                <p className="text-[10px] font-bold py-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
+                  Nenhum ponto conhecido desta linha na base. Favorite o ponto de descida na busca para ele aparecer aqui.
+                </p>
+              )}
+            </div>
+            <p className="text-[8px] font-bold leading-relaxed" style={{ color: 'rgba(255,255,255,0.45)' }}>
+              O aviso funciona com o app aberto e a tela ligada. A lista mostra os pontos conhecidos da linha na base do app, que pode não ter todas as paradas.
+            </p>
+          </div>
+        )}
+
+        {descida && estadoDescida === 'longe' && (
+          <div className="w-full rounded-2xl p-3 flex items-center gap-3" style={{ background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.35)' }}>
+            <div className="flex-1 min-w-0">
+              <p className="text-[8px] font-black uppercase tracking-widest text-green-400">Aviso de descida ligado</p>
+              <p className="font-black text-xs text-white leading-tight truncate">{descida.nome}</p>
+              <p className="text-[8px] font-bold text-green-400/70">
+                {gpsFracoDescida
+                  ? 'GPS fraco no momento — o aviso pode atrasar'
+                  : distDescidaM !== null
+                    ? `Faltam ${formatMeters(distDescidaM)} · aviso a 400 m`
+                    : 'Aguardando GPS...'}
+                {' '}· mantenha o app aberto e a tela ligada
+              </p>
+            </div>
+            <button onClick={cancelarDescida}
+              className="shrink-0 rounded-xl px-3 py-2 text-[9px] font-black uppercase tracking-widest active:scale-95"
+              style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}>
+              Cancelar aviso
+            </button>
+          </div>
+        )}
+
+        {descida && estadoDescida !== 'longe' && (
+          <div
+            role="alert"
+            className="w-full rounded-2xl p-4 text-center"
+            style={{
+              background: estadoDescida === 'chegou' ? '#22c55e' : '#facc15',
+              animation: 'tripPulse 0.9s ease-in-out infinite',
+            }}
+          >
+            <p className="font-black text-base uppercase tracking-wider" style={{ color: '#052005' }}>
+              {estadoDescida === 'chegou' ? 'É o seu ponto! Desça agora' : 'Prepare-se para descer'}
+            </p>
+            <p className="text-[10px] font-black mt-0.5" style={{ color: 'rgba(5,32,5,0.75)' }}>
+              {descida.nome}{distDescidaM !== null ? ` · a ${formatMeters(distDescidaM)}` : ''}
+            </p>
+            <button onClick={cancelarDescida}
+              className="mt-3 rounded-xl px-4 py-2 text-[9px] font-black uppercase tracking-widest active:scale-95"
+              style={{ background: 'rgba(0,0,0,0.8)', color: '#fff' }}>
+              Entendi, desligar aviso
+            </button>
+          </div>
+        )}
 
         {/* Horário sumiu da previsão */}
         {isVanished && (
