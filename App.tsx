@@ -803,6 +803,7 @@ const App: React.FC = () => {
             v.stopSource.padStart(5, '0') === tripMode.tripTarget!.stopId.padStart(5, '0') &&
             v.number === tripMode.tripTarget!.lineNumber,
           )}
+          favoriteStopIds={favorites.map(f => f.stopId)}
           onCancel={() => { trackEvent('trip_cancel'); tripMode.cancelTrip(); }}
         />
       )}
