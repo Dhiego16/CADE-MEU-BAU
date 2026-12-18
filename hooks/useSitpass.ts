@@ -14,6 +14,7 @@ import {
 } from '../utils/sitpass';
 import { PortalCreds, clearPortalCreds, hasPortalCreds, loadPortalCreds, savePortalCreds } from '../utils/portalCreds';
 import { VAULT_RESTORED_EVENT } from '../utils/vault';
+import { markSitpassSaved } from '../utils/analytics';
 
 const FAVORITO_KEY = 'cade_meu_bau_sitpass_favorito';
 const SALDO_KEY = 'cade_meu_bau_saldo_historico';
@@ -158,6 +159,7 @@ export function useSitpass() {
       const lista = await consultarPortal(creds);
       if (salvar) {
         const salvou = await savePortalCreds(creds);
+        if (salvou) markSitpassSaved(); // contagem anônima pro Admin (sem dado pessoal)
         setConectado(salvou);
         if (!salvou) setErroConexao('Saldo consultado, mas não foi possível salvar a conta neste aparelho.');
       }
