@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BusLine, RoutineItem, ThemeTokens } from '../../types';
 import { haptic } from '../../utils';
 import BusLineCard from '../BusLineCard';
@@ -17,6 +17,7 @@ import ProblemLinesPanel from '../ProblemLinesPanel';
 import NatalDoBemPanel from '../NatalDoBemPanel';
 import SugerirPonto from '../SugerirPonto';
 import { VanishedBus } from '../../utils/vanishedBuses';
+import { chaveAvisoPontoNaoCadastrado } from '../../utils/centroMapa';
 import { BanIcon, ChatIcon, CompassIcon, PinIcon, SearchIcon, SignalIcon } from '../icons';
 
 interface MiniMapConfig {
@@ -160,6 +161,36 @@ const SearchTab: React.FC<SearchTabProps> = ({
   // Aviso de saldo baixo: aparece ao abrir direto num trajeto favorito ou
   // assim que uma busca de horário traz resultados.
   const mostrarAvisoSaldo = !!activeRoutine || (!isLoading && displayedBusLines.length > 0);
+
+  // Convite para cadastrar o ponto pesquisado quando ele ainda não está
+  // na base (mesmo aviso do mapa ao vivo, agora também na busca): vale
+  // quando a RMTC devolve horários ou quando o ponto existe mas está sem
+  // ônibus agora. Ponto cadastrado, inexistente ou busca em andamento
+  // não mostram nada, e fechar não repete na sessão para o mesmo ponto
+  // (mesma chave do aviso do ao vivo: fechar num lugar silencia o outro).
+  const [avisoPontoFechadoId, setAvisoPontoFechadoId] = useState<string | null>(null);
+  const pontoBuscadoBruto = isLoading
+    ? null
+    : (busLines[0]?.stopSource ?? (errorMsg === 'no_buses' ? stopId : null));
+  const pontoBuscadoDigitos = (pontoBuscadoBruto ?? '').replace(/\D/g, '');
+  const pontoBuscadoId = pontoBuscadoDigitos.length >= 4 && pontoBuscadoDigitos.length <= 5
+    ? pontoBuscadoDigitos.padStart(5, '0')
+    : null;
+  const pontoBuscadoNaoCadastrado = !!pontoBuscadoId
+    && getStopCoords(pontoBuscadoId).conhecido === false;
+  const avisoPontoJaFechado = !!pontoBuscadoId && (
+    avisoPontoFechadoId === pontoBuscadoId
+    || (() => {
+      try { return sessionStorage.getItem(chaveAvisoPontoNaoCadastrado(pontoBuscadoId)) === '1'; }
+      catch { return false; }
+    })()
+  );
+  const fecharAvisoPonto = () => {
+    if (!pontoBuscadoId) return;
+    setAvisoPontoFechadoId(pontoBuscadoId);
+    try { sessionStorage.setItem(chaveAvisoPontoNaoCadastrado(pontoBuscadoId), '1'); }
+    catch { /* sessão sem storage */ }
+  };
 
   const errors: Record<string, { icon: string; title: string; desc: string; color: string }> = {
     offline:      { icon: '/informacao.png', title: 'Sem conexão',         desc: 'Verifique sua internet e tente novamente.',               color: 'border-slate-500/30 text-slate-400 bg-slate-500/10' },
@@ -442,6 +473,31 @@ const SearchTab: React.FC<SearchTabProps> = ({
         theme={theme}
         onVerSaldo={onVerSaldoSitpass}
       />
+
+      {/* Convite: ponto pesquisado ainda não cadastrado na base */}
+      {pontoBuscadoNaoCadastrado && !avisoPontoJaFechado && pontoBuscadoId && (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-2xl border border-yellow-400/30 bg-yellow-400/10">
+          <img src="/ponto.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} className="shrink-0" />
+          <p className={`flex-1 text-[10px] font-bold leading-relaxed ${theme.subtext}`}>
+            O ponto {pontoBuscadoId} ainda não está cadastrado no app.
+            Quer ajudar a cadastrar? Assim ele aparece no mapa e nos
+            pontos próximos.
+          </p>
+          <SugerirPonto
+            theme={theme}
+            lightTheme={lightTheme}
+            numeroInicial={pontoBuscadoId}
+            compacto
+          />
+          <button
+            onClick={fecharAvisoPonto}
+            className="p-1 active:scale-95 transition-transform shrink-0"
+            aria-label="Fechar aviso de ponto não cadastrado"
+          >
+            <img src="/fechar.png" alt="Fechar" style={{ width: 14, height: 14, objectFit: 'contain', opacity: 0.6 }} />
+          </button>
+        </div>
+      )}
 
       {/* Lines */}
       {!isLoading && (
