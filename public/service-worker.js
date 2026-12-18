@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v11';
+const CACHE_VERSION = 'v12';
 const CACHE_NAME = `cade-meu-bau-${CACHE_VERSION}`;
 
 const STATIC_ASSETS = [
@@ -53,6 +53,13 @@ const isCloudRequest = (rawUrl) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   if (isCloudRequest(event.request.url)) return;
+  // Tiles do mapa: NÃO interceptar. O proxy /api/tiles manda cache de
+  // 7 dias e o cache HTTP do navegador precisa agir; se caísse no
+  // tratamento de API abaixo (cache: 'no-store'), cada pan/zoom
+  // refaria a requisição e anularia o cache dos tiles.
+  try {
+    if (new URL(event.request.url).pathname === '/api/tiles') return;
+  } catch { /* URL inválida: segue o fluxo normal */ }
 
   const url = event.request.url;
 
