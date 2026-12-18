@@ -43,3 +43,13 @@ test('App marca ponto conhecido/desconhecido na busca de coordenadas', () => {
   assert.match(app, /conhecido: true/);
   assert.match(app, /conhecido: false/);
 });
+
+test('busca convida a cadastrar ponto pesquisado fora da base, sem insistir na sessão', () => {
+  const busca = readFileSync(new URL('../components/tabs/SearchTab.tsx', import.meta.url), 'utf8');
+  assert.match(busca, /ainda não está cadastrado no app/);
+  assert.match(busca, /numeroInicial=\{pontoBuscadoId\}/);
+  assert.match(busca, /conhecido === false/);
+  assert.match(busca, /chaveAvisoPontoNaoCadastrado\(pontoBuscadoId\)/);
+  assert.match(busca, /sessionStorage\.setItem/);
+  assert.doesNotMatch(busca, /window\.(alert|confirm)/);
+});
