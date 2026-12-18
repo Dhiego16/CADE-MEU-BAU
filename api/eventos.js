@@ -5,6 +5,7 @@
 //   POST   /api/eventos   { ev: [ { e: "search", p: { line: "110", stop: "09005", src: "nearby" } }, ... ] }
 //   GET    /api/eventos?dias=7&key=<EVENTOS_KEY>   → totais, por dia, por hora e rankings (só você)
 //   DELETE /api/eventos?key=<EVENTOS_KEY>          → apaga todos os registros de uso (só você)
+//   DELETE /api/eventos?key=<EVENTOS_KEY>&dia=AAAA-MM-DD → apaga só o documento daquele dia
 //
 // Env vars na Vercel: FIREBASE_SERVICE_ACCOUNT e EVENTOS_KEY (uma senha longa à sua escolha).
 
@@ -139,6 +140,25 @@ export function makeHandler(getDb, getIncrement) {
       if (!expected) return res.status(503).json({ erro: 'EVENTOS_KEY não configurada.' });
       const provided = req.query?.key ?? req.headers?.['x-eventos-key'] ?? '';
       if (!provided || !safeEqual(provided, expected)) return res.status(401).json({ erro: 'Não autorizado.' });
+
+      // Apagar um dia só (ex.: desfazer um evento de teste sem zerar o resto).
+      const dia = req.query?.dia;
+      if (dia !== undefined) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dia))) {
+          return res.status(400).json({ erro: 'Dia inválido (use AAAA-MM-DD).' });
+        }
+        try {
+          const db = await getDb();
+          const ref = db.collection('eventos').doc(String(dia));
+          const [snap] = await db.getAll(ref);
+          if (snap.exists) await ref.delete();
+          res.setHeader('Cache-Control', 'no-store');
+          return res.json({ ok: true, dia: String(dia), apagados: snap.exists ? 1 : 0 });
+        } catch (err) {
+          console.error('eventos DELETE dia:', err?.message);
+          return res.status(500).json({ erro: 'Falha ao apagar o dia.' });
+        }
+      }
 
       try {
         const db = await getDb();
