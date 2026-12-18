@@ -222,13 +222,13 @@
     details[open] summary::after { transform: rotate(45deg); }
     details p { color: var(--muted); padding: 0 0 20px; font-size: 15px; }
 
-    /* Android beta (APK de teste) */
-    .beta-box { border-radius: var(--r-lg); padding: 30px; max-width: 820px; }
-    .beta-box h3 { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 32px; letter-spacing: .03em; line-height: 1.05; margin-bottom: 10px; }
-    .beta-box p { color: var(--muted); font-size: 15px; max-width: 640px; }
-    .beta-box ol { color: var(--muted); font-size: 15px; margin: 16px 0 22px 20px; display: grid; gap: 6px; max-width: 640px; }
-    .beta-box .beta-nota { margin-top: 16px; font-size: 13.5px; }
-    .beta-box .beta-nota b { color: var(--y2); }
+    /* Android APK oficial */
+    .apk-box { border-radius: var(--r-lg); padding: 30px; max-width: 820px; }
+    .apk-box h3 { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 32px; letter-spacing: .03em; line-height: 1.05; margin-bottom: 10px; }
+    .apk-box p { color: var(--muted); font-size: 15px; max-width: 640px; }
+    .apk-box ol { color: var(--muted); font-size: 15px; margin: 16px 0 22px 20px; display: grid; gap: 6px; max-width: 640px; }
+    .apk-box .apk-nota { margin-top: 16px; font-size: 13.5px; }
+    .apk-box .apk-nota b { color: var(--y2); }
 
     /* CTA final */
     .final { max-width: 1000px; margin: 110px auto 0; padding: 0 20px; }
@@ -582,23 +582,23 @@
       </div>
     </section>
 
-    <!-- ANDROID BETA -->
-    <section class="section" id="android-beta" aria-labelledby="t-beta">
+    <!-- ANDROID APK OFICIAL -->
+    <section class="section" id="android" aria-labelledby="t-android">
       <div class="reveal">
-        <p class="eyebrow">Teste no Android</p>
-        <h2 class="title display" id="t-beta">Testar no Android (beta)</h2>
+        <p class="eyebrow">App para Android</p>
+        <h2 class="title display" id="t-android">Baixar o app no Android</h2>
       </div>
-      <div class="beta-box glass reveal">
-        <span class="tag">Versão de teste</span>
-        <h3>Baixe o APK e teste no seu Android</h3>
-        <p>É a versão de teste do app para Android (versão 1.1.0-beta, cerca de 7,8 MB). Ela abre o mesmo Cadê Meu Baú do site, sempre atualizado. Se preferir, continue usando pelo navegador ou instale pela tela inicial, que é o caminho recomendado para todo mundo.</p>
+      <div class="apk-box glass reveal">
+        <span class="tag">Versão oficial</span>
+        <h3>Instale o Cadê Meu Baú no seu Android</h3>
+        <p>É o app oficial para Android (cerca de 7,6 MB), com tudo do site e os alertas de ônibus chegando mesmo com o app fechado e a tela bloqueada. Se preferir, continue usando pelo navegador ou instale pela tela inicial.</p>
         <ol>
-          <li>Toque no botão abaixo e baixe o arquivo <b>cade-meu-bau-beta.apk</b>.</li>
-          <li>Abra o arquivo baixado. Como é uma versão de teste fora da loja, o Android vai pedir para <b>permitir a instalação de fonte desconhecida</b> (ou “instalar apps desconhecidos”) para o navegador ou gerenciador de arquivos. Permita só para concluir a instalação.</li>
-          <li>Confirme em “Instalar” e abra o Cadê Meu Baú pela tela inicial.</li>
+          <li>Toque no botão abaixo e baixe o arquivo <b>cade-meu-bau.apk</b>.</li>
+          <li>Abra o arquivo baixado. Como o app ainda não está na loja, o Android vai pedir para <b>permitir a instalação de fonte desconhecida</b> (ou “instalar apps desconhecidos”) para o navegador ou gerenciador de arquivos. Permita só para concluir a instalação.</li>
+          <li>Confirme em “Instalar”, abra o Cadê Meu Baú e aceite as notificações para receber os alertas.</li>
         </ol>
-        <a class="btn btn-y" href="https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android-beta/cade-meu-bau-beta.apk" rel="noopener"><img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Baixar APK beta</a>
-        <p class="beta-nota"><b>O que ainda não funciona:</b> os alertas push (aviso de ônibus chegando) ainda não funcionam nesta versão de teste. Para receber alertas, use o app instalado pela tela inicial. Achou algum problema no beta? Avise pelo botão de feedback dentro do app.</p>
+        <a class="btn btn-y" href="https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android/cade-meu-bau.apk" rel="noopener"><img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Baixar o app para Android</a>
+        <p class="apk-nota">Achou algum problema? Avise pelo botão de feedback dentro do app.</p>
       </div>
     </section>
 
