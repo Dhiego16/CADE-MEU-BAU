@@ -4,6 +4,7 @@
 
 import type { FavoriteItem, RoutineItem } from '../types';
 import type { VaultBlob } from './vault';
+import { loginGoogleCancelado, pluginLoginGoogle } from './loginGoogleNativo.ts';
 
 const env = import.meta.env;
 
@@ -60,6 +61,19 @@ export async function watchAuth(cb: (u: CloudUser | null) => void): Promise<() =
 
 export async function signInGoogle(): Promise<void> {
   const { auth, a } = await getBundle();
+  // Dentro do APK: seletor de conta do Android, sem abrir o navegador.
+  // Se o nativo falhar (ex.: aparelho sem conta Google), cai no fluxo
+  // web abaixo; se a pessoa fechar o seletor, não insiste.
+  const nativo = pluginLoginGoogle();
+  if (nativo) {
+    try {
+      const { idToken } = await nativo.entrar();
+      await a.signInWithCredential(auth, a.GoogleAuthProvider.credential(idToken));
+      return;
+    } catch (err) {
+      if (loginGoogleCancelado(err)) return;
+    }
+  }
   const provider = new a.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
@@ -79,6 +93,9 @@ export async function signInGoogle(): Promise<void> {
 export async function signOutCloud(): Promise<void> {
   const { auth, a } = await getBundle();
   await a.signOut(auth);
+  // Limpa também a credencial guardada pelo Android, para o próximo
+  // login mostrar o seletor de conta de novo.
+  await pluginLoginGoogle()?.sair().catch(() => { /* melhor esforço */ });
 }
 
 const clean = <T,>(v: T): T => JSON.parse(JSON.stringify(v)); // Firestore não aceita undefined
