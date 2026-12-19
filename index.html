@@ -77,6 +77,9 @@
         color: white; 
         -webkit-user-select: none;
         user-select: none;
+        /* Segurar um botão/link no iPhone não abre o pop-up do link
+           (pedido do Dhiego em 19/12/2026): só o toque funciona. */
+        -webkit-touch-callout: none;
         overflow: hidden;
         height: 100%;
         width: 100%;
