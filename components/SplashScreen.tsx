@@ -37,7 +37,10 @@ const SplashScreen: React.FC = () => {
   // Dentro do APK, a versão da casca no rodapé da abertura. Fora dele
   // não há versão de casca: não mostrar número nenhum.
   const versao = nomeVersaoInstalada(
-    versaoInstaladaApk(navigator.userAgent, ehAppNativo()),
+    versaoInstaladaApk(
+      typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      ehAppNativo(),
+    ),
     null,
   );
 
