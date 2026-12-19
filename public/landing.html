@@ -167,6 +167,10 @@
     .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 34px; }
     .trust { display: flex; gap: 18px 26px; flex-wrap: wrap; margin-top: 30px; color: var(--muted); font-size: 14px; font-weight: 400; }
     .trust span::before { content: '✓'; color: var(--y); font-weight: 700; margin-right: 8px; }
+    .voltar-row { padding: calc(96px + var(--safe-top)) 20px 0; text-align: center; }
+    .voltar-row .btn { gap: 8px; }
+    .voltar-row svg { width: 18px; height: 18px; }
+    .hero { padding-top: 36px; }
 
     /* Celulares com capturas reais do app */
     .phones { position: relative; height: 560px; display: flex; justify-content: center; }
@@ -306,7 +310,8 @@
 
     /* ───────── Responsivo ───────── */
     @media (max-width: 980px) {
-      .hero { grid-template-columns: 1fr; padding-top: calc(108px + var(--safe-top)); text-align: center; }
+      .hero { grid-template-columns: 1fr; padding-top: 28px; text-align: center; }
+      .voltar-row { padding-top: calc(92px + var(--safe-top)); }
       .hero p.lead { margin-inline: auto; }
       .cta-row, .trust { justify-content: center; }
       .phones { height: 540px; }
@@ -375,6 +380,9 @@
   </div>
 
   <main id="conteudo">
+    <div class="voltar-row">
+      <a class="btn btn-g btn-sm" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg> Voltar para os horários</a>
+    </div>
     <!-- HERO -->
     <header class="hero">
       <div>
