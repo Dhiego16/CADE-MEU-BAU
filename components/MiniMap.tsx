@@ -6,6 +6,7 @@ import { escapeHtml } from '../utils/escapeHtml';
 import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
 import SugerirPonto from './SugerirPonto';
 import { escolherCentroMapa, chaveAvisoPontoNaoCadastrado, Coordenada } from '../utils/centroMapa';
+import { situacaoVeiculo, cartaoOnibusHtml } from '../utils/situacaoVeiculo';
 
 const normDestino = (s: string): string =>
   s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '').trim();
@@ -40,6 +41,8 @@ const MiniMap: React.FC<MiniMapProps> = ({
   const mapDivRef = useRef<HTMLDivElement>(null);
   const leafletMapRef = useRef<LeafletMap | null>(null);
   const busMarkerRef = useRef<LeafletMarker | null>(null);
+  const outrosBusRef = useRef<LeafletMarker[]>([]);
+  const [situacaoProximo, setSituacaoProximo] = useState<string | null>(null);
   const stopMarkerRef = useRef<LeafletMarker | null>(null);
   // AbortController para cancelar fetch ao desmontar ou iniciar novo fetch antes do anterior terminar
   const abortRef = useRef<AbortController | null>(null);
@@ -92,7 +95,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
         return;
       }
 
-      type BusData = { lat: number; lng: number; destino?: string };
+      type BusData = { lat: number; lng: number; destino?: string; numero?: number; status?: string; acessivel?: boolean };
       const withCoords: BusData[] = onibus.filter((bus: BusData) => bus.lat && bus.lng);
       if (withCoords.length === 0) {
         if (isMountedRef.current) setBusFound(false);
@@ -122,20 +125,41 @@ const MiniMap: React.FC<MiniMapProps> = ({
 
       if (!isMountedRef.current || signal.aborted) return;
       setBusFound(true);
+      setSituacaoProximo(maisProximo.status ?? null);
+
+      const iconeOnibus = (status?: string, tamanho = 36) => {
+        const sit = situacaoVeiculo(status);
+        const anel = sit ? `box-shadow:0 0 0 3px ${sit.cor};border-radius:50%;` : '';
+        return L.divIcon({
+          html: `<div style="width:${tamanho}px;height:${tamanho}px;${anel}"><img src="/onibus.svg" alt="" style="width:100%;height:100%;object-fit:contain;" /></div>`,
+          className: '', iconSize: [tamanho, tamanho], iconAnchor: [tamanho / 2, tamanho], popupAnchor: [0, -tamanho],
+        });
+      };
+      const cartao = (bus: BusData) => cartaoOnibusHtml({
+        linha: escapeHtml(lineNumber),
+        destino: escapeHtml(bus.destino || destination),
+        numero: bus.numero ?? null,
+        status: bus.status ?? null,
+        acessivel: bus.acessivel ?? null,
+      });
 
       if (busMarkerRef.current) {
         busMarkerRef.current.setLatLng([maisProximo.lat, maisProximo.lng]);
+        busMarkerRef.current.setIcon(iconeOnibus(maisProximo.status));
+        busMarkerRef.current.setPopupContent(cartao(maisProximo));
       } else {
-        const busIcon = L.icon({
-          iconUrl: '/onibus.svg',
-          iconSize: [36, 36],
-          iconAnchor: [18, 36],
-          popupAnchor: [0, -36],
-        });
-        busMarkerRef.current = L.marker([maisProximo.lat, maisProximo.lng], { icon: busIcon })
+        busMarkerRef.current = L.marker([maisProximo.lat, maisProximo.lng], { icon: iconeOnibus(maisProximo.status) })
           .addTo(map)
-          .bindPopup(`<b>Linha ${escapeHtml(lineNumber)}</b><br>${escapeHtml(maisProximo.destino || destination)}`);
+          .bindPopup(cartao(maisProximo));
       }
+
+      // Demais ônibus da linha neste sentido, menores, também tocáveis.
+      outrosBusRef.current.forEach(m => m.remove());
+      outrosBusRef.current = candidatos
+        .filter(bus => bus !== maisProximo)
+        .map(bus => L.marker([bus.lat, bus.lng], { icon: iconeOnibus(bus.status, 28) })
+          .addTo(map)
+          .bindPopup(cartao(bus)));
 
       // Centraliza o mapa entre a referência (ponto, ou você se o ponto
       // não está cadastrado) e o ônibus.
@@ -207,6 +231,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
       isMountedRef.current = false;
       if (abortRef.current) { abortRef.current.abort(); abortRef.current = null; }
       if (busMarkerRef.current) { busMarkerRef.current.remove(); busMarkerRef.current = null; }
+      outrosBusRef.current.forEach(m => m.remove()); outrosBusRef.current = [];
       if (stopMarkerRef.current) { stopMarkerRef.current.remove(); stopMarkerRef.current = null; }
       if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
       if (leafletMapRef.current) { leafletMapRef.current.remove(); leafletMapRef.current = null; }
@@ -283,6 +308,11 @@ const MiniMap: React.FC<MiniMapProps> = ({
           <span className="font-black text-[10px] uppercase tracking-widest text-blue-400 truncate">
             Linha {lineNumber} ao vivo
           </span>
+          {busFound && situacaoVeiculo(situacaoProximo) && (
+            <span className="text-[9px] font-black shrink-0" style={{ color: situacaoVeiculo(situacaoProximo)!.cor }}>
+              {situacaoVeiculo(situacaoProximo)!.rotulo}
+            </span>
+          )}
           {busFound === false && !fetching && (
             <span className={`text-[9px] font-bold ${theme.subtext} shrink-0`}>
               — nenhum ônibus detectado
