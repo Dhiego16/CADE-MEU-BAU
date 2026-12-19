@@ -258,11 +258,7 @@ export async function verificarAtualizacaoApk(): Promise<void> {
 
     const baixar = await confirmar({
       titulo: 'Nova versão do aplicativo',
-      mensagem:
-        `Saiu a versão ${publicado.versionName} do app para Android. ` +
-        'O conteúdo do app já se atualiza sozinho; esta é a atualização do ' +
-        'aplicativo em si. Baixe e instale por cima, sem desinstalar: ' +
-        'favoritos e alertas continuam como estão.',
+      mensagem: `Versão ${publicado.versionName} disponível.`, 
       textoConfirmar: 'Baixar agora',
       textoCancelar: 'Depois',
     });
