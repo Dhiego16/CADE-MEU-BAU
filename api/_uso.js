@@ -38,3 +38,11 @@ export async function lerUso(db, dias) {
     versoesApk: total.versoesApk,
   };
 }
+
+/** Só o dia de hoje (1 leitura) — para o Admin atualizar quase em tempo real sem reler 30 dias. */
+export async function lerUsoHoje(db) {
+  const dia = dayId();
+  const snap = await db.collection('eventos').doc(dia).get();
+  const d = snap.exists ? snap.data() : {};
+  return { dia, eventos: d.eventos ?? {}, versoesApkHoje: d.versoesApk ?? {} };
+}
