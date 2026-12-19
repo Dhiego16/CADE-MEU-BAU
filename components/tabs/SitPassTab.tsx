@@ -140,6 +140,7 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
     const ultimoSaldo = sitpass.favoritoSaldo?.saldo_formatado ?? sitpass.saldoHistorico?.saldo_formatado ?? null;
     return (
       <div className="page-enter space-y-5">
+        <BotaoCreditoWhatsApp theme={theme} />
         <div className={`${theme.card} border rounded-[2.5rem] p-6 space-y-4`} style={{ animation: 'slideUp 0.3s ease-out' }}>
           <div className="flex flex-col items-center text-center space-y-3 py-2">
             <img src="/alerta.png" alt="" style={{ width: 44, height: 44, objectFit: 'contain' }} />
@@ -162,7 +163,6 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
             Abrir Portal do Bilhete Único
           </a>
         </div>
-        <BotaoCreditoWhatsApp theme={theme} />
       </div>
     );
   }
@@ -176,6 +176,8 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
 
   return (
     <div className="page-enter space-y-5">
+      <BotaoCreditoWhatsApp theme={theme} />
+
       {avisoVisivel && (
         <div className="border border-yellow-500/40 bg-yellow-500/10 rounded-[2rem] p-5 space-y-2" style={{ animation: 'slideUp 0.3s ease-out' }}>
           <p className="font-black text-[11px] uppercase tracking-widest text-yellow-400">A consulta de saldo mudou</p>
@@ -405,8 +407,6 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
           </>
         )}
       </div>
-
-      <BotaoCreditoWhatsApp theme={theme} />
     </div>
   );
 };
