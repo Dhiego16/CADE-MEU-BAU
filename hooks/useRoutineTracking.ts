@@ -81,7 +81,7 @@ export function useRoutineTracking(
         } catch { /* cai no fallback abaixo */ }
         setWalkingMinutes(straightLineWalkingMinutes(latitude, longitude, coords.lat, coords.lng));
       },
-      () => setLocationDenied(true),
+      () => { setLocationDenied(true); setWalkingMinutes(null); },
       { timeout: 8000, enableHighAccuracy: true }
     );
   }, [routine, getStopCoords]);

@@ -79,6 +79,8 @@ export function useNearbyStops() {
       },
       () => {
         setLocationStatus('denied');
+        setNearbyStops([]);
+        userLocationRef.current = null;
       },
       { timeout: 8000, enableHighAccuracy: true }
     );

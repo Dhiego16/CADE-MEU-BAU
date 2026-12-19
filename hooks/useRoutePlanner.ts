@@ -96,7 +96,7 @@ export function useRoutePlanner() {
           setLocStatus('sem-ponto');
         }
       },
-      () => setLocStatus('negado'),
+      () => { setLocStatus('negado'); setUserLoc(null); },
       { timeout: 8000, enableHighAccuracy: true },
     );
   }, []);

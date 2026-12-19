@@ -297,8 +297,9 @@ const MiniMap: React.FC<MiniMapProps> = ({
       {!stopConhecido && !avisoFechado && (
         <div className="flex items-center gap-2 px-4 py-2.5 border-t border-yellow-400/20 bg-yellow-400/10">
           <p className={`flex-1 text-[10px] font-bold leading-relaxed ${theme.subtext}`}>
-            O ponto {stopId} ainda não está cadastrado no app, então o mapa
-            está centrado na sua localização. Quer ajudar a cadastrar?
+            {userCoords
+              ? `O ponto ${stopId} ainda não está cadastrado no app, então o mapa está centrado na sua localização. Quer ajudar a cadastrar?`
+              : `O ponto ${stopId} ainda não está cadastrado no app e não conseguimos sua localização, então o mapa está na região de Senador Canedo. Quer ajudar a cadastrar?`}
           </p>
           <SugerirPonto
             theme={theme}

@@ -109,7 +109,7 @@ export function useTripMode(onSendNotification?: (title: string, body: string) =
   }, [clearTimer]);
 
   const startGPS = useCallback((target: TripTarget) => {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) { setLocationStatus('denied'); return; }
     setLocationStatus('loading');
     ultimaBuscaRotaRef.current = null;
 
@@ -134,7 +134,17 @@ export function useTripMode(onSendNotification?: (title: string, body: string) =
         setUserLocation(loc);
         buscarRotaSePreciso(loc);
       },
-      () => setLocationStatus('denied'),
+      (err) => {
+        // Só PERMISSION_DENIED é "GPS negado". Timeout/indisponível é
+        // passageiro: o watch continua e a próxima leitura pode vir.
+        if (err.code !== err.PERMISSION_DENIED) return;
+        setLocationStatus('denied');
+        // Posição e rota velhas não podem continuar na tela como se
+        // fossem atuais (card "A pé", marcador, "você está no ponto").
+        setUserLocation(null);
+        setRouteInfo(null);
+        ultimaBuscaRotaRef.current = null;
+      },
       { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
     );
   }, []);

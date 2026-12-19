@@ -16,6 +16,7 @@ import { avisar } from '../utils/popup';
 import { trackEvent } from '../utils/analytics';
 import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
 import { estiloContornoRota, estiloRotaAPe } from '../utils/rotaVisual';
+import { formatarMetros, rotuloDistanciaOnibus } from '../utils/distanciaOnibus';
 
 interface TripModeOverlayProps {
   tripTarget: TripTarget;
@@ -70,9 +71,6 @@ const distMeters = (a: [number, number], b: [number, number]): number => {
     Math.cos(a[0] * Math.PI / 180) * Math.cos(b[0] * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 };
-
-const formatMeters = (m: number): string =>
-  m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 
 interface LeafletCircle { setLatLng: (l: [number, number]) => void; setRadius: (r: number) => void; remove: () => void }
 type LeafletExt = LeafletLib & {
@@ -241,7 +239,8 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   // Avalia cada leitura de GPS contra o ponto de descida. Exige leituras
   // seguidas dentro do raio e avisa uma vez por estágio (perto/chegou).
   useEffect(() => {
-    if (!descida || !userLocation) return;
+    if (!userLocation) { setDistDescidaM(null); setGpsFracoDescida(false); return; }
+    if (!descida) return;
     const av = avaliarDescida(userLocation, descida);
     setDistDescidaM(av.distancia);
     setGpsFracoDescida(av.gpsFraco);
@@ -501,7 +500,16 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
   // ── Atualiza posição do usuário no mapa ───────────────────────────────────
   // Depende de mapReady: se o GPS responder antes do mapa carregar, desenha assim que ficar pronto.
   useEffect(() => {
-    if (!mapReady || !userLocation) return;
+    if (!userLocation) {
+      // Sem posição válida (ex.: GPS negado depois de concedido): nada de
+      // marcador velho fingindo ser onde a pessoa está.
+      if (userMarkerRef.current) { userMarkerRef.current.remove(); userMarkerRef.current = null; }
+      if (userCircleRef.current) { userCircleRef.current.remove(); userCircleRef.current = null; }
+      userPosRef.current = null;
+      lastFitUserRef.current = null;
+      return;
+    }
+    if (!mapReady) return;
     const L = getL();
     const map = leafletMapRef.current;
     if (!L || !map) return;
@@ -544,7 +552,12 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
 
   // ── Desenha rota no mapa ──────────────────────────────────────────────────
   useEffect(() => {
-    if (!mapReady || !routeInfo || !leafletMapRef.current) return;
+    if (!routeInfo) {
+      routeLayerRef.current.forEach((l) => l.remove());
+      routeLayerRef.current = [];
+      return;
+    }
+    if (!mapReady || !leafletMapRef.current) return;
     const L = getL();
     if (!L) return;
 
@@ -641,7 +654,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
           {busInfo.status === 'live' && busInfo.distM !== null && busInfo.updatedAt !== null && (
             <span className="inline-flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-yellow-400">
               <img src="/bau.svg" alt="" style={{ width: 15, height: 15, objectFit: 'contain' }} />
-              {busInfo.distM < 80 ? 'No ponto' : `a ${formatMeters(busInfo.distM)} do ponto`}
+              {rotuloDistanciaOnibus(busInfo.distM)}
               <span style={{ color: 'rgba(255,255,255,0.45)' }}>
                 {' '}· há {Math.max(0, Math.round((Date.now() - busInfo.updatedAt) / 1000))}s
               </span>
@@ -671,7 +684,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
         {locationStatus === 'denied' && (
           <div className="absolute bottom-3 left-3 z-[1000] px-3 py-2 rounded-xl"
             style={{ background: 'rgba(0,0,0,0.7)' }}>
-            <span className="text-[9px] font-black text-red-400 uppercase tracking-widest">GPS negado</span>
+            <span className="text-[9px] font-black text-red-400 uppercase tracking-widest">Seu GPS negado</span>
           </div>
         )}
       </div>
@@ -840,11 +853,13 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
               <p className="text-[8px] font-black uppercase tracking-widest text-green-400">Aviso de descida ligado</p>
               <p className="font-black text-xs text-white leading-tight truncate">{descida.nome}</p>
               <p className="text-[8px] font-bold text-green-400/70">
-                {gpsFracoDescida
-                  ? 'GPS fraco no momento — o aviso pode atrasar'
-                  : distDescidaM !== null
-                    ? `Faltam ${formatMeters(distDescidaM)} · aviso a 400 m`
-                    : 'Aguardando GPS...'}
+                {locationStatus === 'denied'
+                  ? 'Seu GPS está negado — libere a localização para o aviso funcionar'
+                  : gpsFracoDescida
+                    ? 'GPS fraco no momento — o aviso pode atrasar'
+                    : distDescidaM !== null
+                      ? `Faltam ${formatarMetros(distDescidaM)} · aviso a 400 m`
+                      : 'Aguardando GPS...'}
                 {' '}· mantenha o app aberto e a tela ligada
               </p>
             </div>
@@ -869,7 +884,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
               {estadoDescida === 'chegou' ? 'É o seu ponto! Desça agora' : 'Prepare-se para descer'}
             </p>
             <p className="text-[10px] font-black mt-0.5" style={{ color: 'rgba(5,32,5,0.75)' }}>
-              {descida.nome}{distDescidaM !== null ? ` · a ${formatMeters(distDescidaM)}` : ''}
+              {descida.nome}{distDescidaM !== null ? ` · a ${formatarMetros(distDescidaM)}` : ''}
             </p>
             <button onClick={cancelarDescida}
               className="mt-3 rounded-xl px-4 py-2 text-[9px] font-black uppercase tracking-widest active:scale-95"
