@@ -46,22 +46,22 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
   const input = `w-full rounded-xl px-4 py-3 text-sm font-bold outline-none border ${border} ${lightTheme ? 'bg-gray-50' : 'bg-white/5'} focus:border-yellow-400/60`;
   const btn = 'bg-yellow-400 text-black font-black text-[9px] uppercase tracking-widest px-4 py-3 rounded-xl active:scale-95 transition-transform disabled:opacity-50';
   const ghost = `text-[8px] font-black uppercase tracking-widest ${theme.subtext} border ${border} px-3 py-2 rounded-xl active:scale-95 transition-transform`;
-  const wrap = `${theme.card} border ${border} rounded-2xl p-4 space-y-3`;
+  const wrap = `${theme.card} border ${border} rounded-2xl p-4 space-y-3 text-center`;
   const err = localErr ?? vault.error;
 
   if (vault.state === 'needs_login') {
     return (
       <div className={wrap}>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-center gap-2 text-center">
           <span className="text-2xl" aria-hidden>🔒</span>
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 max-w-full">
             <p className="font-black text-[10px] uppercase tracking-widest">Cartões em qualquer aparelho</p>
             <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
               Entre com o Google para guardar seus CPFs, o cartão favorito e o login do Portal do Bilhete Único na nuvem, protegidos por uma senha só sua.
             </p>
           </div>
         </div>
-        <TermoPrivacidade termoId="conta" aceito={termoContaAceito} onChange={setTermoContaAceito} theme={theme} lightTheme={lightTheme} />
+        <TermoPrivacidade termoId="conta" aceito={termoContaAceito} onChange={setTermoContaAceito} theme={theme} lightTheme={lightTheme} centralizado />
         <button
           onClick={() => { haptic(30); registrarAceite('conta'); void cloud.signIn(); }}
           disabled={cloud.busy || !termoContaAceito}
@@ -74,13 +74,13 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
   }
 
   if (vault.state === 'checking') {
-    return <div className={`${wrap} text-[9px] font-bold ${theme.subtext}`}>🔒 Verificando seus cartões na nuvem…</div>;
+    return <div className={`${wrap} text-[9px] font-bold ${theme.subtext} text-center`}>🔒 Verificando seus cartões na nuvem…</div>;
   }
 
   if (vault.state === 'error') {
     return (
-      <div className={`${wrap} flex items-center gap-3`}>
-        <p className="flex-1 text-[9px] font-bold text-red-400">{err ?? 'Falha ao acessar os cartões na nuvem.'}</p>
+      <div className={`${wrap} flex flex-col items-center gap-3`}>
+        <p className="text-[9px] font-bold text-red-400 text-center">{err ?? 'Falha ao acessar os cartões na nuvem.'}</p>
         <button onClick={() => { haptic(30); vault.retry(); }} className={ghost}>Tentar de novo</button>
       </div>
     );
@@ -89,9 +89,9 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
   if (vault.state === 'unlocked') {
     return (
       <div className={`${wrap}`}>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-center gap-2 text-center">
           <span className="text-2xl" aria-hidden>🔒</span>
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 max-w-full">
             <p className="font-black text-[10px] uppercase tracking-widest">Cartões protegidos na nuvem</p>
             <p className={`text-[9px] font-bold mt-0.5 ${err ? 'text-red-400' : theme.subtext}`}>
               {err ?? `Sincronizado ${ago(vault.lastSyncAt)}`.trim()}
@@ -124,9 +124,9 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
         className={wrap}
         onSubmit={e => { e.preventDefault(); if (pass) void vault.unlock(pass); }}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-center gap-2 text-center">
           <span className="text-2xl" aria-hidden>🔐</span>
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 max-w-full">
             <p className="font-black text-[10px] uppercase tracking-widest">Cartões salvos na nuvem</p>
             <p className={`text-[9px] font-bold mt-0.5 ${theme.subtext}`}>Digite sua senha para abrir neste aparelho.</p>
           </div>
@@ -136,8 +136,8 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
           placeholder="Senha do cofre" className={input} aria-label="Senha do cofre"
         />
         {err && <p className="text-[9px] font-bold text-red-400">{err}</p>}
-        <div className="flex items-center gap-3">
-          <button type="submit" disabled={vault.busy || !pass} className={btn}>{vault.busy ? 'Abrindo…' : 'Desbloquear'}</button>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <button type="submit" disabled={vault.busy || !pass} className={`${btn} mx-auto block`}>{vault.busy ? 'Abrindo…' : 'Desbloquear'}</button>
           <button
             type="button"
             onClick={async () => {
@@ -172,9 +172,9 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
         void vault.setup(pass);
       }}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col items-center gap-2 text-center">
         <span className="text-2xl" aria-hidden>🔒</span>
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 max-w-full">
           <p className="font-black text-[10px] uppercase tracking-widest">Guardar cartões na nuvem</p>
           <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
             CPFs, cartão favorito, último saldo e o login do Portal do Bilhete Único são criptografados neste aparelho antes de subir. A senha do cofre não sai daqui e, sem ela, ninguém lê o conteúdo.
@@ -191,7 +191,7 @@ const SitpassVaultCard: React.FC<Props> = ({ vault, cloud, theme, lightTheme }) 
         placeholder="Repita a senha" className={input} aria-label="Repita a senha"
       />
       {err && <p className="text-[9px] font-bold text-red-400">{err}</p>}
-      <TermoPrivacidade termoId="cofre" aceito={termoCofreAceito} onChange={setTermoCofreAceito} theme={theme} lightTheme={lightTheme} />
+      <TermoPrivacidade termoId="cofre" aceito={termoCofreAceito} onChange={setTermoCofreAceito} theme={theme} lightTheme={lightTheme} centralizado />
       <button type="submit" disabled={vault.busy || !pass || !pass2 || !termoCofreAceito} className={btn}>
         {vault.busy ? 'Protegendo…' : 'Ativar proteção'}
       </button>
