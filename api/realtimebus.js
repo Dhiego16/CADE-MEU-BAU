@@ -114,6 +114,7 @@ async function fetchOnibus(linha) {
         lng: bus.Longitude,
         destino: bus.Destino?.DestinoCurto || 'N/A',
         status: bus.Situacao,
+        acessivel: bus.Acessivel === 1 || bus.Acessivel === true,
         linha: bus.Linha?.LinhaNumero,
       }));
 
