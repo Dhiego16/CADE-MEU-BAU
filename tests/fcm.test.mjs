@@ -22,7 +22,7 @@ test('mensagem FCM leva título, corpo, url e canal de alertas', () => {
   // um círculo genérico na notificação (visto no moto g22).
   assert.equal(m.message.android.notification.icon, 'ic_stat_onibus');
   assert.equal(m.message.android.notification.color, '#FACC15');
-  assert.match(m.message.android.notification.image, /icon-192x192\.png$/);
+  assert.match(m.message.android.notification.image, /icon-512x512\.png$/);
 });
 
 test('conta de serviço: JSON puro, entre aspas e inválido', () => {
