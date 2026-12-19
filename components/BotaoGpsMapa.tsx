@@ -3,7 +3,7 @@ import { LeafletLib, LeafletMap, LeafletMarker } from '../types';
 import { haptic } from '../utils';
 import { avisar } from '../utils/popup';
 import { MSG_GPS_NEGADO, zoomAoCentralizar } from '../utils/botaoGps';
-import { TargetIcon } from './icons';
+import { GpsIcon } from './icons';
 
 interface BotaoGpsMapaProps {
   /** Mapa Leaflet atual (null enquanto não carregou). */
@@ -22,7 +22,7 @@ interface BotaoGpsMapaProps {
  * e mostra o marcador da posição. Negado/sem GPS: modal próprio curto.
  */
 const BotaoGpsMapa: React.FC<BotaoGpsMapaProps> = ({
-  getMap, lightTheme, bottom = 88, marcadorRef, onPosicao,
+  getMap, lightTheme, bottom = 134, marcadorRef, onPosicao,
 }) => {
   const [buscando, setBuscando] = useState(false);
   const marcadorProprioRef = useRef<LeafletMarker | null>(null);
@@ -81,7 +81,7 @@ const BotaoGpsMapa: React.FC<BotaoGpsMapaProps> = ({
       {buscando ? (
         <div className={`w-5 h-5 border-2 ${lightTheme ? 'border-slate-400' : 'border-white/50'} border-t-transparent rounded-full animate-spin`} />
       ) : (
-        <TargetIcon size={22} />
+        <GpsIcon size={24} />
       )}
     </button>
   );
