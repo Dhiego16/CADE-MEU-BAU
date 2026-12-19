@@ -191,8 +191,7 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
       {areaMapa}
 
       <p className={`px-4 py-2.5 text-[10px] font-bold ${theme.subtext} leading-relaxed`}>
-        Traço em linha reta entre os pontos — o app não tem o desenho exato das ruas
-        por onde o ônibus passa. O trecho azul tracejado é a pé.
+        O trecho azul tracejado é a pé.
       </p>
     </div>
   );
