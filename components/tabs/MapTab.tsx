@@ -9,6 +9,7 @@ import { loadLeaflet } from '../../utils/leaflet';
 import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../../utils/mapTiles';
 import { BulbIcon, PinIcon, SearchIcon, ShareIcon, SignalIcon, WalkingIcon } from '../icons';
 import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
+import { situacaoVeiculo, cartaoOnibusHtml } from '../../utils/situacaoVeiculo';
 
 interface MiniMapConfig {
   key: string;
@@ -88,6 +89,10 @@ const MapTab: React.FC<MapTabProps> = ({
   const [mapLoaded, setMapLoaded] = useState(false);
   const { estadoSkeleton, ligarTiles } = useMapSkeleton(activeTab === 'map');
   const [locating, setLocating] = useState(false);
+  const [camadaPontos, setCamadaPontos] = useState(true);
+  const [camadaOnibus, setCamadaOnibus] = useState(false);
+  const camadaPontosRef = useRef(true);
+  const onibusMarkersRef = useRef<LeafletMarker[]>([]);
 
   useEffect(() => {
     if (activeTab !== 'map' || leafletMapRef.current || leafletLoadingRef.current) return;
@@ -123,7 +128,7 @@ const MapTab: React.FC<MapTabProps> = ({
       const filtrarMarkersPorRaio = (userLat: number, userLng: number) => {
         pontosDataRef.current.forEach(p => {
           const d = calcDist(userLat, userLng, p.lat, p.lng);
-          p.marker.setOpacity(d <= 500 ? 1 : 0);
+          p.marker.setOpacity(camadaPontosRef.current && d <= 500 ? 1 : 0);
         });
       };
       filtrarMarkersPorRaioRef.current = filtrarMarkersPorRaio;
@@ -224,6 +229,56 @@ const MapTab: React.FC<MapTabProps> = ({
     return limpar;
   }, [activeTab, linhaNoMapa, mapLoaded]); // eslint-disable-line
 
+  // ── Camada de ônibus ao vivo (frota toda, situação por cor) ──────────────
+  useEffect(() => {
+    camadaPontosRef.current = camadaPontos;
+    if (!mapLoaded) return;
+    if (!camadaPontos) pontosDataRef.current.forEach(p => p.marker.setOpacity(0));
+    else if (leafletMapRef.current) {
+      const c = leafletMapRef.current.getCenter();
+      filtrarMarkersPorRaioRef.current?.(c.lat, c.lng);
+    }
+  }, [camadaPontos, mapLoaded]); // eslint-disable-line
+
+  useEffect(() => {
+    const limpar = () => { onibusMarkersRef.current.forEach(m => m.remove()); onibusMarkersRef.current = []; };
+    if (activeTab !== 'map' || !camadaOnibus || !mapLoaded || !leafletMapRef.current) { limpar(); return; }
+    let vivo = true;
+    const buscar = async () => {
+      try {
+        const r = await fetch('/api/realtimebus?linha=000');
+        if (!r.ok || !vivo) return;
+        const frota = await r.json();
+        if (!Array.isArray(frota) || !vivo || !leafletMapRef.current) return;
+        const L = (window as unknown as { L: LeafletLib }).L;
+        const map = leafletMapRef.current;
+        limpar();
+        onibusMarkersRef.current = frota
+          .filter((b: { lat?: number; lng?: number }) => b.lat && b.lng)
+          .map((b: { lat: number; lng: number; linha?: string; destino?: string; numero?: number; status?: string; acessivel?: boolean }) => {
+            const sit = situacaoVeiculo(b.status);
+            const anel = sit ? `box-shadow:0 0 0 3px ${sit.cor};border-radius:50%;` : '';
+            const icon = L.divIcon({
+              html: `<div style="width:30px;height:30px;${anel}"><img src="/onibus.svg" alt="" style="width:100%;height:100%;object-fit:contain;" /></div>`,
+              className: '', iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30],
+            });
+            return L.marker([b.lat, b.lng], { icon, zIndexOffset: 500 })
+              .addTo(map)
+              .bindPopup(cartaoOnibusHtml({
+                linha: escapeHtml(String(b.linha ?? '')),
+                destino: escapeHtml(b.destino ?? ''),
+                numero: b.numero ?? null,
+                status: b.status ?? null,
+                acessivel: b.acessivel ?? null,
+              }));
+          });
+      } catch { /* tempo real fora: camada fica vazia, sem erro na tela */ }
+    };
+    buscar();
+    const timer = setInterval(buscar, 30000);
+    return () => { vivo = false; clearInterval(timer); limpar(); };
+  }, [activeTab, camadaOnibus, mapLoaded]); // eslint-disable-line
+
   const getColor = (t: string) => {
     if (!t || t === 'SEM PREVISÃO') return 'bg-slate-800 text-slate-500';
     if (t.toLowerCase().includes('agora')) return 'bg-red-600 text-white';
@@ -280,6 +335,26 @@ const MapTab: React.FC<MapTabProps> = ({
           >
             <img src="/fechar.png" alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />
           </button>
+        </div>
+      )}
+
+      {/* Camadas do mapa */}
+      {mapLoaded && (
+        <div className="self-end pointer-events-auto flex gap-1.5">
+          {([
+            { rotulo: 'Pontos', ativo: camadaPontos, alternar: () => setCamadaPontos(v => !v) },
+            { rotulo: 'Ônibus ao vivo', ativo: camadaOnibus, alternar: () => setCamadaOnibus(v => !v) },
+          ]).map(c => (
+            <button
+              key={c.rotulo}
+              onClick={() => { haptic(30); c.alternar(); }}
+              aria-pressed={c.ativo}
+              className={`px-3 py-1.5 rounded-full border text-[9px] font-black uppercase tracking-widest active:scale-95 transition-all ${c.ativo ? 'bg-yellow-400 text-black border-yellow-400' : 'bg-black/70 text-white/70 border-white/20'}`}
+              style={{ backdropFilter: 'blur(8px)' }}
+            >
+              {c.rotulo}
+            </button>
+          ))}
         </div>
       )}
 
