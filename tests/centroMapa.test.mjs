@@ -31,7 +31,7 @@ test('chave do aviso é por ponto, normalizada', () => {
 
 test('MiniMap avisa ponto não cadastrado com opção de sugerir, sem popup do navegador', () => {
   const mini = readFileSync(new URL('../components/MiniMap.tsx', import.meta.url), 'utf8');
-  assert.match(mini, /ainda não está cadastrado no app/);
+  assert.match(mini, /ainda não está no app/);
   assert.match(mini, /SugerirPonto/);
   assert.match(mini, /numeroInicial=\{stopId\}/);
   assert.match(mini, /sessionStorage/);
@@ -46,7 +46,7 @@ test('App marca ponto conhecido/desconhecido na busca de coordenadas', () => {
 
 test('busca convida a cadastrar ponto pesquisado fora da base, sem insistir na sessão', () => {
   const busca = readFileSync(new URL('../components/tabs/SearchTab.tsx', import.meta.url), 'utf8');
-  assert.match(busca, /ainda não está cadastrado no app/);
+  assert.match(busca, /ainda não está no app/);
   assert.match(busca, /numeroInicial=\{pontoBuscadoId\}/);
   assert.match(busca, /conhecido === false/);
   assert.match(busca, /chaveAvisoPontoNaoCadastrado\(pontoBuscadoId\)/);
