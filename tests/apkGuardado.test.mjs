@@ -26,7 +26,7 @@ test('versão diferente, ilegível ou ausente baixa de novo', () => {
 test('telinha confere o guardado antes de baixar e oferece instalar', () => {
   assert.match(host, /plugin\?\.baixado\?\.\(\)/);
   assert.match(host, /apkGuardadoServe\(guardado, alvo\)/);
-  assert.match(host, /já está baixada neste aparelho/);
+  assert.match(host, /Download concluído\./);
   assert.match(host, /items-center justify-center/);
 });
 
