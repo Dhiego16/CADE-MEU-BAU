@@ -129,6 +129,14 @@ export const TargetIcon = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+export const GpsIcon = ({ size = 22, className }: IconProps) => (
+  <svg {...svgProps(size, className)}>
+    <circle cx="12" cy="12" r="6.5" />
+    <circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" />
+    <path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4" />
+  </svg>
+);
+
 export const WalkingIcon = ({ size = 16, className }: IconProps) => (
   <svg {...svgProps(size, className)}>
     <circle cx="13" cy="4.5" r="1.8" />
