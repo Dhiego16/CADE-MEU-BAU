@@ -5,6 +5,7 @@ import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../utils/mapTiles';
 import { escapeHtml } from '../utils/escapeHtml';
 import { trajetoMapa, type OpcaoRota, type PontoTrajeto } from '../utils/planejador';
 import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
+import BotaoGpsMapa from './BotaoGpsMapa';
 import { estiloContornoRota, estiloRotaAPe, estiloRotaOnibus } from '../utils/rotaVisual';
 
 export interface RouteMapProps {
@@ -158,6 +159,9 @@ const RouteMap: React.FC<RouteMapProps> = ({ opcao, userLoc, theme, lightTheme, 
     <div style={{ position: 'relative', height, width: '100%' }}>
       <div ref={mapDivRef} style={{ height: '100%', width: '100%' }} />
       <MapSkeleton estado={estadoSkeleton} light={lightTheme} compacto />
+      {mapReady && (
+        <BotaoGpsMapa getMap={() => leafletMapRef.current} lightTheme={lightTheme} bottom={12} />
+      )}
     </div>
   );
 
