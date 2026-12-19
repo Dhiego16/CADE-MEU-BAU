@@ -12,6 +12,7 @@ import { BulbIcon, PinIcon, SearchIcon, ShareIcon, SignalIcon, WalkingIcon } fro
 import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
 import { situacaoVeiculo, cartaoOnibusHtml } from '../../utils/situacaoVeiculo';
 import { pinPontoHtml, pinOnibusHtml } from '../../utils/pinMapa';
+import { onibusPertoDaVista } from '../../utils/onibusVisiveis';
 
 interface MiniMapConfig {
   key: string;
@@ -235,7 +236,7 @@ const MapTab: React.FC<MapTabProps> = ({
     return limpar;
   }, [activeTab, linhaNoMapa, mapLoaded]); // eslint-disable-line
 
-  // ── Camada de ônibus ao vivo (frota toda, situação por cor) ──────────────
+  // ── Camada de ônibus ao vivo (só perto da vista, situação por cor) ───────
   useEffect(() => {
     camadaPontosRef.current = camadaPontos;
     if (!mapLoaded) return;
@@ -250,38 +251,63 @@ const MapTab: React.FC<MapTabProps> = ({
     const limpar = () => { onibusMarkersRef.current.forEach(m => m.remove()); onibusMarkersRef.current = []; };
     if (activeTab !== 'map' || !camadaOnibus || !mapLoaded || !leafletMapRef.current) { limpar(); return; }
     let vivo = true;
+    type OnibusFrota = { lat?: number; lng?: number; linha?: string; destino?: string; numero?: number; status?: string; acessivel?: boolean };
+    let frotaCache: OnibusFrota[] = [];
+    const iconesPorCor = new Map<string, object>();
+
+    // Só os ônibus perto da vista (~1 km do centro): frota toda travava o mapa.
+    // Arrastar/zoom refiltra do cache, sem buscar de novo.
+    const renderizar = () => {
+      if (!vivo || !leafletMapRef.current) return;
+      const L = (window as unknown as { L: LeafletLib }).L;
+      const map = leafletMapRef.current;
+      limpar();
+      onibusMarkersRef.current = onibusPertoDaVista(frotaCache, map.getCenter())
+        .map(b => {
+          const sit = situacaoVeiculo(b.status);
+          const chaveIcone = sit?.cor ?? 'sem-situacao';
+          let icon = iconesPorCor.get(chaveIcone);
+          if (!icon) {
+            icon = L.divIcon({
+              html: `<div style="width:32px;height:40px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));">${pinOnibusHtml(sit?.cor)}</div>`,
+              className: '', iconSize: [32, 40], iconAnchor: [16, 40], popupAnchor: [0, -40],
+            });
+            iconesPorCor.set(chaveIcone, icon);
+          }
+          return L.marker([b.lat as number, b.lng as number], { icon, zIndexOffset: 500 })
+            .addTo(map)
+            .bindPopup(cartaoOnibusHtml({
+              linha: escapeHtml(String(b.linha ?? '')),
+              destino: escapeHtml(b.destino ?? ''),
+              numero: b.numero ?? null,
+              status: b.status ?? null,
+              acessivel: b.acessivel ?? null,
+            }));
+        });
+    };
+
     const buscar = async () => {
       try {
         const r = await fetch('/api/realtimebus?linha=000');
         if (!r.ok || !vivo) return;
         const frota = await r.json();
-        if (!Array.isArray(frota) || !vivo || !leafletMapRef.current) return;
-        const L = (window as unknown as { L: LeafletLib }).L;
-        const map = leafletMapRef.current;
-        limpar();
-        onibusMarkersRef.current = frota
-          .filter((b: { lat?: number; lng?: number }) => b.lat && b.lng)
-          .map((b: { lat: number; lng: number; linha?: string; destino?: string; numero?: number; status?: string; acessivel?: boolean }) => {
-            const sit = situacaoVeiculo(b.status);
-            const icon = L.divIcon({
-              html: `<div style="width:32px;height:40px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));">${pinOnibusHtml(sit?.cor)}</div>`,
-              className: '', iconSize: [32, 40], iconAnchor: [16, 40], popupAnchor: [0, -40],
-            });
-            return L.marker([b.lat, b.lng], { icon, zIndexOffset: 500 })
-              .addTo(map)
-              .bindPopup(cartaoOnibusHtml({
-                linha: escapeHtml(String(b.linha ?? '')),
-                destino: escapeHtml(b.destino ?? ''),
-                numero: b.numero ?? null,
-                status: b.status ?? null,
-                acessivel: b.acessivel ?? null,
-              }));
-          });
+        if (!Array.isArray(frota) || !vivo) return;
+        frotaCache = frota;
+        renderizar();
       } catch { /* tempo real fora: camada fica vazia, sem erro na tela */ }
     };
+    const map = leafletMapRef.current;
+    map.on('moveend', renderizar);
+    map.on('zoomend', renderizar);
     buscar();
     const timer = setInterval(buscar, 30000);
-    return () => { vivo = false; clearInterval(timer); limpar(); };
+    return () => {
+      vivo = false;
+      clearInterval(timer);
+      map.off('moveend', renderizar);
+      map.off('zoomend', renderizar);
+      limpar();
+    };
   }, [activeTab, camadaOnibus, mapLoaded]); // eslint-disable-line
 
   const getColor = (t: string) => {
