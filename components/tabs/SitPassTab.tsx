@@ -297,7 +297,7 @@ const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) =
               <p className={`font-black text-base uppercase tracking-widest ${theme.text}`}>Saldo do Bilhete Único</p>
               <p className={`text-[11px] font-bold leading-relaxed ${theme.subtext}`}>
                 A consulta mudou: agora o saldo vem da sua conta no Portal do Bilhete Único.
-                Conecte com o CPF e a senha que você criou no portal e o saldo atualiza sozinho.
+                Conecte com o CPF e a senha que você criou no portal.
               </p>
             </div>
 
