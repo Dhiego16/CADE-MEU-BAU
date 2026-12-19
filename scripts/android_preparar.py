@@ -50,8 +50,8 @@ BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612187
-VERSAO_NOME = "1.2.6"
+VERSAO_CODIGO = 202612188
+VERSAO_NOME = "1.2.7"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -328,6 +328,33 @@ public class AtualizacaoApkPlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Nao foi possivel ler a versao instalada.");
         }
+    }
+
+
+    @PluginMethod
+    public void baixado(PluginCall call) {
+        // Versao do APK ja baixado e guardado no aparelho, para nao
+        // baixar de novo se a pessoa adiou a instalacao. Arquivo
+        // incompleto/corrompido ou de outro pacote: versionCode null.
+        JSObject resultado = new JSObject();
+        File apk = arquivoApk();
+        if (apk.exists() && apk.length() > 0) {
+            PackageInfo info = getContext().getPackageManager()
+                .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (info != null
+                    && getContext().getPackageName().equals(info.packageName)) {
+                resultado.put("versionName", info.versionName);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    resultado.put("versionCode", info.getLongVersionCode());
+                } else {
+                    resultado.put("versionCode", info.versionCode);
+                }
+            }
+        }
+        if (!resultado.has("versionCode")) {
+            resultado.put("versionCode", JSObject.NULL);
+        }
+        call.resolve(resultado);
     }
 
     @PluginMethod
