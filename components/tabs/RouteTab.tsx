@@ -4,7 +4,7 @@ import { ThemeTokens } from '../../types';
 import StopSearchAutocomplete from '../StopSearchAutocomplete';
 import RouteMap from '../RouteMap';
 import { useRoutePlanner, type OpcaoRotaViva } from '../../hooks/useRoutePlanner';
-import { GRAFO_INFO, formatarLinha, getPonto } from '../../utils/planejador';
+import { formatarLinha, getPonto } from '../../utils/planejador';
 import { avaliarIntegracao, formatarTarifa } from '../../utils/tarifa';
 import { PinIcon, WalkingIcon } from '../icons';
 
@@ -24,19 +24,6 @@ function esperaTexto(esperaMin: number | null): string {
   return `em ${esperaMin} min`;
 }
 
-function dataLevantamento(): string {
-  try {
-    return new Date(GRAFO_INFO.geradoEm).toLocaleString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '';
-  }
-}
 
 const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
   const planner = useRoutePlanner();
@@ -182,9 +169,7 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
         <div className={`${theme.card} border rounded-2xl px-4 py-5 text-center`}>
           <p className={`font-black text-[13px] ${theme.text}`}>Nenhuma rota encontrada</p>
           <p className={`text-[11px] font-bold ${theme.subtext} mt-1`}>
-            Não achei ligação de ônibus entre esses dois pontos no levantamento atual.
-            Pode ser uma linha fora de horário ou um trecho sem cobertura — tente
-            outro ponto de partida ou de destino.
+            Tente outro ponto de partida ou de destino.
           </p>
         </div>
       )}
@@ -281,9 +266,7 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
 
       {/* Nota honesta sobre a cobertura */}
       <p className={`text-[10px] font-bold ${theme.subtext} text-center leading-relaxed`}>
-        Rotas com base no levantamento de {dataLevantamento()} — {GRAFO_INFO.totalLinhas} linhas em{' '}
-        {GRAFO_INFO.pontosComLinhas} de {GRAFO_INFO.totalPontos} pontos. Linhas fora de horário
-        podem não aparecer. Os tempos são estimativas: confira o sentido no letreiro do ônibus.
+        Tempos estimados. Confira o sentido no letreiro do ônibus.
       </p>
 
       {opcoes && opcoes.length > 0 && (
@@ -360,8 +343,7 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
             style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}
           >
             <p className={`text-[10px] font-bold ${theme.subtext} leading-relaxed text-center`}>
-              Traço em linha reta entre os pontos — o app não tem o desenho exato das ruas
-              por onde o ônibus passa. O trecho azul tracejado é a pé.
+              O trecho azul tracejado é a pé.
             </p>
             <button
               onClick={() => setMapaAberto(false)}
