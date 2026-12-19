@@ -151,7 +151,7 @@ export function useMapLogic(): UseMapLogicReturn {
       L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-      const pontoIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [36, 36], iconAnchor: [18, 36], popupAnchor: [0, -36] });
+      const pontoIcon = L.icon({ iconUrl: '/ponto.svg', iconSize: [36, 36], iconAnchor: [18, 36], popupAnchor: [0, -36] });
 
       const calcDist = (lat1: number, lng1: number, lat2: number, lng2: number) => {
         const R = 6371000; const dLat = (lat2 - lat1) * Math.PI / 180; const dLng = (lng2 - lng1) * Math.PI / 180;
