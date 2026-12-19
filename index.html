@@ -174,9 +174,36 @@
 
       // Service Worker Registration
       if ('serviceWorker' in navigator) {
+        // Troca de service worker = versão nova publicada: recarrega uma
+        // vez pra tela pegar o JS novo na hora. Sem isso, fechar e
+        // reabrir o APK podia restaurar o documento velho da memória e
+        // a tela ficava na versão anterior (ex.: aba em manutenção já
+        // removida em produção). Só recarrega se já havia um SW
+        // controlando (primeira instalação não recarrega) e uma vez só.
+        var tinhaControlador = !!navigator.serviceWorker.controller;
+        var recarregouPorSW = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!tinhaControlador || recarregouPorSW) return;
+          recarregouPorSW = true;
+          window.location.reload();
+        });
+        // Documento restaurado da memória (voltar dos recentes no APK /
+        // bfcache): nenhuma navegação nova acontece, então nada busca o
+        // index novo. Recarrega pra pegar a versão atual.
+        window.addEventListener('pageshow', (e) => {
+          if (e.persisted) window.location.reload();
+        });
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
-            .then(reg => console.log('✅ SW registrado:', reg.scope))
+            .then(reg => {
+              console.log('✅ SW registrado:', reg.scope);
+              // Checa versão nova ao abrir e ao voltar pro app, sem
+              // esperar a checagem automática do navegador.
+              reg.update().catch(() => {});
+              document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') reg.update().catch(() => {});
+              });
+            })
             .catch(err => console.log('❌ SW erro:', err));
         });
       }
