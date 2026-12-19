@@ -68,7 +68,7 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
         </p>
         {origem ? (
           <div className={`${theme.card} border rounded-2xl px-4 py-3 flex items-center gap-3`}>
-            <img src="/ponto.png" alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
+            <img src="/ponto.svg" alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
             <div className="min-w-0 flex-1">
               <p className={`font-black text-[13px] uppercase truncate ${theme.destText}`}>{nomePonto(origem.id)}</p>
               <p className={`text-[10px] font-bold ${theme.subtext}`}>Ponto nº {origem.id}</p>
@@ -129,7 +129,7 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
         </p>
         {destino ? (
           <div className={`${theme.card} border rounded-2xl px-4 py-3 flex items-center gap-3`}>
-            <img src="/ponto.png" alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
+            <img src="/ponto.svg" alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
             <div className="min-w-0 flex-1">
               <p className={`font-black text-[13px] uppercase truncate ${theme.destText}`}>{nomePonto(destino.id)}</p>
               <p className={`text-[10px] font-bold ${theme.subtext}`}>Ponto nº {destino.id}</p>
@@ -221,7 +221,7 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme, lightTheme }) => {
                 {opcao.baldeacao && (
                   <p className="pl-5 text-yellow-400">↓ troca em {nomePonto(opcao.baldeacao.id)}</p>
                 )}
-                <p className="flex items-center gap-1.5"><img src="/ponto.png" alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> {nomePonto(opcao.desembarque.id)}</p>
+                <p className="flex items-center gap-1.5"><img src="/ponto.svg" alt="" style={{ width: 13, height: 13, objectFit: 'contain' }} /> {nomePonto(opcao.desembarque.id)}</p>
               </div>
 
               <div className={`mt-2 pt-2 border-t ${lightTheme ? 'border-gray-100' : 'border-white/5'} flex flex-col gap-1`}>
