@@ -8,10 +8,15 @@
 //
 // Como funciona:
 // - public/apk.json anuncia a casca mais recente publicada (versionCode,
-//   versionName e link oficial). Ao lançar casca nova, atualizar esse
-//   arquivo junto com VERSAO_CODIGO/VERSAO_NOME em
+//   versionName, link oficial e "novidades": lista curta, em linguagem
+//   simples, do que mudou, do que foi adicionado e do que foi removido
+//   naquela casca). Ao lançar casca nova, atualizar esse arquivo —
+//   versão E novidades — junto com VERSAO_CODIGO/VERSAO_NOME em
 //   scripts/android_preparar.py e o marcador em capacitor.config.ts
-//   (o teste tests/apkUpdate.test.mjs garante que os três batem).
+//   (o teste tests/apkUpdate.test.mjs garante que os três batem e que
+//   as novidades estão preenchidas). As novidades aparecem no modal
+//   "Nova versão do aplicativo" e na tela de atualização; sem
+//   novidades, nada muda na tela.
 // - A versão instalada vem, nesta ordem: do plugin nativo
 //   AtualizacaoApk.info() (a casca sabe a própria versão), do marcador
 //   CadeMeuBauAPK/<versionCode> no user-agent (android.appendUserAgent
@@ -40,6 +45,8 @@ export interface ApkPublicado {
   versionCode: number;
   versionName: string;
   url: string;
+  /** O que mudou na casca, em linguagem simples. Ausente = sem lista. */
+  novidades?: string[];
 }
 
 export interface ApkAdiado {
@@ -72,16 +79,33 @@ export function versaoInstaladaApk(
   return APK_VERSAO_BASE_SEM_MARCADOR;
 }
 
+/** Novidades da casca: só texto curto, no máximo 6 itens. */
+export function parseNovidadesApk(data: unknown): string[] | undefined {
+  if (!Array.isArray(data)) return undefined;
+  const itens = data
+    .filter((item): item is string => typeof item === 'string')
+    .map(item => item.trim().slice(0, 140))
+    .filter(Boolean)
+    .slice(0, 6);
+  return itens.length ? itens : undefined;
+}
+
 /** Valida o /apk.json; link só é aceito se for o oficial da release. */
 export function parseApkPublicado(data: unknown): ApkPublicado | null {
   if (!data || typeof data !== 'object') return null;
-  const { versionCode, versionName, url } = data as Record<string, unknown>;
+  const { versionCode, versionName, url, novidades } = data as Record<string, unknown>;
   if (typeof versionCode !== 'number' || !Number.isInteger(versionCode) || versionCode <= 0) {
     return null;
   }
   if (typeof versionName !== 'string' || !versionName.trim()) return null;
   if (url !== APK_DOWNLOAD_URL) return null;
-  return { versionCode, versionName: versionName.trim(), url };
+  const lista = parseNovidadesApk(novidades);
+  return {
+    versionCode,
+    versionName: versionName.trim(),
+    url,
+    ...(lista ? { novidades: lista } : {}),
+  };
 }
 
 export function parseApkAdiado(raw: string | null): ApkAdiado | null {
@@ -253,7 +277,9 @@ export async function verificarAtualizacaoApk(): Promise<void> {
 
     const baixar = await confirmar({
       titulo: 'Nova versão do aplicativo',
-      mensagem: `Versão ${publicado.versionName} disponível.`, 
+      mensagem: publicado.novidades?.length
+        ? `Versão ${publicado.versionName} disponível.\n\nO que mudou:\n${publicado.novidades.map(item => `• ${item}`).join('\n')}`
+        : `Versão ${publicado.versionName} disponível.`,
       textoConfirmar: 'Baixar agora',
       textoCancelar: 'Depois',
     });
