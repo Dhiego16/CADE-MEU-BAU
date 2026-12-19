@@ -30,14 +30,12 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
   const [percentual, setPercentual] = useState(0);
   const [baixados, setBaixados] = useState(0);
   const [total, setTotal] = useState(0);
-  const [jaBaixado, setJaBaixado] = useState(false);
   const baixandoRef = useRef(false);
 
   const baixar = async (alvo: ApkPublicado) => {
     const plugin = pluginAtualizacaoApk();
     if (!plugin || baixandoRef.current) return;
     baixandoRef.current = true;
-    setJaBaixado(false);
     setEstado('baixando');
     setPercentual(0);
     setBaixados(0);
@@ -67,7 +65,6 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
     try {
       const guardado = await plugin?.baixado?.();
       if (guardado && apkGuardadoServe(guardado, alvo)) {
-        setJaBaixado(true);
         setPercentual(100);
         setEstado('concluido');
         return;
@@ -134,10 +131,6 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
 
         {estado === 'baixando' && (
           <>
-            <p className={`text-[12px] font-bold leading-relaxed ${theme.subtext}`}>
-              Baixando a versão {publicado.versionName} aqui dentro do app, sem
-              abrir o navegador.
-            </p>
             <div
               className={`h-3 rounded-full overflow-hidden ${lightTheme ? 'bg-gray-200' : 'bg-white/10'}`}
               role="progressbar"
@@ -167,11 +160,7 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
         {estado === 'concluido' && (
           <>
             <p className={`text-[12px] font-bold leading-relaxed ${theme.subtext}`}>
-{jaBaixado
-                ? `A versão ${publicado.versionName} já está baixada neste aparelho. Toque em instalar e confirme no Android: ela`
-                : 'Download concluído. Toque em instalar e confirme no Android: a'}
-              versão {publicado.versionName} instala por cima, sem desinstalar e
-              sem perder favoritos e alertas.
+              Download concluído.
             </p>
             <div className="flex gap-2">
               <button onClick={fechar} className={botaoSecundario}>
@@ -187,9 +176,7 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
         {estado === 'permissao' && (
           <>
             <p className={`text-[12px] font-bold leading-relaxed ${theme.subtext}`}>
-              O Android pede uma permissão para o app instalar a atualização.
-              Na tela que abriu, permita instalar aplicativos desta fonte,
-              volte aqui e toque em instalar de novo.
+              Permita a instalação e toque em instalar de novo.
             </p>
             <div className="flex gap-2">
               <button onClick={fechar} className={botaoSecundario}>
@@ -205,8 +192,7 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
         {estado === 'erro' && (
           <>
             <p className={`text-[12px] font-bold leading-relaxed ${theme.subtext}`}>
-              Não deu para baixar ou instalar agora. Confira a internet e tente
-              de novo; seus favoritos e alertas continuam como estão.
+              Não deu certo agora. Confira a internet e tente de novo.
             </p>
             <div className="flex gap-2">
               <button onClick={fechar} className={botaoSecundario}>
