@@ -20,3 +20,13 @@ test('foreground adaptativo tem respiro na zona segura', () => {
 test('fonte do ícone do APK é a arte cheia, não a maskable já encolhida', () => {
   assert.match(preparar, /FONTE = ROOT \/ "public" \/ "icons" \/ "icon-512x512\.png"/);
 });
+
+test('ícone da notificação segue a logo: ônibus com relógio sobreposto', () => {
+  // Silhueta monocromática (regra do Android) desenhada a partir da
+  // logo oficial, não um ônibus genérico.
+  assert.match(preparar, /relógio sobreposto/);
+  assert.match(preparar, /Ponteiros recortados às 9h e às 12h, como na logo/);
+  assert.match(preparar, /"ic_stat_onibus\.png"/);
+  assert.match(preparar, /default_notification_icon/);
+  assert.match(preparar, /@drawable\/ic_stat_onibus/);
+});
