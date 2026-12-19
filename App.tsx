@@ -1153,6 +1153,13 @@ const App: React.FC = () => {
         <footer className="mt-8 pb-2 text-center">
           <a
             href="/sobre"
+            onClick={(e) => {
+              // Marca a origem para a /sobre mostrar o botao
+              // "Voltar para os horarios" so para quem veio do app.
+              // O href limpo fica para o Google seguir ate a /sobre.
+              e.preventDefault();
+              window.location.href = '/sobre?doapp=1';
+            }}
             className={`text-xs font-bold underline underline-offset-4 ${theme.subtext}`}
           >
             Sobre o app
