@@ -116,15 +116,14 @@ const NatalDoBemPanel: React.FC<{
                   </button>
                 ) : (
                   <p className={`text-[10px] font-bold leading-relaxed ${theme.subtext} pl-1`}>
-                    Sem previsão ao vivo por aqui: as paradas deste trajeto ainda
-                    não estão na base do app.
+                    Sem previsão ao vivo nesta linha.
                   </p>
                 )}
               </div>
             ))}
           </div>
           <p className={`text-[8px] font-bold leading-relaxed ${theme.subtext}`}>
-            Também há traslado gratuito do Shopping Flamboyant ao CCON (iniciativa do shopping, sem número de linha nem horários publicados). Fonte: CMTC / Governo de Goiás.
+            Também há traslado gratuito do Shopping Flamboyant ao CCON. Fonte: CMTC / Governo de Goiás.
           </p>
         </>
       )}
