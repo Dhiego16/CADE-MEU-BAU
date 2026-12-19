@@ -15,7 +15,8 @@ type Props = {
 export type EventName =
   | 'search' | 'favorite_add' | 'favorite_remove' | 'trip_start' | 'trip_cancel' | 'tab_view'
   | 'theme_toggle' | 'share' | 'alert_create' | 'suggestion_click' | 'lotacao_report' | 'nao_passou_report' | 'first_open'
-  | 'install_prompt_shown' | 'install_accepted' | 'app_installed' | 'sitpass_saved';
+  | 'install_prompt_shown' | 'install_accepted' | 'app_installed' | 'sitpass_saved'
+  | 'apk_download_click';
 
 const ENDPOINT = '/api/eventos';
 // Lote curto: quem abre, busca e fecha em poucos segundos não pode perder o registro.
