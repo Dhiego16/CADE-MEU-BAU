@@ -21,7 +21,7 @@ export type EventName =
 
 const ENDPOINT = '/api/eventos';
 // Lote curto: quem abre, busca e fecha em poucos segundos não pode perder o registro.
-const FLUSH_MS = 5_000;
+const FLUSH_MS = 2_000; // lote curto: o Admin ve o evento em ~2s (era 5s)
 const MAX_BATCH = 30;
 
 const queue: Array<{ e: EventName; p?: Props }> = [];
