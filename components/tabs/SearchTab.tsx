@@ -197,7 +197,7 @@ const SearchTab: React.FC<SearchTabProps> = ({
     offline:      { icon: '/informacao.png', title: 'Sem conexão',         desc: 'Verifique sua internet e tente novamente.',               color: 'border-slate-500/30 text-slate-400 bg-slate-500/10' },
     not_found:    { icon: '/ponto.png',        title: 'Ponto não encontrado', desc: `O ponto "${stopId}" não existe ou está inativo.`,         color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
     no_buses:     { icon: '/relogio.svg',    title: 'Sem ônibus agora',     desc: `Nenhum ônibus previsto para o ponto "${stopId}" neste momento — pode ser fora do horário de operação. Tente novamente mais tarde.`, color: 'border-yellow-500/30 text-yellow-400 bg-yellow-500/10' },
-    layout_unknown: { icon: '/alerta.png',   title: 'Horários desatualizados', desc: 'A fonte dos horários mudou o formato e não conseguimos ler as previsões agora. Tente novamente em alguns minutos.', color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
+    layout_unknown: { icon: '/alerta.png',   title: 'Horários desatualizados', desc: 'Não conseguimos ler as previsões agora. Tente novamente em alguns minutos.', color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
     no_lines:     { icon: '/onibus.svg', title: 'Linha não opera aqui', desc: `A linha "${lineFilter}" não para neste ponto agora.`, color: 'border-orange-500/30 text-orange-400 bg-orange-500/10' },
     invalid_stop: { icon: '/alerta.png',    title: 'Número inválido',      desc: 'Digite um número de ponto válido. Ex: 31700',             color: 'border-red-500/30 text-red-400 bg-red-500/10' },
   };
@@ -482,9 +482,8 @@ const SearchTab: React.FC<SearchTabProps> = ({
         <div className="flex items-center gap-2 px-4 py-3 rounded-2xl border border-yellow-400/30 bg-yellow-400/10">
           <img src="/ponto.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} className="shrink-0" />
           <p className={`flex-1 text-[10px] font-bold leading-relaxed ${theme.subtext}`}>
-            O ponto {pontoBuscadoId} ainda não está cadastrado no app.
-            Quer ajudar a cadastrar? Assim ele aparece no mapa e nos
-            pontos próximos.
+            O ponto {pontoBuscadoId} ainda não está no app. Quer ajudar a
+            cadastrar?
           </p>
           <SugerirPonto
             theme={theme}
