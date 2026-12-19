@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BusLine, RoutineItem, ThemeTokens } from '../../types';
 import { haptic } from '../../utils';
+import { ehAppNativo } from '../../utils/permissaoNotificacao';
 import BusLineCard from '../BusLineCard';
 import SkeletonCard from '../SkeletonCard';
 import MiniMap from '../MiniMap';
@@ -384,7 +385,9 @@ const SearchTab: React.FC<SearchTabProps> = ({
                   Localização bloqueada
                 </p>
                 <p className={`text-[9px] font-bold mt-1 ${theme.subtext} leading-relaxed`}>
-                  Ative a permissão de localização nas configurações do navegador para ver os pontos próximos.
+                  {ehAppNativo()
+                    ? 'Ative a permissão de localização em Configurações do celular > Apps > Cadê Meu Baú > Permissões para ver os pontos próximos.'
+                    : 'Ative a permissão de localização nas configurações do navegador para ver os pontos próximos.'}
                 </p>
               </div>
             </div>

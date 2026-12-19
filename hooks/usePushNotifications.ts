@@ -1,3 +1,5 @@
+import { ehAppNativo } from '../utils/permissaoNotificacao';
+
 const WORKER_URL = 'https://cade-meu-bau-alerts.cj22233333.workers.dev';
 
 // Inscrição de push: no PWA/navegador é a PushSubscription do Web Push;
@@ -7,14 +9,56 @@ export type PushInscricao =
   | PushSubscriptionJSON
   | { fcmToken: string; platform: 'android' };
 
-function ehAppNativo(): boolean {
-  const cap = (window as unknown as {
-    Capacitor?: { isNativePlatform?: () => boolean };
-  }).Capacitor;
-  return Boolean(cap?.isNativePlatform?.());
+let tokenFcmCache: string | null = null;
+
+type PluginPush = typeof import('@capacitor/push-notifications').PushNotifications;
+
+// Pede a permissão nativa de notificação (Android 13+). Se ela já foi
+// negada uma vez, o Android não mostra o pedido de novo: devolve false
+// e quem chama orienta o caminho nas Configurações do celular.
+async function pedirPermissaoNativa(PushNotifications: PluginPush): Promise<boolean> {
+  let permissao = await PushNotifications.checkPermissions();
+  if (permissao.receive === 'prompt' || permissao.receive === 'prompt-with-rationale') {
+    permissao = await PushNotifications.requestPermissions();
+  }
+  return permissao.receive === 'granted';
 }
 
-let tokenFcmCache: string | null = null;
+/**
+ * Pede a permissão de notificação do canal certo: dentro do APK é a
+ * nativa do Android; fora dele, a do navegador. Nunca conferir a
+ * permissão do navegador dentro do APK — a WebView responde "negada"
+ * mesmo com a nativa liberada, e o alerta morria antes do pedido real.
+ */
+export async function pedirPermissaoNotificacao(): Promise<boolean> {
+  try {
+    if (ehAppNativo()) {
+      const { PushNotifications } = await import('@capacitor/push-notifications');
+      return await pedirPermissaoNativa(PushNotifications);
+    }
+    if (!('Notification' in window)) return false;
+    if (Notification.permission === 'granted') return true;
+    return (await Notification.requestPermission()) === 'granted';
+  } catch {
+    return false;
+  }
+}
+
+/** Estado atual da permissão, já no canal certo (sem pedir nada). */
+export async function permissaoNotificacaoAtual(): Promise<NotificationPermission> {
+  try {
+    if (ehAppNativo()) {
+      const { PushNotifications } = await import('@capacitor/push-notifications');
+      const permissao = await PushNotifications.checkPermissions();
+      if (permissao.receive === 'granted') return 'granted';
+      if (permissao.receive === 'denied') return 'denied';
+      return 'default';
+    }
+    return 'Notification' in window ? Notification.permission : 'denied';
+  } catch {
+    return 'default';
+  }
+}
 
 // Registra o aparelho no FCM (só dentro do APK) e devolve o token.
 // Pede a permissão de notificação do Android 13+ pelo plugin nativo.
@@ -22,11 +66,9 @@ async function registrarFcm(): Promise<{ token?: string; erro?: string }> {
   if (tokenFcmCache) return { token: tokenFcmCache };
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
-    let permissao = await PushNotifications.checkPermissions();
-    if (permissao.receive === 'prompt' || permissao.receive === 'prompt-with-rationale') {
-      permissao = await PushNotifications.requestPermissions();
+    if (!(await pedirPermissaoNativa(PushNotifications))) {
+      return { erro: 'permission_denied' };
     }
-    if (permissao.receive !== 'granted') return { erro: 'permission_denied' };
 
     const token = await new Promise<string>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('fcm_timeout')), 20000);

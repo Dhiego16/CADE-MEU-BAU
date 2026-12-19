@@ -3,6 +3,12 @@ import { ThemeTokens } from '../../types';
 import { RecurringAlert, WEEKDAYS, ALL_DAYS } from '../../hooks/useRecurringAlerts';
 import PONTOS_DATA from '../../pontos.json';
 import { findExtraStop } from '../../utils/pontosExtras';
+import {
+  ehAppNativo,
+  textoNotificacoesBloqueadas,
+  textoPermissaoNegada,
+  textoPushIndisponivel,
+} from '../../utils/permissaoNotificacao';
 
 interface AlertsPanelProps {
   theme: ThemeTokens;
@@ -82,9 +88,9 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
     setCreating(false);
     if (!result.ok) {
       setFormError(result.error === 'permission_denied'
-        ? 'Permissão de notificação negada. Ative nas configurações do navegador.'
+        ? textoPermissaoNegada(ehAppNativo())
         : result.error === 'push_unavailable'
-          ? 'Notificação push indisponível neste aparelho. Instale o app na tela inicial.'
+          ? textoPushIndisponivel(ehAppNativo())
           : 'Não foi possível criar o alerta. Tente de novo.');
       return;
     }
@@ -303,7 +309,7 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
           )}
           {notifPermission === 'denied' && (
             <p className="text-[9px] text-red-400 font-bold uppercase tracking-widest text-center">
-              Notificações bloqueadas. Ative nas configurações do navegador.
+              {textoNotificacoesBloqueadas(ehAppNativo())}
             </p>
           )}
         </div>

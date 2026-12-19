@@ -1,5 +1,6 @@
 import React from 'react';
 import { ThemeTokens } from '../../types';
+import { ehAppNativo, textoNotificacoesBloqueadas } from '../../utils/permissaoNotificacao';
 
 interface AlertModalProps {
   lineKey: string;
@@ -50,7 +51,7 @@ const AlertModal: React.FC<AlertModalProps> = ({
 
       {notifPermission === 'denied' && (
         <p className="text-[9px] text-red-400 font-bold uppercase tracking-widest text-center">
-          Notificações bloqueadas. Ative nas configurações do navegador.
+          {textoNotificacoesBloqueadas(ehAppNativo())}
         </p>
       )}
     </div>

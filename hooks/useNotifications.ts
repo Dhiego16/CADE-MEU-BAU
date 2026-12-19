@@ -1,17 +1,34 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { BusLine, FavoriteItem } from '../types';
 import { haptic } from '../utils';
-import { registerAlert, unregisterAlert } from './usePushNotifications';
+import { registerAlert, unregisterAlert, pedirPermissaoNotificacao, permissaoNotificacaoAtual } from './usePushNotifications';
 import { checkDelay } from '../utils/delayAlerts';
-import { avisar } from '../utils/popup';
+import { avisar, confirmar } from '../utils/popup';
+import {
+  ehAppNativo,
+  textoPermissaoNegada,
+  urlConfiguracoesApp,
+} from '../utils/permissaoNotificacao';
 
 export function useNotifications() {
   const [activeAlerts, setActiveAlerts] = useState<Record<string, number>>(() => {
     try { return JSON.parse(localStorage.getItem('cade_meu_bau_alerts') || '{}'); } catch { return {}; }
   });
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(
-    () => ('Notification' in window ? Notification.permission : 'denied')
+    // Dentro do APK quem manda é a permissão nativa; a do navegador
+    // responde "negada" sempre e mostraria bloqueio falso. Começa em
+    // 'default' e o efeito abaixo lê o estado nativo de verdade.
+    () => (ehAppNativo() ? 'default' : 'Notification' in window ? Notification.permission : 'denied')
   );
+
+  useEffect(() => {
+    if (!ehAppNativo()) return;
+    let vivo = true;
+    void permissaoNotificacaoAtual().then(estado => {
+      if (vivo) setNotifPermission(estado);
+    });
+    return () => { vivo = false; };
+  }, []);
   const [showAlertModal, setShowAlertModal] = useState<string | null>(null);
   const activeAlertsRef = useRef(activeAlerts);
   const lastCheckedLinesRef = useRef<string>('');
@@ -27,14 +44,16 @@ export function useNotifications() {
   }, []);
 
   const requestNotifPermission = useCallback(async (): Promise<boolean> => {
-    if (!('Notification' in window)) return false;
-    if (Notification.permission === 'granted') return true;
-    const result = await Notification.requestPermission();
-    setNotifPermission(result);
-    return result === 'granted';
+    // Canal certo: nativo dentro do APK, navegador fora dele.
+    const granted = await pedirPermissaoNotificacao();
+    setNotifPermission(await permissaoNotificacaoAtual());
+    return granted;
   }, []);
 
   const sendNotification = useCallback(async (title: string, body: string) => {
+    // Dentro do APK a notificação chega pelo FCM (Worker); a API do
+    // navegador não existe na WebView.
+    if (ehAppNativo()) return;
     if (Notification.permission !== 'granted') return;
     try {
       if ('serviceWorker' in navigator) {
@@ -76,7 +95,21 @@ export function useNotifications() {
   const setAlert = useCallback(async (lineKey: string, minutes: number) => {
     const granted = await requestNotifPermission();
     if (!granted) {
-      void avisar('Permissão de notificação negada. Ative nas configurações do navegador.', 'Notificações');
+      if (ehAppNativo()) {
+        // Já negada uma vez, o Android não pede de novo: orienta o
+        // caminho nas Configurações e oferece o atalho pra tela do app.
+        const abrir = await confirmar({
+          titulo: 'Notificações',
+          mensagem: textoPermissaoNegada(true),
+          textoConfirmar: 'Abrir configurações',
+          textoCancelar: 'Entendi',
+        });
+        if (abrir) {
+          try { window.location.assign(urlConfiguracoesApp()); } catch { /* caminho manual já explicado */ }
+        }
+      } else {
+        void avisar(textoPermissaoNegada(false), 'Notificações');
+      }
       return;
     }
 

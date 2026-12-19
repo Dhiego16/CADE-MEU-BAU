@@ -41,7 +41,9 @@ test('inscrição válida: Web Push https ou token FCM', () => {
 test('app registra token FCM só no nativo e mantém Web Push no PWA', () => {
   const hook = readFileSync(join(root, 'hooks/usePushNotifications.ts'), 'utf8');
   assert.match(hook, /@capacitor\/push-notifications/);
-  assert.match(hook, /isNativePlatform/);
+  // A detecção do nativo mora no util compartilhado (isNativePlatform).
+  assert.match(hook, /ehAppNativo/);
+  assert.match(readFileSync(join(root, 'utils/apkUpdate.ts'), 'utf8'), /isNativePlatform/);
   assert.match(hook, /fcmToken: token/);
   assert.match(hook, /subscribeToPush/);
   assert.match(hook, /pushNotificationActionPerformed/);
