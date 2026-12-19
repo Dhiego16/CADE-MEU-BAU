@@ -3,6 +3,7 @@ import { BusLine, ThemeTokens, LeafletLib, LeafletMap, LeafletMarker, PontoDataW
 import { haptic } from '../../utils';
 import { escapeHtml } from '../../utils/escapeHtml';
 import MiniMap from '../MiniMap';
+import BotaoGpsMapa from '../BotaoGpsMapa';
 import MapSkeleton, { useMapSkeleton } from '../MapSkeleton';
 import PONTOS_DATA from '../../pontos.json';
 import { loadLeaflet } from '../../utils/leaflet';
@@ -93,6 +94,7 @@ const MapTab: React.FC<MapTabProps> = ({
   const [camadaOnibus, setCamadaOnibus] = useState(false);
   const camadaPontosRef = useRef(true);
   const onibusMarkersRef = useRef<LeafletMarker[]>([]);
+  const userMarkerRef = useRef<LeafletMarker | null>(null);
 
   useEffect(() => {
     if (activeTab !== 'map' || leafletMapRef.current || leafletLoadingRef.current) return;
@@ -169,7 +171,7 @@ const MapTab: React.FC<MapTabProps> = ({
             html: `<div style="width:20px;height:20px;background:#3b82f6;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 3px rgba(59,130,246,0.4);"></div>`,
             className: '', iconSize: [20, 20], iconAnchor: [10, 10],
           });
-          L.marker([latitude, longitude], { icon: userIcon }).addTo(map).bindPopup('Você está aqui');
+          userMarkerRef.current = L.marker([latitude, longitude], { icon: userIcon, zIndexOffset: 1100 }).addTo(map).bindPopup('Você está aqui');
           map.setView([latitude, longitude], 15);
           filtrarMarkersPorRaio(latitude, longitude);
           setLocating(false);
@@ -370,6 +372,19 @@ const MapTab: React.FC<MapTabProps> = ({
 
       </div>
 
+
+      {/* Botão de GPS: voltar à localização atual (acima do zoom, sem cobrir as camadas do topo) */}
+      {mapLoaded && (
+        <BotaoGpsMapa
+          getMap={() => leafletMapRef.current}
+          lightTheme={lightTheme}
+          marcadorRef={userMarkerRef}
+          onPosicao={(lat, lng) => {
+            userLocationRef.current = { lat, lng };
+            filtrarMarkersPorRaioRef.current?.(lat, lng);
+          }}
+        />
+      )}
 
       {/* Map onboarding */}
       {showMapOnboarding && mapLoaded && (
