@@ -54,7 +54,7 @@ const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClos
         onClose();
         iniciarDownloadAtualizacao(publicado);
       } else {
-        setRecadoAtualizacao('Você já está na versão mais recente do aplicativo.');
+        setRecadoAtualizacao('Você já está na versão mais recente.');
       }
     } catch {
       setRecadoAtualizacao('Não deu para conferir agora. Confira a internet e tente de novo.');
@@ -102,9 +102,6 @@ const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClos
       <div className={`flex flex-col items-center text-center gap-3 border-t pt-4 ${lightTheme ? 'border-gray-100' : 'border-white/5'}`}>
         <div>
           <p className={`font-bold text-sm ${theme.text}`}>Não contar minhas visitas neste aparelho</p>
-          <p className={`text-xs mt-1 ${theme.subtext}`}>
-            Pra quem testa e divulga o app não inflar as estatísticas de uso.
-          </p>
         </div>
         <button
           type="button"
