@@ -12,6 +12,9 @@ import {
   markSuccessfulSearch,
   recordVisit,
   shouldShowInstallBanner,
+  shouldShowInstallOffer,
+  installOffer,
+  APK_URL,
   detectInstallPlatform,
   isStandaloneInstalled,
   snoozeInstall,
@@ -96,6 +99,30 @@ test('shouldShowInstallBanner: só com valor visto, sem snooze e sem instalar', 
   // Dentro do APK ja e o aplicativo instalado: nunca convidar.
   assert.equal(shouldShowInstallBanner({ ...base, appNativo: true }), false);
   assert.equal(shouldShowInstallBanner({ ...base, appNativo: false }), true);
+});
+
+test('Android recebe oferta do APK; iPhone e PC, do PWA', () => {
+  assert.equal(installOffer('android'), 'apk');
+  for (const p of ['iphone-safari', 'ipad-safari', 'ios-outro', 'desktop-chromium', 'desktop-safari', 'desktop-outro']) {
+    assert.equal(installOffer(p), 'pwa');
+  }
+  assert.equal(APK_URL, 'https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android/cade-meu-bau.apk');
+});
+
+test('shouldShowInstallOffer: Android com PWA instalado também é convidado a migrar', () => {
+  const base = { snoozed: false, seenValue: true };
+  // Android: navegador e PWA já instalado veem o convite do APK
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'android', installed: false }), true);
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'android', installed: true }), true);
+  // Dentro do APK, nunca
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'android', installed: true, appNativo: true }), false);
+  // iPhone/PC: fluxo atual, instalado não convida
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'iphone-safari', installed: false }), true);
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'iphone-safari', installed: true }), false);
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'desktop-chromium', installed: true }), false);
+  // Snooze e valor visto valem para todos
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'android', installed: false, snoozed: true }), false);
+  assert.equal(shouldShowInstallOffer({ ...base, platform: 'android', installed: false, seenValue: false }), false);
 });
 
 test('o nome do evento de busca com resultado é estável', () => {
