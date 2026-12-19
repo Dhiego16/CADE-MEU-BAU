@@ -230,6 +230,7 @@ export function nomeVersaoInstalada(
     202612186: '1.2.5',
     202612187: '1.2.6',
     202612188: '1.2.7',
+    202612189: '1.2.8',
   };
   return conhecidas[instalada] ?? null;
 }
