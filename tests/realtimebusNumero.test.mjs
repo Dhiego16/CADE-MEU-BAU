@@ -13,6 +13,7 @@ const FROTA_RMTC = {
       Longitude: -49.08,
       Destino: { DestinoCurto: 'FLAMBOYANT' },
       Situacao: 'NoHorario',
+      Acessivel: 1,
       Linha: { LinhaNumero: '983' },
     },
     {
@@ -70,6 +71,7 @@ test('numero rodando: retorna só aquele ônibus', async () => {
       lng: -49.08,
       destino: 'FLAMBOYANT',
       status: 'NoHorario',
+      acessivel: true,
       linha: '983',
       mensagem: 'Ônibus 50101, linha 983, sentido FLAMBOYANT.',
     });
