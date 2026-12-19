@@ -278,7 +278,9 @@
     #pwaSteps {
       position: fixed; left: 50%; bottom: calc(18px + var(--safe-bottom)); transform: translateX(-50%); z-index: 201;
       width: min(92vw, 430px); border-radius: 26px; padding: 20px;
+      max-height: calc(100dvh - 36px); overflow-y: auto;
     }
+    #pwaStepsDownload.hidden { display: none; }
     #pwaSteps.hidden { display: none; }
     #pwaSteps h3 { font-size: 14px; margin: 0 0 14px; }
     #pwaSteps .btn { width: 100%; margin-top: 4px; }
@@ -609,8 +611,10 @@
         <p>É o app oficial para Android (cerca de 7,6 MB), com tudo do site e os alertas de ônibus chegando mesmo com o app fechado e a tela bloqueada. No Android, este é o caminho oficial: quem instalou pelo navegador pode baixar o app e apagar o ícone antigo depois.</p>
         <ol>
           <li>Toque no botão abaixo e baixe o arquivo <b>cade-meu-bau.apk</b>.</li>
-          <li>Abra o arquivo baixado. Como o app ainda não está na loja, o Android vai pedir para <b>permitir a instalação de fonte desconhecida</b> (ou “instalar apps desconhecidos”) para o navegador ou gerenciador de arquivos. Permita só para concluir a instalação.</li>
+          <li>Abra o arquivo baixado: toque na notificação do download ou abra o arquivo na pasta Downloads.</li>
+          <li>Se aparecer um aviso do <b>Play Protect</b> ou de <b>fonte desconhecida</b>, é normal: o app é baixado direto do site oficial, e não da loja. Toque em <b>“Mais detalhes”</b> e depois em <b>“Instalar mesmo assim”</b>. Se o Android pedir para <b>permitir a instalação de fonte desconhecida</b> (ou “instalar apps desconhecidos”) para o navegador ou gerenciador de arquivos, permita só para concluir a instalação.</li>
           <li>Confirme em “Instalar”, abra o Cadê Meu Baú e aceite as notificações para receber os alertas.</li>
+          <li>Quem usava pelo navegador pode apagar o ícone antigo depois de abrir o app novo e conferir que está tudo certo.</li>
         </ol>
         <a class="btn btn-y" href="https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android/cade-meu-bau.apk" rel="noopener"><img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Baixar o app para Android</a>
         <p class="apk-nota">O conteúdo do app se atualiza sozinho, sem baixar nada. Quando sair uma versão nova do aplicativo, ele avisa dentro do app, baixa ali mesmo mostrando o progresso e a atualização instala por cima, sem desinstalar e sem perder favoritos e alertas. Quem adiou o aviso confere depois em Minha conta, no botão Verificar atualização.</p>
@@ -649,8 +653,9 @@
 
   <!-- Como instalar (iPhone / sem prompt nativo) -->
   <div id="pwaSteps" class="glass hidden" role="dialog" aria-label="Como instalar o app">
-    <h3>Como instalar</h3>
+    <h3 id="pwaStepsTitle">Como instalar</h3>
     <div id="pwaStepsList"></div>
+    <button class="btn btn-y hidden" id="pwaStepsDownload" type="button">Baixar o app agora</button>
     <button class="btn btn-y" id="pwaStepsOk" type="button">Entendi!</button>
   </div>
 
@@ -770,6 +775,14 @@
         });
         var trust = document.querySelectorAll('.trust span');
         if (trust[2]) trust[2].textContent = 'App oficial para Android';
+        ['heroCta', 'ctaBtn'].forEach(function (id) {
+          var a = document.getElementById(id);
+          if (!a) return;
+          a.addEventListener('click', function (e) {
+            e.preventDefault();
+            showSteps();
+          });
+        });
       }
 
       window.addEventListener('beforeinstallprompt', function (e) {
@@ -798,25 +811,28 @@
           { t: 'Role para baixo', d: 'Procure "Adicionar à Tela de Início"' },
           { t: 'Toque em "Adicionar"', d: 'O app aparecerá na sua tela inicial!' },
         ] : [
-          { t: 'Toque em "Baixar o app"', d: 'Baixa o aplicativo oficial do Cadê Meu Baú para Android' },
-          { t: 'Abra o arquivo baixado', d: 'O Android pode pedir para permitir a instalação de fonte desconhecida; permita só para concluir' },
-          { t: 'Confirme em "Instalar"', d: 'Pronto! Os alertas chegam mesmo com o app fechado!' },
+          { t: 'Toque em "Baixar o app agora"', d: 'Baixa o aplicativo oficial do Cadê Meu Baú para Android, direto do site oficial' },
+          { t: 'Abra o arquivo baixado', d: 'Toque na notificação do download ou abra o arquivo cade-meu-bau.apk na pasta Downloads' },
+          { t: 'O aviso do Android é normal', d: 'Se aparecer aviso do Play Protect ou de fonte desconhecida, é porque o app é baixado direto do site oficial, e não da loja. Toque em "Mais detalhes" e depois em "Instalar mesmo assim"; se pedir, permita instalar desta fonte só para concluir' },
+          { t: 'Instale e abra o app', d: 'Confirme em "Instalar", abra o Cadê Meu Baú e aceite as notificações para receber os alertas' },
+          { t: 'Apague o ícone antigo', d: 'Quem usava pelo navegador pode apagar o ícone antigo depois de abrir o app novo e conferir que está tudo certo' },
         ];
         var html = '';
         steps.forEach(function (s, i) {
           html += '<div class="pwa-step"><span class="pwa-step-num">' + (i + 1) + '</span><div><b>' + s.t + '</b><span>' + s.d + '</span></div></div>';
         });
         stepsList.innerHTML = html;
+        document.getElementById('pwaStepsTitle').textContent = isAndroid ? 'Baixar o app oficial' : 'Como instalar';
+        document.getElementById('pwaStepsDownload').classList.toggle('hidden', !isAndroid);
+        document.getElementById('pwaStepsOk').textContent = isAndroid ? 'Depois' : 'Entendi!';
         banner.classList.add('hidden');
         stepsPanel.classList.remove('hidden');
       }
 
       document.getElementById('pwaInstallBtn').addEventListener('click', function () {
         if (isAndroid) {
-          sendInstallEvent('apk_download_click');
-          snooze();
-          banner.classList.add('hidden');
-          window.location.href = APK_URL;
+          // Tutorialzinho antes de baixar: ninguem trava no Play Protect.
+          showSteps();
           return;
         }
         if (!deferred) { showSteps(); return; }
@@ -835,6 +851,13 @@
       document.getElementById('pwaDismissBtn').addEventListener('click', function () {
         banner.classList.add('hidden');
         snooze();
+      });
+      document.getElementById('pwaStepsDownload').addEventListener('click', function () {
+        sendInstallEvent('apk_download_click');
+        snooze();
+        stepsPanel.classList.add('hidden');
+        banner.classList.add('hidden');
+        window.location.href = APK_URL;
       });
       document.getElementById('pwaStepsOk').addEventListener('click', function () {
         stepsPanel.classList.add('hidden');
