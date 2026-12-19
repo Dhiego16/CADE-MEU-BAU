@@ -168,9 +168,10 @@
     .trust { display: flex; gap: 18px 26px; flex-wrap: wrap; margin-top: 30px; color: var(--muted); font-size: 14px; font-weight: 400; }
     .trust span::before { content: '✓'; color: var(--y); font-weight: 700; margin-right: 8px; }
     .voltar-row { padding: calc(96px + var(--safe-top)) 20px 0; text-align: center; }
+    .voltar-row[hidden] { display: none; }
     .voltar-row .btn { gap: 8px; }
     .voltar-row svg { width: 18px; height: 18px; }
-    .hero { padding-top: 36px; }
+    body.com-voltar .hero { padding-top: 36px; }
 
     /* Celulares com capturas reais do app */
     .phones { position: relative; height: 560px; display: flex; justify-content: center; }
@@ -310,7 +311,8 @@
 
     /* ───────── Responsivo ───────── */
     @media (max-width: 980px) {
-      .hero { grid-template-columns: 1fr; padding-top: 28px; text-align: center; }
+      .hero { grid-template-columns: 1fr; padding-top: calc(110px + var(--safe-top)); text-align: center; }
+      body.com-voltar .hero { padding-top: 28px; }
       .voltar-row { padding-top: calc(92px + var(--safe-top)); }
       .hero p.lead { margin-inline: auto; }
       .cta-row, .trust { justify-content: center; }
@@ -380,9 +382,28 @@
   </div>
 
   <main id="conteudo">
-    <div class="voltar-row">
+    <div class="voltar-row" id="voltarRow" hidden>
       <a class="btn btn-g btn-sm" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg> Voltar para os horários</a>
     </div>
+    <script>
+      // Botao de voltar so para quem veio do aplicativo: o link "Sobre o app"
+      // dentro do app chega com ?doapp=1; como reserva (app em cache antigo),
+      // vale tambem vir de outra pagina do proprio site. Quem entra direto
+      // pelo link de divulgacao nao ve o botao.
+      (function () {
+        var doApp = /[?&]doapp=1(?:&|$)/.test(location.search);
+        if (!doApp && document.referrer) {
+          try {
+            var ref = new URL(document.referrer);
+            doApp = ref.origin === location.origin && ref.pathname !== '/sobre';
+          } catch (e) {}
+        }
+        if (doApp) {
+          document.getElementById('voltarRow').hidden = false;
+          document.body.classList.add('com-voltar');
+        }
+      })();
+    </script>
     <!-- HERO -->
     <header class="hero">
       <div>
