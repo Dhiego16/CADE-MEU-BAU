@@ -837,12 +837,12 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
               ))}
               {filtrarDescida(favoritosDescida).length === 0 && filtrarDescida(paradasDescida).length === 0 && (
                 <p className="text-[10px] font-bold py-2" style={{ color: 'rgba(255,255,255,0.5)' }}>
-                  Nenhum ponto conhecido desta linha na base. Favorite o ponto de descida na busca para ele aparecer aqui.
+                  Nenhum ponto desta linha aqui. Favorite o ponto de descida na busca.
                 </p>
               )}
             </div>
             <p className="text-[8px] font-bold leading-relaxed" style={{ color: 'rgba(255,255,255,0.45)' }}>
-              O aviso funciona com o app aberto e a tela ligada. A lista mostra os pontos conhecidos da linha na base do app, que pode não ter todas as paradas.
+              Mantenha o app aberto e a tela ligada.
             </p>
           </div>
         )}
