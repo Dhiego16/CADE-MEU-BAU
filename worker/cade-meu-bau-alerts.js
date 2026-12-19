@@ -778,10 +778,10 @@ export function montarMensagemFcm(token, title, body, data = {}) {
           // Ícone pequeno monocromático do ônibus (drawable da casca,
           // gerado em scripts/android_preparar.py) tingido de amarelo;
           // sem isto o Android mostra um círculo genérico. A imagem é
-          // a logo, exibida ao expandir a notificação.
+          // a logo oficial em 512px, exibida ao expandir a notificação.
           icon: 'ic_stat_onibus',
           color: '#FACC15',
-          image: 'https://cademeubau.com.br/icons/icon-192x192.png',
+          image: 'https://cademeubau.com.br/icons/icon-512x512.png',
         },
       },
     },
