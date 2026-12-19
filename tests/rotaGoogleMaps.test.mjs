@@ -30,3 +30,13 @@ test('/sobre e tour falam do planejador via Google Maps', () => {
 test('Modo Viagem continua usando o planejador por baixo', () => {
   assert.match(read('components/TripModeOverlay.tsx'), /from '..\/utils\/planejador'/);
 });
+
+test('botão abre o Maps no gesto do toque, sem esperar o GPS (iPhone/PWA)', () => {
+  const tab = read('components/tabs/RouteTab.tsx');
+  // GPS pré-buscado ao abrir a aba e janela aberta de forma síncrona:
+  // window.open depois de await é bloqueado pelo Safari no iPhone.
+  assert.match(tab, /useEffect\(\(\) => \{[\s\S]*?pegarGps\(\)/);
+  assert.match(tab, /window\.open\('about:blank', '_blank'\)/);
+  assert.doesNotMatch(tab, /await pegarGps/);
+  assert.match(tab, /Localização negada\. Permita a localização ou digite o endereço\./);
+});
