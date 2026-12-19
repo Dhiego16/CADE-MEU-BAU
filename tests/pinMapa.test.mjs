@@ -23,6 +23,16 @@ test('pin do ônibus é inteiro na cor da situação', () => {
   assert.match(pinOnibusHtml(undefined), /fill="#2563eb"/);
 });
 
+test('pins modernos: gradiente, miolo branco e ônibus com volume', () => {
+  const ponto = pinPontoHtml();
+  assert.match(ponto, /linearGradient/);
+  assert.match(ponto, /dominant-baseline="central"/);
+  const onibus = pinOnibusHtml('#22c55e');
+  assert.match(onibus, /onibusCorpo-22c55e/);
+  assert.match(onibus, /onibusVidro/);
+  assert.match(onibus, /ellipse/); // sombra/brilho
+});
+
 test('mapa de pontos e mini-mapa usam os pins novos, sem anel', () => {
   for (const arquivo of ['components/tabs/MapTab.tsx', 'components/MiniMap.tsx']) {
     const fonte = read(arquivo);
