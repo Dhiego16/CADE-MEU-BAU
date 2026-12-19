@@ -43,6 +43,7 @@ import MapTab from './components/tabs/MapTab';
 import PopupHost from './components/PopupHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
+import { ehAppNativo } from './utils/permissaoNotificacao';
 import { verificarAtualizacaoApk } from './utils/apkUpdate';
 import { camposBuscaVazios } from './utils/limparBusca';
 import { decidirAtualizacaoNaVolta } from './utils/voltaAoApp';
@@ -869,12 +870,16 @@ const App: React.FC = () => {
           onCreateRecurring={async (stopId, lineNumber, minutes, days, walkMinutes) => {
             trackEvent('alert_create');
             const result = await recurringAlertsHook.createRecurringAlert(stopId, lineNumber, minutes, days, walkMinutes);
-            if (result.ok) {
-              await notifications.sendNotification(
-                walkMinutes > 0 ? 'Alerta "hora de sair" criado!' : 'Alerta todo dia criado!',
+            if (result.ok && ehAppNativo()) {
+              // A confirmação por notificação vem do Worker (FCM/Web
+              // Push) ao registrar. Com o app aberto o Android não
+              // mostra o push na bandeja, então dentro do APK o modal
+              // próprio confirma na tela, sem duplicar no PWA.
+              await avisar(
                 walkMinutes > 0
-                  ? `Você será avisado quando o baú ${lineNumber.toUpperCase()} estiver a ~${walkMinutes} min do ponto ${stopId} — a hora de sair de casa.`
-                  : `Você será avisado quando o baú ${lineNumber.toUpperCase()} estiver a ${minutes} min do ponto ${stopId} — nos dias escolhidos.`
+                  ? `Linha ${lineNumber.toUpperCase()} no ponto ${stopId}: avisamos quando o baú estiver a ~${walkMinutes} min — a hora de sair de casa, nos dias escolhidos.`
+                  : `Linha ${lineNumber.toUpperCase()} no ponto ${stopId}: avisamos quando o baú estiver a ${minutes} min, nos dias escolhidos.`,
+                walkMinutes > 0 ? 'Alerta "hora de sair" criado!' : 'Alerta todo dia criado!'
               );
             }
             return result;

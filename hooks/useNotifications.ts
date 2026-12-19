@@ -167,19 +167,32 @@ export function useNotifications() {
     updateActiveAlerts(prev => ({ ...prev, [lineKey]: minutes }));
     setShowAlertModal(null);
 
-    // Confirmação imediata
-    await sendNotification(
-      '🚍 Alerta configurado!',
-      `Você será avisado quando o baú estiver a ${minutes} min — mesmo com o app fechado.`
-    );
-
-    // Alerta em background via Worker
+    // Alerta em background via Worker. Ao registrar, o Worker manda a
+    // confirmação na hora pelo canal do aparelho (FCM no APK, Web Push
+    // no PWA) — por isso nada de confirmação local duplicada aqui.
     const [sId, lineNumber] = lineKey.split('::');
     const result = await registerAlert(sId, lineNumber, minutes);
     if (result.ok && result.key) {
       const workerKeys = JSON.parse(localStorage.getItem('cade_meu_bau_worker_alert_keys') || '{}');
       workerKeys[lineKey] = result.key;
       localStorage.setItem('cade_meu_bau_worker_alert_keys', JSON.stringify(workerKeys));
+    }
+
+    if (ehAppNativo()) {
+      // Com o app aberto, o Android não mostra o push na bandeja: o
+      // modal próprio confirma na tela, e a notificação do Worker
+      // fica registrada para quando fechar o app.
+      await avisar(
+        `Linha ${lineNumber} no ponto ${sId}: avisamos quando o baú estiver a ${minutes} min — mesmo com o app fechado.`,
+        'Alerta configurado!'
+      );
+    } else if (!result.ok) {
+      // Sem registro no Worker, o alerta local ainda vale com o app
+      // aberto: confirma pela notificação do navegador.
+      await sendNotification(
+        'Alerta configurado!',
+        `Linha ${lineNumber} no ponto ${sId}: você será avisado quando o baú estiver a ${minutes} min.`
+      );
     }
   }, [requestNotifPermission, updateActiveAlerts, sendNotification]);
 
@@ -203,7 +216,7 @@ export function useNotifications() {
         const msg = isNow
           ? `O baú ${line.number} está chegando AGORA no ponto ${line.stopSource}!`
           : `O baú ${line.number} chega em ${mins} min no ponto ${line.stopSource}!`;
-        await sendNotification('🚍 Baú chegando!', msg);
+        await sendNotification('Baú chegando!', msg);
         haptic([100, 50, 100]);
         removeAlert(key);
       }

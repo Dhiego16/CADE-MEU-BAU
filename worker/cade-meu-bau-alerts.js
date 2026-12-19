@@ -665,6 +665,51 @@ async function checkRecurringAlerts(env, names) {
   }));
 }
 
+// Confirmação imediata ao criar alerta: cai na hora pelo mesmo canal do
+// alerta (FCM no APK, Web Push no PWA), para a pessoa saber que marcou
+// e que a notificação está liberada. Sem emoji, padrão do app.
+// (Exportadas para teste.)
+export function mensagemConfirmacaoAlerta(alerta) {
+  const { lineNumber, stopId, thresholdMinutes } = alerta;
+  return {
+    title: 'Alerta configurado!',
+    body: `Linha ${lineNumber} no ponto ${stopId}: avisamos quando o baú estiver a ${thresholdMinutes} min — mesmo com o app fechado.`,
+  };
+}
+
+const NOMES_DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+export function mensagemConfirmacaoRecorrente(alerta) {
+  const { lineNumber, stopId, thresholdMinutes, days } = alerta;
+  const walk = Number(alerta?.walkMinutes) || 0;
+  const quando = Array.isArray(days) && days.length >= 7
+    ? 'todos os dias'
+    : `toda ${(days ?? []).map(d => NOMES_DIAS[d]).filter(Boolean).join(', ')}`;
+  if (walk > 0) {
+    return {
+      title: 'Alerta "hora de sair" criado!',
+      body: `Linha ${lineNumber} no ponto ${stopId}, ${quando}: avisamos quando o baú estiver a ~${walk} min — a hora de sair de casa.`,
+    };
+  }
+  return {
+    title: 'Alerta todo dia criado!',
+    body: `Linha ${lineNumber} no ponto ${stopId}, ${quando}: avisamos quando o baú estiver a ${thresholdMinutes} min.`,
+  };
+}
+
+// Manda a confirmação sem derrubar a criação do alerta se o push falhar.
+async function enviarConfirmacao(env, subscription, mensagem, alerta) {
+  try {
+    const status = await sendPush(env, subscription, mensagem.title, mensagem.body, {
+      url: `/?ponto=${alerta.stopId}&linha=${alerta.lineNumber}`,
+    });
+    return status >= 200 && status < 300;
+  } catch (err) {
+    console.error('Falha enviando confirmação do alerta:', err.message);
+    return false;
+  }
+}
+
 async function sendPush(env, subscription, title, body, data = {}) {
   // APK Android: token FCM em vez de inscrição Web Push.
   if (subscription?.fcmToken) {
@@ -971,7 +1016,12 @@ export default {
         await env.ALERTS_KV.put(key, JSON.stringify({
           subscription, stopId, lineNumber, thresholdMinutes,
         }), { expirationTtl: ALERT_TTL_SECONDS });
-        return json({ ok: true, key });
+        const confirmacaoEnviada = await enviarConfirmacao(
+          env, subscription,
+          mensagemConfirmacaoAlerta({ stopId, lineNumber, thresholdMinutes }),
+          { stopId, lineNumber },
+        );
+        return json({ ok: true, key, confirmacaoEnviada });
       } catch (err) {
         return json({ erro: err.message }, 500);
       }
@@ -1028,7 +1078,12 @@ export default {
           subscription, stopId, lineNumber, thresholdMinutes, days, lastFiredDay: null,
           ...(walkMinutes ? { walkMinutes } : {}),
         }));
-        return json({ ok: true, key });
+        const confirmacaoEnviada = await enviarConfirmacao(
+          env, subscription,
+          mensagemConfirmacaoRecorrente({ stopId, lineNumber, thresholdMinutes, days, walkMinutes }),
+          { stopId, lineNumber },
+        );
+        return json({ ok: true, key, confirmacaoEnviada });
       } catch (err) {
         return json({ erro: err.message }, 500);
       }
