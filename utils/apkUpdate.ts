@@ -108,6 +108,40 @@ export function deveAvisarApk(input: {
   return true;
 }
 
+/** Evento que abre a telinha de download dentro do app (AtualizacaoApkHost). */
+export const ATUALIZACAO_APK_EVENT = 'cade-atualizacao-apk';
+
+export interface ProgressoDownloadApk {
+  percentual: number;
+  baixados: number;
+  total: number;
+}
+
+export interface PluginAtualizacaoApk {
+  baixar: (opcoes: { url: string }) => Promise<{ baixado: boolean }>;
+  instalar: () => Promise<{ instalando?: boolean; precisaPermissao?: boolean }>;
+  info: () => Promise<{ versionCode: number; versionName: string }>;
+  addListener: (
+    evento: 'progresso',
+    ouvinte: (progresso: ProgressoDownloadApk) => void,
+  ) => Promise<{ remove: () => Promise<void> }>;
+}
+
+/**
+ * Plugin nativo de download/instalação (casca 1.2.2+). Casca antiga não
+ * tem o plugin: retorna null e o aviso cai no download pelo navegador,
+ * como era antes — a partir da casca nova, baixa dentro do app.
+ */
+export function pluginAtualizacaoApk(
+  win: Window = window,
+): PluginAtualizacaoApk | null {
+  const cap = (win as unknown as {
+    Capacitor?: { Plugins?: Record<string, unknown> };
+  }).Capacitor;
+  const plugin = cap?.Plugins?.AtualizacaoApk as PluginAtualizacaoApk | undefined;
+  return plugin && typeof plugin.baixar === 'function' ? plugin : null;
+}
+
 function abrirDownload(url: string): void {
   // Link externo: a casca abre no navegador do aparelho, que baixa o APK
   // e oferece instalar por cima (mesma assinatura, sem desinstalar).
@@ -118,6 +152,46 @@ function abrirDownload(url: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
+}
+
+/**
+ * Começa o download da casca nova: dentro do app com progresso (plugin
+ * nativo) ou, em casca antiga sem o plugin, pelo navegador como antes.
+ */
+export function iniciarDownloadAtualizacao(publicado: ApkPublicado): void {
+  if (pluginAtualizacaoApk()) {
+    window.dispatchEvent(
+      new CustomEvent(ATUALIZACAO_APK_EVENT, { detail: { publicado } }),
+    );
+  } else {
+    abrirDownload(publicado.url);
+  }
+}
+
+/** Consulta manual (botão em Minha conta): instalada x publicada. */
+export async function consultarAtualizacaoApk(): Promise<{
+  instalada: number | null;
+  publicado: ApkPublicado | null;
+}> {
+  const instalada = versaoInstaladaApk(navigator.userAgent, ehAppNativo());
+  const res = await fetch('/apk.json', { cache: 'no-store' });
+  if (!res.ok) throw new Error('apk.json indisponível');
+  return { instalada, publicado: parseApkPublicado(await res.json()) };
+}
+
+/** Nome conhecido da casca instalada, para mostrar em Minha conta. */
+export function nomeVersaoInstalada(
+  instalada: number | null,
+  publicado: ApkPublicado | null,
+): string | null {
+  if (instalada === null) return null;
+  if (publicado && publicado.versionCode === instalada) return publicado.versionName;
+  const conhecidas: Record<number, string> = {
+    202612181: '1.2.0',
+    202612182: '1.2.1',
+    202612183: '1.2.2',
+  };
+  return conhecidas[instalada] ?? null;
 }
 
 /**
@@ -149,7 +223,7 @@ export async function verificarAtualizacaoApk(): Promise<void> {
     });
 
     if (baixar) {
-      abrirDownload(publicado.url);
+      iniciarDownloadAtualizacao(publicado);
     } else {
       localStorage.setItem(
         APK_ADIADO_KEY,
