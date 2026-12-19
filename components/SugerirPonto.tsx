@@ -140,7 +140,7 @@ const SugerirPonto: React.FC<{
         className={`w-full ${theme.card} border border-dashed rounded-2xl px-4 py-4 flex items-center gap-3 active:scale-95 transition-all hover:border-yellow-400/50`}
       >
         <div className="w-10 h-10 rounded-xl bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center shrink-0">
-          <img src="/ponto.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
+          <img src="/ponto.svg" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
         </div>
         <div className="flex-1 text-left">
           <p className="font-black text-[11px] text-yellow-400 uppercase tracking-widest">
