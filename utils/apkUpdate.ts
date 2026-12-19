@@ -121,7 +121,26 @@ export interface ProgressoDownloadApk {
   total: number;
 }
 
+export interface ApkGuardado {
+  versionCode: number | null;
+  versionName?: string;
+}
+
+/**
+ * O APK já baixado e guardado no aparelho serve para instalar sem
+ * baixar de novo só se for exatamente a versão anunciada. Versão
+ * diferente ou arquivo ilegível (incompleto/corrompido, versionCode
+ * null) baixa de novo.
+ */
+export function apkGuardadoServe(
+  guardado: ApkGuardado | null,
+  publicado: ApkPublicado,
+): boolean {
+  return guardado?.versionCode === publicado.versionCode;
+}
+
 export interface PluginAtualizacaoApk {
+  baixado?: () => Promise<ApkGuardado>;
   baixar: (opcoes: { url: string }) => Promise<{ baixado: boolean }>;
   instalar: () => Promise<{ instalando?: boolean; precisaPermissao?: boolean }>;
   info: () => Promise<{ versionCode: number; versionName: string }>;
@@ -209,6 +228,7 @@ export function nomeVersaoInstalada(
     202612184: '1.2.3',
     202612185: '1.2.4',
     202612186: '1.2.5',
+    202612187: '1.2.6',
   };
   return conhecidas[instalada] ?? null;
 }
