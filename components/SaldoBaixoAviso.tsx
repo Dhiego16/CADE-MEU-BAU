@@ -38,9 +38,6 @@ const SaldoBaixoAviso: React.FC<SaldoBaixoAvisoProps> = ({ favoritoSaldo, theme 
             ? `Seu cartão está com ${favoritoSaldo.saldo_formatado}, abaixo da tarifa inteira (R$ ${TARIFA_INTEIRA.toFixed(2).replace('.', ',')}). Recarregue antes de embarcar.`
             : 'Seu cartão está sem viagens disponíveis. Recarregue antes de embarcar.'}
         </p>
-        <p className={`text-[8px] font-bold mt-1 ${theme.subtext} opacity-50 uppercase tracking-widest`}>
-          Baseado no seu cartão SitPass favorito
-        </p>
       </div>
     </div>
   );
