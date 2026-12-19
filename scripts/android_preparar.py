@@ -16,7 +16,10 @@ Roda no CI depois de `npx cap add android` + `npx cap sync android`:
    do repo (se existir) para android/app/ e garante o plugin do Google
    Services nos build.gradle; cria o canal de notificação "alertas" no
    MainActivity e declara ícone/cor padrão das notificações FCM.
-6. Assinatura de lançamento: se as variáveis ANDROID_KEYSTORE_PATH,
+6. Plugin nativo AtualizacaoApk: baixa a casca nova dentro do app (com
+   progresso) e abre o instalador do Android, sem navegador; declara a
+   permissão de instalar pacotes e o FileProvider do arquivo baixado.
+7. Assinatura de lançamento: se as variáveis ANDROID_KEYSTORE_PATH,
    ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD
    estiverem no ambiente (secrets do GitHub Actions), injeta o
    signingConfig release no build.gradle. A keystore nunca vai no repo.
@@ -41,8 +44,8 @@ BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612183
-VERSAO_NOME = "1.2.2"
+VERSAO_CODIGO = 202612184
+VERSAO_NOME = "1.2.3"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -57,6 +60,7 @@ PERMISSOES = [
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.ACCESS_COARSE_LOCATION",
     "android.permission.POST_NOTIFICATIONS",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
 ]
 
 
@@ -261,6 +265,233 @@ def preparar_fcm() -> list[str]:
     return feitos
 
 
+PLUGIN_ATUALIZACAO_JAVA = '''package __PACOTE__;
+
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+
+import androidx.core.content.FileProvider;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/**
+ * Atualizacao da casca dentro do proprio app: baixa o APK oficial com
+ * progresso e abre o instalador do Android, sem passar pelo navegador.
+ * O site (utils/apkUpdate.ts) chama via ponte do Capacitor.
+ */
+@CapacitorPlugin(name = "AtualizacaoApk")
+public class AtualizacaoApkPlugin extends Plugin {
+
+    private File arquivoApk() {
+        File pasta = new File(getContext().getCacheDir(), "atualizacao");
+        if (!pasta.exists()) pasta.mkdirs();
+        return new File(pasta, "cade-meu-bau.apk");
+    }
+
+    @PluginMethod
+    public void info(PluginCall call) {
+        try {
+            PackageInfo pacote = getContext().getPackageManager()
+                .getPackageInfo(getContext().getPackageName(), 0);
+            JSObject resultado = new JSObject();
+            resultado.put("versionName", pacote.versionName);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                resultado.put("versionCode", pacote.getLongVersionCode());
+            } else {
+                resultado.put("versionCode", pacote.versionCode);
+            }
+            call.resolve(resultado);
+        } catch (Exception e) {
+            call.reject("Nao foi possivel ler a versao instalada.");
+        }
+    }
+
+    @PluginMethod
+    public void baixar(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith(
+                "https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android/")) {
+            call.reject("Endereco de download nao permitido.");
+            return;
+        }
+        new Thread(() -> {
+            HttpURLConnection conexao = null;
+            try {
+                conexao = (HttpURLConnection) new URL(url).openConnection();
+                conexao.setInstanceFollowRedirects(true);
+                conexao.setConnectTimeout(20000);
+                conexao.setReadTimeout(60000);
+                conexao.setRequestProperty("User-Agent", "CadeMeuBauAPK");
+                conexao.connect();
+                if (conexao.getResponseCode() != HttpURLConnection.HTTP_OK) {
+                    call.reject("Download falhou (HTTP " + conexao.getResponseCode() + ").");
+                    return;
+                }
+                long total = conexao.getContentLengthLong();
+                File destino = arquivoApk();
+                File temporario = new File(destino.getParentFile(), "cade-meu-bau.apk.parcial");
+                long baixados = 0;
+                int ultimoPercentual = -1;
+                try (InputStream entrada = conexao.getInputStream();
+                     FileOutputStream saida = new FileOutputStream(temporario)) {
+                    byte[] bloco = new byte[64 * 1024];
+                    int lidos;
+                    while ((lidos = entrada.read(bloco)) != -1) {
+                        saida.write(bloco, 0, lidos);
+                        baixados += lidos;
+                        int percentual = total > 0
+                            ? (int) Math.min(100, baixados * 100 / total) : 0;
+                        if (percentual != ultimoPercentual) {
+                            ultimoPercentual = percentual;
+                            JSObject progresso = new JSObject();
+                            progresso.put("percentual", percentual);
+                            progresso.put("baixados", baixados);
+                            progresso.put("total", total);
+                            notifyListeners("progresso", progresso);
+                        }
+                    }
+                }
+                if (destino.exists()) destino.delete();
+                if (!temporario.renameTo(destino)) {
+                    call.reject("Nao foi possivel guardar o arquivo baixado.");
+                    return;
+                }
+                JSObject resultado = new JSObject();
+                resultado.put("baixado", true);
+                call.resolve(resultado);
+            } catch (Exception e) {
+                call.reject("Download falhou. Confira a internet e tente de novo.");
+            } finally {
+                if (conexao != null) conexao.disconnect();
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void instalar(PluginCall call) {
+        File apk = arquivoApk();
+        if (!apk.exists()) {
+            call.reject("Arquivo de atualizacao nao encontrado. Baixe de novo.");
+            return;
+        }
+        // Android 8+: instalar fora da loja exige permissao por app.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !getContext().getPackageManager().canRequestPackageInstalls()) {
+            Intent permissao = new Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + getContext().getPackageName()));
+            permissao.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(permissao);
+            JSObject resultado = new JSObject();
+            resultado.put("precisaPermissao", true);
+            call.resolve(resultado);
+            return;
+        }
+        Uri uri = FileProvider.getUriForFile(
+            getContext(), getContext().getPackageName() + ".fileprovider", apk);
+        Intent instalar = new Intent(Intent.ACTION_VIEW);
+        instalar.setDataAndType(uri, "application/vnd.android.package-archive");
+        instalar.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+            | Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(instalar);
+        JSObject resultado = new JSObject();
+        resultado.put("instalando", true);
+        call.resolve(resultado);
+    }
+}
+'''
+
+
+def preparar_atualizacao() -> list[str]:
+    """Plugin de download/instalação da casca nova dentro do app."""
+    feitos = []
+    java_raiz = ROOT / "android" / "app" / "src" / "main" / "java"
+    main_activities = list(java_raiz.rglob("MainActivity.java"))
+    if not main_activities:
+        return feitos
+    main_activity = main_activities[0]
+    pacote = ".".join(main_activity.parent.relative_to(java_raiz).parts)
+    destino = main_activity.parent / "AtualizacaoApkPlugin.java"
+    destino.write_text(
+        PLUGIN_ATUALIZACAO_JAVA.replace("__PACOTE__", pacote), encoding="utf-8"
+    )
+    feitos.append("plugin AtualizacaoApk")
+
+    texto = main_activity.read_text(encoding="utf-8")
+    if "AtualizacaoApkPlugin" not in texto:
+        if "super.onCreate(savedInstanceState);" in texto:
+            texto = texto.replace(
+                "super.onCreate(savedInstanceState);",
+                "registerPlugin(AtualizacaoApkPlugin.class);\n"
+                "        super.onCreate(savedInstanceState);",
+                1,
+            )
+        else:
+            texto = texto.replace(
+                "public class MainActivity extends BridgeActivity {}",
+                "public class MainActivity extends BridgeActivity {\n"
+                "    @Override\n"
+                "    public void onCreate(android.os.Bundle savedInstanceState) {\n"
+                "        registerPlugin(AtualizacaoApkPlugin.class);\n"
+                "        super.onCreate(savedInstanceState);\n"
+                "    }\n"
+                "}",
+                1,
+            )
+        main_activity.write_text(texto, encoding="utf-8")
+        feitos.append("plugin registrado no MainActivity")
+
+    # FileProvider para entregar o APK baixado ao instalador
+    xml = RES / "xml"
+    xml.mkdir(parents=True, exist_ok=True)
+    file_paths = xml / "file_paths.xml"
+    entrada = '<cache-path name="atualizacao" path="atualizacao/" />'
+    if file_paths.exists():
+        conteudo = file_paths.read_text(encoding="utf-8")
+        if "cache-path" not in conteudo:
+            conteudo = conteudo.replace("</paths>", f"    {entrada}\n</paths>")
+            file_paths.write_text(conteudo, encoding="utf-8")
+            feitos.append("cache-path no file_paths")
+    else:
+        file_paths.write_text(
+            '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n'
+            f"    {entrada}\n</paths>\n",
+            encoding="utf-8",
+        )
+        feitos.append("file_paths criado")
+
+    manifest = MANIFEST.read_text(encoding="utf-8")
+    if ".fileprovider" not in manifest:
+        provider = (
+            '        <provider\n'
+            '            android:name="androidx.core.content.FileProvider"\n'
+            '            android:authorities="${applicationId}.fileprovider"\n'
+            '            android:exported="false"\n'
+            '            android:grantUriPermissions="true">\n'
+            '            <meta-data\n'
+            '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
+            '                android:resource="@xml/file_paths" />\n'
+            '        </provider>\n'
+        )
+        manifest = manifest.replace("</application>", provider + "    </application>")
+        MANIFEST.write_text(manifest, encoding="utf-8")
+        feitos.append("FileProvider no manifest")
+    return feitos
+
+
 def preparar_assinatura() -> bool:
     caminho = os.environ.get("ANDROID_KEYSTORE_PATH")
     if not caminho:
@@ -295,10 +526,12 @@ def main() -> int:
     adicionadas = declarar_permissoes()
     versao = ajustar_versao()
     fcm = preparar_fcm()
+    atualizacao = preparar_atualizacao()
     assinatura = preparar_assinatura()
     print(
         f"Ícones gerados (fundo {fundo}); permissões adicionadas: {adicionadas}; "
         f"versão {versao} ({VERSAO_CODIGO}); FCM: {fcm}; "
+        f"atualização no app: {atualizacao}; "
         f"assinatura release: {assinatura}"
     )
     return 0
