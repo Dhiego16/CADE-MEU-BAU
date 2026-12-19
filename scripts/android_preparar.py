@@ -40,8 +40,8 @@ BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612181
-VERSAO_NOME = "1.2.0"
+VERSAO_CODIGO = 202612182
+VERSAO_NOME = "1.2.1"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -84,6 +84,60 @@ def gerar_icones() -> str:
         texto = re.sub(r"#[0-9A-Fa-f]{6,8}", fundo, texto, count=1)
         valores.write_text(texto, encoding="utf-8")
     return fundo
+
+
+# Ícone pequeno da notificação: silhueta branca de frente de ônibus
+# sobre transparente (o Android tinge com a cor da notificação).
+# Ícone colorido aqui vira círculo genérico na barra de status.
+DENSIDADES_NOTIFICACAO = {"mdpi": 24, "hdpi": 36, "xhdpi": 48,
+                          "xxhdpi": 72, "xxxhdpi": 96}
+
+
+def gerar_icone_notificacao() -> None:
+    escala = 4
+    for densidade, tamanho in DENSIDADES_NOTIFICACAO.items():
+        t = tamanho * escala
+        img = Image.new("RGBA", (t, t), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        branco = (255, 255, 255, 255)
+        transparente = (0, 0, 0, 0)
+        # Espelhos
+        d.rounded_rectangle([t * 0.04, t * 0.30, t * 0.16, t * 0.46],
+                            radius=t * 0.04, fill=branco)
+        d.rounded_rectangle([t * 0.84, t * 0.30, t * 0.96, t * 0.46],
+                            radius=t * 0.04, fill=branco)
+        # Carroceria
+        d.rounded_rectangle([t * 0.14, t * 0.10, t * 0.86, t * 0.82],
+                            radius=t * 0.14, fill=branco)
+        # Para-brisa (recorte)
+        d.rounded_rectangle([t * 0.24, t * 0.22, t * 0.76, t * 0.44],
+                            radius=t * 0.06, fill=transparente)
+        # Faixa da grade (recorte)
+        d.rounded_rectangle([t * 0.34, t * 0.56, t * 0.66, t * 0.64],
+                            radius=t * 0.03, fill=transparente)
+        # Faróis (recortes)
+        for x in (0.27, 0.73):
+            d.ellipse([t * (x - 0.055), t * 0.645, t * (x + 0.055), t * 0.755],
+                      fill=transparente)
+        # Rodas
+        d.rounded_rectangle([t * 0.20, t * 0.80, t * 0.34, t * 0.94],
+                            radius=t * 0.04, fill=branco)
+        d.rounded_rectangle([t * 0.66, t * 0.80, t * 0.80, t * 0.94],
+                            radius=t * 0.04, fill=branco)
+        pasta = RES / f"drawable-{densidade}"
+        pasta.mkdir(parents=True, exist_ok=True)
+        img.resize((tamanho, tamanho), Image.LANCZOS).save(
+            pasta / "ic_stat_onibus.png")
+    # Cor de tingimento (amarelo do app)
+    valores = RES / "values"
+    valores.mkdir(parents=True, exist_ok=True)
+    (valores / "cores_notificacao.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        "<resources>\n"
+        '    <color name="cor_notificacao">#FACC15</color>\n'
+        "</resources>\n",
+        encoding="utf-8",
+    )
 
 
 def declarar_permissoes() -> list[str]:
@@ -145,9 +199,9 @@ def preparar_fcm() -> list[str]:
     manifest = MANIFEST.read_text(encoding="utf-8")
     metas = {
         "com.google.firebase.messaging.default_notification_icon":
-            "@mipmap/ic_launcher",
+            "@drawable/ic_stat_onibus",
         "com.google.firebase.messaging.default_notification_color":
-            "@color/ic_launcher_background",
+            "@color/cor_notificacao",
         "com.google.firebase.messaging.default_notification_channel_id":
             "alertas",
     }
@@ -223,6 +277,7 @@ def main() -> int:
         print(f"AndroidManifest não encontrado: {MANIFEST}", file=sys.stderr)
         return 1
     fundo = gerar_icones()
+    gerar_icone_notificacao()
     adicionadas = declarar_permissoes()
     versao = ajustar_versao()
     fcm = preparar_fcm()

@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { BusLine, FavoriteItem } from '../types';
 import { haptic } from '../utils';
-import { registerAlert, unregisterAlert, pedirPermissaoNotificacao, permissaoNotificacaoAtual } from './usePushNotifications';
+import { registerAlert, unregisterAlert, consultarAlertasAtivos, pedirPermissaoNotificacao, permissaoNotificacaoAtual } from './usePushNotifications';
+import { limparAlertasLocais } from '../utils/alertasLocais';
 import { checkDelay } from '../utils/delayAlerts';
 import { avisar, confirmar } from '../utils/popup';
 import {
@@ -43,6 +44,41 @@ export function useNotifications() {
     });
   }, []);
 
+  // Alerta de uma vez que já disparou/expirou no Worker sai da lista
+  // local (e o selo do sino zera junto, pois conta esta lista).
+  // Confere ao abrir, ao voltar ao app e a cada minuto com o app aberto.
+  useEffect(() => {
+    let vivo = true;
+    const conferir = async () => {
+      const atuais = activeAlertsRef.current;
+      if (Object.keys(atuais).length === 0) return;
+      let criadosEm: Record<string, number> = {};
+      let chavesWorker: Record<string, string> = {};
+      try { criadosEm = JSON.parse(localStorage.getItem('cade_meu_bau_alerts_criados') || '{}'); } catch { /* segue sem carimbo */ }
+      try { chavesWorker = JSON.parse(localStorage.getItem('cade_meu_bau_worker_alert_keys') || '{}'); } catch { /* segue sem chave */ }
+      const chaves = Object.keys(atuais)
+        .map(chave => chavesWorker[chave])
+        .filter((chave): chave is string => Boolean(chave));
+      const ativas = await consultarAlertasAtivos(chaves);
+      if (!vivo) return;
+      const limpeza = limparAlertasLocais(atuais, criadosEm, chavesWorker, ativas, Date.now());
+      localStorage.setItem('cade_meu_bau_alerts_criados', JSON.stringify(limpeza.criadosEm));
+      if (limpeza.removidos.length === 0) return;
+      for (const chave of limpeza.removidos) delete chavesWorker[chave];
+      localStorage.setItem('cade_meu_bau_worker_alert_keys', JSON.stringify(chavesWorker));
+      updateActiveAlerts(() => limpeza.alertas);
+    };
+    void conferir();
+    const intervalo = window.setInterval(() => { void conferir(); }, 60_000);
+    const aoVoltar = () => { if (document.visibilityState === 'visible') void conferir(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => {
+      vivo = false;
+      window.clearInterval(intervalo);
+      document.removeEventListener('visibilitychange', aoVoltar);
+    };
+  }, [updateActiveAlerts]);
+
   const requestNotifPermission = useCallback(async (): Promise<boolean> => {
     // Canal certo: nativo dentro do APK, navegador fora dele.
     const granted = await pedirPermissaoNotificacao();
@@ -83,6 +119,12 @@ export function useNotifications() {
       return next;
     });
 
+    try {
+      const criadosEm = JSON.parse(localStorage.getItem('cade_meu_bau_alerts_criados') || '{}');
+      delete criadosEm[lineKey];
+      localStorage.setItem('cade_meu_bau_alerts_criados', JSON.stringify(criadosEm));
+    } catch { /* carimbo é só limpeza */ }
+
     // Remove também no Worker
     const workerKeys = JSON.parse(localStorage.getItem('cade_meu_bau_worker_alert_keys') || '{}');
     if (workerKeys[lineKey]) {
@@ -115,7 +157,13 @@ export function useNotifications() {
 
     haptic([40, 30, 60]);
 
-    // Alerta local (funciona com app aberto)
+    // Alerta local (funciona com app aberto), com carimbo de criação
+    // para expirar junto com a janela de 6h do Worker.
+    try {
+      const criadosEm = JSON.parse(localStorage.getItem('cade_meu_bau_alerts_criados') || '{}');
+      criadosEm[lineKey] = Date.now();
+      localStorage.setItem('cade_meu_bau_alerts_criados', JSON.stringify(criadosEm));
+    } catch { /* sem carimbo, a limpeza carimba na conferência */ }
     updateActiveAlerts(prev => ({ ...prev, [lineKey]: minutes }));
     setShowAlertModal(null);
 

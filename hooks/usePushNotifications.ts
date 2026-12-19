@@ -170,6 +170,26 @@ export async function registerAlert(
   }
 }
 
+// Quais alertas de uma vez ainda vivem no Worker. Alerta que disparou
+// (ou expirou) some de lá; a lista local usa isto para se limpar e o
+// selo do sino zerar. Sem resposta, devolve null e nada é removido.
+export async function consultarAlertasAtivos(keys: string[]): Promise<Set<string> | null> {
+  if (keys.length === 0) return new Set();
+  try {
+    const res = await fetch(`${WORKER_URL}/alerts/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keys }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data.ativas)) return null;
+    return new Set(data.ativas.filter((k: unknown) => typeof k === 'string'));
+  } catch {
+    return null;
+  }
+}
+
 export async function unregisterAlert(key: string): Promise<void> {
   try {
     await fetch(`${WORKER_URL}/alerts`, {

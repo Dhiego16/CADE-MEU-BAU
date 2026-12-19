@@ -727,7 +727,17 @@ export function montarMensagemFcm(token, title, body, data = {}) {
       android: {
         priority: 'high',
         ttl: '60s',
-        notification: { channel_id: 'alertas', default_sound: true },
+        notification: {
+          channel_id: 'alertas',
+          default_sound: true,
+          // Ícone pequeno monocromático do ônibus (drawable da casca,
+          // gerado em scripts/android_preparar.py) tingido de amarelo;
+          // sem isto o Android mostra um círculo genérico. A imagem é
+          // a logo, exibida ao expandir a notificação.
+          icon: 'ic_stat_onibus',
+          color: '#FACC15',
+          image: 'https://cademeubau.com.br/icons/icon-192x192.png',
+        },
       },
     },
   };
@@ -962,6 +972,26 @@ export default {
           subscription, stopId, lineNumber, thresholdMinutes,
         }), { expirationTtl: ALERT_TTL_SECONDS });
         return json({ ok: true, key });
+      } catch (err) {
+        return json({ erro: err.message }, 500);
+      }
+    }
+
+    // Quais alertas de uma vez ainda vivem no KV. O app consulta ao
+    // abrir para tirar da lista local o que já disparou/expirou aqui.
+    if (url.pathname === '/alerts/status' && request.method === 'POST') {
+      try {
+        if (!env.ALERTS_KV) return json({ erro: 'KV não configurado' }, 500);
+        const { keys } = await request.json();
+        if (!Array.isArray(keys) || keys.length > 50
+          || !keys.every(k => typeof k === 'string' && k.startsWith('alert:'))) {
+          return json({ erro: 'Dados incompletos' }, 400);
+        }
+        const ativas = [];
+        for (const key of keys) {
+          if (await env.ALERTS_KV.get(key)) ativas.push(key);
+        }
+        return json({ ok: true, ativas });
       } catch (err) {
         return json({ erro: err.message }, 500);
       }
