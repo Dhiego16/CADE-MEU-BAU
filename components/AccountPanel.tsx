@@ -1,8 +1,16 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ThemeTokens } from '../types';
 import { CloudSync } from '../hooks/useCloudSync';
 import { SitpassVault } from '../hooks/useSitpassVault';
 import { isOptedOut, setOptOut } from '../utils/analytics';
+import {
+  consultarAtualizacaoApk,
+  ehAppNativo,
+  iniciarDownloadAtualizacao,
+  nomeVersaoInstalada,
+  pluginAtualizacaoApk,
+  versaoInstaladaApk,
+} from '../utils/apkUpdate';
 import CloudSyncCard from './CloudSyncCard';
 import SitpassVaultCard from './SitpassVaultCard';
 
@@ -20,6 +28,40 @@ interface Props {
  */
 const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClose }) => {
   const [semContar, setSemContar] = useState<boolean>(() => isOptedOut());
+  const noApk = ehAppNativo();
+  const [versaoApp, setVersaoApp] = useState<string | null>(() =>
+    nomeVersaoInstalada(versaoInstaladaApk(navigator.userAgent, noApk), null),
+  );
+  const [checando, setChecando] = useState(false);
+  const [recadoAtualizacao, setRecadoAtualizacao] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Casca nova sabe a própria versão; casca antiga usa o nome conhecido.
+    void pluginAtualizacaoApk()?.info()
+      .then(info => { if (info.versionName) setVersaoApp(info.versionName); })
+      .catch(() => undefined);
+  }, []);
+
+  const verificarAtualizacao = async () => {
+    if (checando) return;
+    setChecando(true);
+    setRecadoAtualizacao(null);
+    try {
+      const { instalada, publicado } = await consultarAtualizacaoApk();
+      const nome = nomeVersaoInstalada(instalada, publicado);
+      if (nome) setVersaoApp(nome);
+      if (publicado && instalada !== null && publicado.versionCode > instalada) {
+        onClose();
+        iniciarDownloadAtualizacao(publicado);
+      } else {
+        setRecadoAtualizacao('Você já está na versão mais recente do aplicativo.');
+      }
+    } catch {
+      setRecadoAtualizacao('Não deu para conferir agora. Confira a internet e tente de novo.');
+    } finally {
+      setChecando(false);
+    }
+  };
 
   const alternarSemContar = () => {
     const novo = !semContar;
@@ -54,6 +96,32 @@ const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClos
       <CloudSyncCard cloud={cloud} theme={theme} lightTheme={lightTheme} />
       {/* Sem login, o card da conta já cobre a entrada; o cofre aparece depois de entrar. */}
       {cloud.user && <SitpassVaultCard vault={vault} cloud={cloud} theme={theme} lightTheme={lightTheme} />}
+
+      {/* Atualização da casca do APK: quem adiou o aviso confere por aqui.
+          Fora do APK não aparece — o site já se atualiza sozinho. */}
+      {noApk && (
+        <div className={`border-t pt-4 space-y-2 ${lightTheme ? 'border-gray-100' : 'border-white/5'}`}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className={`font-bold text-sm ${theme.text}`}>Aplicativo Android</p>
+              <p className={`text-xs mt-1 ${theme.subtext}`}>
+                {versaoApp ? `Versão instalada: ${versaoApp}` : 'Confira se saiu uma versão nova.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void verificarAtualizacao()}
+              disabled={checando}
+              className="shrink-0 py-2.5 px-4 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.15em] bg-yellow-400 text-black shadow-[0_10px_30px_rgba(251,191,36,0.3)] disabled:opacity-60 transition-all"
+            >
+              {checando ? 'Conferindo...' : 'Verificar atualização'}
+            </button>
+          </div>
+          {recadoAtualizacao && (
+            <p className={`text-xs font-bold ${theme.subtext}`}>{recadoAtualizacao}</p>
+          )}
+        </div>
+      )}
 
       {/* Não contar minhas visitas: no PWA instalado não dá pra abrir ?semcontar=1,
           então o interruptor fica aqui. Vale só neste aparelho. */}
