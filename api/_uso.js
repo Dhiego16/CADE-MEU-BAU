@@ -16,7 +16,7 @@ export async function lerUso(db, dias) {
   const ids = Array.from({ length: dias }, (_, i) => dayId(Date.now() - i * 24 * 3600 * 1000));
   const snaps = await db.getAll(...ids.map(id => db.collection('eventos').doc(id)));
   const porDia = {};
-  const total = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {}, horas: {} };
+  const total = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {}, horas: {}, versoesApk: {} };
   snaps.forEach((snap, i) => {
     if (!snap.exists) return;
     const d = snap.data();
@@ -35,5 +35,6 @@ export async function lerUso(db, dias) {
     abas: total.abas,
     origensDeBusca: total.origens,
     lotacao: total.lotacao,
+    versoesApk: total.versoesApk,
   };
 }

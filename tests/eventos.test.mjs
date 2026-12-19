@@ -85,6 +85,21 @@ test('POST grava contagens somadas no documento do dia', async () => {
   assert.equal(doc.pontos['09005'], 2);
 });
 
+test('aggregate conta instalação confirmada e versões do APK', () => {
+  const { counts, valid } = aggregate([
+    { e: 'apk_download_click' },
+    { e: 'apk_first_open', p: { apk: '202612184' } },
+    { e: 'tab_view', p: { tab: 'search', apk: '202612184' } },
+    { e: 'tab_view', p: { tab: 'map', apk: 'antiga' } },
+    { e: 'tab_view', p: { tab: 'favs', apk: 'lixo;drop' } },
+    { e: 'search', p: { line: '328', apk: '202612184' } },
+  ]);
+  assert.equal(valid, 6);
+  assert.equal(counts.eventos.apk_download_click, 1);
+  assert.equal(counts.eventos.apk_first_open, 1);
+  assert.deepEqual(counts.versoesApk, { '202612184': 2, antiga: 1 });
+});
+
 test('POST sem evento válido dá 400', async () => {
   const h = makeHandler(async () => fakeDb(), async () => fakeInc);
   assert.equal((await post(h, { ev: [{ e: 'x' }] })).statusCode, 400);

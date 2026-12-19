@@ -11,12 +11,13 @@ type Props = {
   tab?: 'search' | 'favs' | 'map' | 'sitpass' | 'route';
   nivel?: 1 | 2 | 3;
   kind?: 'line' | 'stop';
+  apk?: string;
 };
 export type EventName =
   | 'search' | 'favorite_add' | 'favorite_remove' | 'trip_start' | 'trip_cancel' | 'tab_view'
   | 'theme_toggle' | 'share' | 'alert_create' | 'suggestion_click' | 'lotacao_report' | 'nao_passou_report' | 'first_open'
   | 'install_prompt_shown' | 'install_accepted' | 'app_installed' | 'sitpass_saved'
-  | 'apk_download_click';
+  | 'apk_download_click' | 'apk_first_open';
 
 const ENDPOINT = '/api/eventos';
 // Lote curto: quem abre, busca e fecha em poucos segundos não pode perder o registro.
@@ -64,6 +65,12 @@ function listen(): void {
 export function trackEvent(e: EventName, p?: Props): void {
   if (!enabled()) return;
   listen();
+  // Versão da casca nas aberturas de aba: o Admin mostra quais versões do
+  // APK estão em uso (só o número da versão, nada que identifique alguém).
+  if (e === 'tab_view') {
+    const v = versaoApkAtual();
+    if (v) p = { ...p, apk: v };
+  }
   queue.push(p ? { e, p } : { e });
   if (queue.length >= MAX_BATCH) flush();
   else if (!timer) timer = setTimeout(() => flush(), FLUSH_MS);
@@ -108,8 +115,39 @@ const LEGACY_KEYS = [
   'cade_meu_bau_app_favs', 'cade_meu_bau_alerts', 'sitpass_cpfs_salvos',
 ];
 
+// ── Instalação do APK confirmada ────────────────────────────────────────────
+// Baixar não é instalar: a instalação só se confirma na primeira abertura de
+// dentro do APK. Conta 1x por aparelho (marca local, anônimo, respeita
+// ?semcontar=1 e Não rastrear via enabled()). Quem já tinha o APK antes
+// desta contagem existir conta na próxima abertura — é a base instalada
+// aparecendo, não instalação nova daquele dia.
+const APK_SEEN_KEY = 'cade_meu_bau_apk_visto';
+
+/** Versão da casca (marcador no user-agent), 'antiga' sem marcador, null fora do APK. */
+function versaoApkAtual(): string | null {
+  try {
+    const marcador = /CadeMeuBauAPK\/(\d+)/.exec(navigator.userAgent);
+    if (marcador) return marcador[1];
+    const cap = (window as unknown as {
+      Capacitor?: { isNativePlatform?: () => boolean };
+    }).Capacitor;
+    return cap?.isNativePlatform?.() ? 'antiga' : null;
+  } catch { return null; }
+}
+
+function markApkFirstOpen(): void {
+  const versao = versaoApkAtual();
+  if (!versao) return;
+  try {
+    if (localStorage.getItem(APK_SEEN_KEY)) return;
+    localStorage.setItem(APK_SEEN_KEY, '1');
+    trackEvent('apk_first_open', { apk: versao });
+  } catch { /* sem localStorage: não conta, pra não contar várias vezes */ }
+}
+
 export function markFirstOpen(): void {
   if (!enabled()) return;
+  markApkFirstOpen();
   try {
     if (localStorage.getItem(SEEN_KEY)) return;
     localStorage.setItem(SEEN_KEY, '1');

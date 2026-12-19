@@ -20,13 +20,14 @@ const EVENTS = new Set([
   'search', 'favorite_add', 'favorite_remove', 'trip_start', 'trip_cancel', 'tab_view',
   'theme_toggle', 'share', 'alert_create', 'suggestion_click', 'lotacao_report', 'nao_passou_report', 'first_open',
   'install_prompt_shown', 'install_accepted', 'app_installed', 'sitpass_saved',
-  'apk_download_click',
+  'apk_download_click', 'apk_first_open',
 ]);
 const LINE_STOP_EVENTS = new Set(['search', 'favorite_add', 'trip_start', 'share', 'lotacao_report', 'nao_passou_report']);
 const SOURCES = new Set(['manual', 'history', 'nearby', 'suggestion', 'map', 'link']);
 const TABS = new Set(['search', 'favs', 'map', 'sitpass', 'route']);
 const KINDS = new Set(['line', 'stop']);
 const LEVELS = new Set(['1', '2', '3']);
+const APK_VERSAO_RE = /^(\d{6,10}|antiga)$/;
 const LINE_RE = /^[0-9A-Za-z]{1,6}$/;
 const STOP_RE = /^\d{1,5}$/; // aggregate completa com zero à esquerda (9005 -> 09005)
 
@@ -54,7 +55,7 @@ const bump = (obj, key, n = 1) => { obj[key] = (obj[key] ?? 0) + n; };
 
 /** Valida e soma os eventos de um lote. Ignora silenciosamente o que for inválido. */
 export function aggregate(events, now = Date.now()) {
-  const c = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {}, horas: {} };
+  const c = { eventos: {}, linhas: {}, pontos: {}, abas: {}, origens: {}, lotacao: {}, tipos: {}, horas: {}, versoesApk: {} };
   const hora = hourId(now);
   let valid = 0;
   for (const item of Array.isArray(events) ? events.slice(0, MAX_EVENTS_PER_BATCH) : []) {
@@ -72,6 +73,9 @@ export function aggregate(events, now = Date.now()) {
     if (e === 'search' && SOURCES.has(p.src)) bump(c.origens, p.src);
     if (e === 'lotacao_report' && LEVELS.has(String(p.nivel))) bump(c.lotacao, String(p.nivel));
     if (e === 'share' && KINDS.has(p.kind)) bump(c.tipos, p.kind);
+    // Versões do APK em uso: só o número da casca, agregado por dia.
+    if ((e === 'tab_view' || e === 'apk_first_open') &&
+        typeof p.apk === 'string' && APK_VERSAO_RE.test(p.apk)) bump(c.versoesApk, p.apk);
   }
   return { counts: c, valid };
 }

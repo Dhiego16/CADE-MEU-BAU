@@ -19,6 +19,7 @@ test('GET /api/uso retorna agregados dos últimos 30 dias com atualizadoEm', asy
     linhas: { '327': 2, '110': 1 }, pontos: { '31700': 3 },
     abas: { search: 4, map: 1 }, origens: { manual: 2, nearby: 1 },
     lotacao: { '2': 1 }, tipos: {}, horas: { '09': 8, '10': 1 },
+    versoesApk: { '202612184': 4, antiga: 1 },
   });
   await db.collection('eventos').doc(ontem).set({
     eventos: { search: 2, app_installed: 1 },
@@ -41,6 +42,7 @@ test('GET /api/uso retorna agregados dos últimos 30 dias com atualizadoEm', asy
   assert.deepEqual(res.body.abas, { search: 4, map: 1 });
   assert.deepEqual(res.body.origensDeBusca, { manual: 4, nearby: 1 });
   assert.deepEqual(res.body.lotacao, { '2': 1 });
+  assert.deepEqual(res.body.versoesApk, { '202612184': 4, antiga: 1 });
   assert.ok(!Number.isNaN(Date.parse(res.body.atualizadoEm)), 'atualizadoEm é ISO válido');
 });
 
