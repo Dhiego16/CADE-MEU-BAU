@@ -13,6 +13,7 @@ import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
 import { situacaoVeiculo, cartaoOnibusHtml } from '../../utils/situacaoVeiculo';
 import { pinPontoHtml, pinOnibusHtml } from '../../utils/pinMapa';
 import { onibusPertoDaVista } from '../../utils/onibusVisiveis';
+import { opacidadePonto, zoomAoSelecionarPonto, centroParaPontoComPainel } from '../../utils/pontoSelecionadoMapa';
 
 interface MiniMapConfig {
   key: string;
@@ -97,6 +98,18 @@ const MapTab: React.FC<MapTabProps> = ({
   const camadaPontosRef = useRef(true);
   const onibusMarkersRef = useRef<LeafletMarker[]>([]);
   const userMarkerRef = useRef<LeafletMarker | null>(null);
+  const selectedStopRef = useRef<{ id: string; nome: string } | null>(null);
+  const ultimoZoomPontoRef = useRef<string | null>(null);
+
+  // Pin escondido também não recebe toque: opacidade 0 sozinha continua clicável no Leaflet.
+  const aplicarVisibilidade = useCallback((marker: LeafletMarker, opacidade: number) => {
+    marker.setOpacity(opacidade);
+    const el = marker.getElement?.();
+    if (el) {
+      el.style.pointerEvents = opacidade ? '' : 'none';
+      el.style.visibility = opacidade ? '' : 'hidden';
+    }
+  }, []);
 
   useEffect(() => {
     if (activeTab !== 'map' || leafletMapRef.current || leafletLoadingRef.current) return;
@@ -133,9 +146,10 @@ const MapTab: React.FC<MapTabProps> = ({
       };
 
       const filtrarMarkersPorRaio = (userLat: number, userLng: number) => {
+        const selecionadoId = selectedStopRef.current?.id ?? null;
         pontosDataRef.current.forEach(p => {
           const d = calcDist(userLat, userLng, p.lat, p.lng);
-          p.marker.setOpacity(camadaPontosRef.current && d <= 500 ? 1 : 0);
+          aplicarVisibilidade(p.marker, opacidadePonto(p.id, selecionadoId, camadaPontosRef.current, d <= 500));
         });
       };
       filtrarMarkersPorRaioRef.current = filtrarMarkersPorRaio;
@@ -144,8 +158,6 @@ const MapTab: React.FC<MapTabProps> = ({
         const marker = L.marker([ponto.lat, ponto.lng], { icon: pontoIcon, opacity: 0 })
           .addTo(map)
           .on('click', () => {
-            const loc = userLocationRef.current;
-            if (loc) filtrarMarkersPorRaio(loc.lat, loc.lng);
             onSelectStop({ id: ponto.id, nome: ponto.nome });
             onBuscarLinhas(ponto.id);
             haptic(40);
@@ -182,11 +194,11 @@ const MapTab: React.FC<MapTabProps> = ({
           setLocating(false);
         }, () => {
           onLocationError();
-          pontosDataRef.current.forEach(p => p.marker.setOpacity(1));
+          pontosDataRef.current.forEach(p => aplicarVisibilidade(p.marker, opacidadePonto(p.id, selectedStopRef.current?.id ?? null, camadaPontosRef.current, true)));
           setLocating(false);
         }, { timeout: 8000, enableHighAccuracy: true });
       } else {
-        pontosDataRef.current.forEach(p => p.marker.setOpacity(1));
+        pontosDataRef.current.forEach(p => aplicarVisibilidade(p.marker, opacidadePonto(p.id, selectedStopRef.current?.id ?? null, camadaPontosRef.current, true)));
       }
     }).catch(() => { leafletLoadingRef.current = false; });
 
@@ -229,6 +241,7 @@ const MapTab: React.FC<MapTabProps> = ({
           onBuscarLinhas(parada.id);
           haptic(40);
         });
+      (marker as LeafletMarker & { pontoId?: string }).pontoId = parada.id;
       linhaMarkersRef.current.push(marker);
     });
     const limites = limitesDasParadas(paradas);
@@ -236,15 +249,41 @@ const MapTab: React.FC<MapTabProps> = ({
     return limpar;
   }, [activeTab, linhaNoMapa, mapLoaded]); // eslint-disable-line
 
+  // ── Ponto selecionado: só ele visível, com zoom nele ─────────────────────
+  // Ao fechar o painel, os outros pontos voltam (camada e raio de sempre).
+  // A camada Ônibus ao vivo não entra aqui: continua como estiver.
+  useEffect(() => {
+    selectedStopRef.current = selectedStop;
+    if (!mapLoaded || !leafletMapRef.current) return;
+    const map = leafletMapRef.current;
+    if (!selectedStop) {
+      ultimoZoomPontoRef.current = null;
+      linhaMarkersRef.current.forEach(m => aplicarVisibilidade(m, 1));
+      const c = map.getCenter();
+      filtrarMarkersPorRaioRef.current?.(c.lat, c.lng);
+      return;
+    }
+    pontosDataRef.current.forEach(p =>
+      aplicarVisibilidade(p.marker, opacidadePonto(p.id, selectedStop.id, camadaPontosRef.current, true)));
+    linhaMarkersRef.current.forEach(m =>
+      aplicarVisibilidade(m, (m as LeafletMarker & { pontoId?: string }).pontoId === selectedStop.id ? 1 : 0));
+    if (ultimoZoomPontoRef.current === selectedStop.id) return;
+    ultimoZoomPontoRef.current = selectedStop.id;
+    const ponto = pontosDataRef.current.find(p => p.id === selectedStop.id)
+      ?? paradasLinha.find(p => p.id === selectedStop.id);
+    if (!ponto) return;
+    const zoom = zoomAoSelecionarPonto(map.getZoom?.());
+    const centro = centroParaPontoComPainel(ponto.lat, ponto.lng, zoom, mapRef.current?.clientHeight ?? 600);
+    map.setView(centro, zoom, { animate: true });
+  }, [selectedStop, mapLoaded, activeTab]); // eslint-disable-line
+
   // ── Camada de ônibus ao vivo (só perto da vista, situação por cor) ───────
   useEffect(() => {
     camadaPontosRef.current = camadaPontos;
-    if (!mapLoaded) return;
-    if (!camadaPontos) pontosDataRef.current.forEach(p => p.marker.setOpacity(0));
-    else if (leafletMapRef.current) {
-      const c = leafletMapRef.current.getCenter();
-      filtrarMarkersPorRaioRef.current?.(c.lat, c.lng);
-    }
+    if (!mapLoaded || !leafletMapRef.current) return;
+    // Com ponto selecionado, o filtro mantém só ele visível.
+    const c = leafletMapRef.current.getCenter();
+    filtrarMarkersPorRaioRef.current?.(c.lat, c.lng);
   }, [camadaPontos, mapLoaded]); // eslint-disable-line
 
   useEffect(() => {
