@@ -3,15 +3,18 @@ import { haptic } from '../utils';
 import { trackEvent } from '../utils/analytics';
 import { ehAppNativo } from '../utils/apkUpdate';
 import {
+  APK_URL,
   BUSCA_OK_EVENT,
+  InstallOffer,
   InstallPlatform,
   detectInstallPlatform,
+  installOffer,
   isStandaloneInstalled,
   getVisits,
   hasSeenValue,
   isSnoozed,
   recordVisit,
-  shouldShowInstallBanner,
+  shouldShowInstallOffer,
   snoozeInstall,
 } from '../utils/pwaInstall';
 
@@ -22,6 +25,8 @@ export interface UsePWAReturn {
   isInstalled: boolean;
   isIosDevice: boolean;
   installPlatform: InstallPlatform;
+  /** Android: 'apk' (baixar o app oficial). iPhone/PC: 'pwa' (instalar). */
+  offer: InstallOffer;
   handleInstall: () => Promise<void>;
   dismissInstallBanner: () => void;
   setShowIosInstructions: (v: boolean) => void;
@@ -56,6 +61,7 @@ export function usePWA(): UsePWAReturn {
   installedRef.current = isInstalled;
 
   const installPlatform = detectInstallPlatform(navigator.userAgent, navigator.maxTouchPoints);
+  const offer = installOffer(installPlatform);
   const isIosDevice = installPlatform === 'iphone-safari' || installPlatform === 'ipad-safari' || installPlatform === 'ios-outro';
 
   const hideInstallBanner = useCallback(() => {
@@ -66,7 +72,9 @@ export function usePWA(): UsePWAReturn {
 
   // ── Banner de instalação: desde a 1ª visita; fechar é "depois" ───────────
   useEffect(() => {
-    if (isInstalled || appNativo) return;
+    // Android com PWA ja instalado tambem ve o convite: a oferta e migrar
+    // para o APK oficial. Nas outras plataformas, instalado nao convida.
+    if (appNativo || (isInstalled && offer !== 'apk')) return;
 
     recordVisit(localStorage);
 
@@ -75,8 +83,9 @@ export function usePWA(): UsePWAReturn {
       // Firefox de PC não instala PWA: não prometer o que não dá.
       if (installPlatform === 'desktop-outro') return;
       const visits = getVisits(localStorage);
-      const ok = shouldShowInstallBanner({
-        installed: false,
+      const ok = shouldShowInstallOffer({
+        platform: installPlatform,
+        installed: installedRef.current,
         appNativo,
         snoozed: isSnoozed(localStorage, Date.now(), visits),
         seenValue: hasSeenValue(localStorage),
@@ -101,7 +110,9 @@ export function usePWA(): UsePWAReturn {
     const onInstalled = () => {
       installedRef.current = true;
       setIsInstalled(true);
-      hideInstallBanner();
+      // No Android instalar o PWA nao encerra o convite: ele vira o convite
+      // para baixar o APK. Nas outras plataformas, some de vez.
+      if (offer !== 'apk') hideInstallBanner();
       trackEvent('app_installed');
     };
 
@@ -120,7 +131,7 @@ export function usePWA(): UsePWAReturn {
       window.removeEventListener('appinstalled', onInstalled);
       window.removeEventListener(BUSCA_OK_EVENT, onBuscaOk);
     };
-  }, [isInstalled, appNativo, hideInstallBanner, installPlatform, isIosDevice]);
+  }, [isInstalled, appNativo, hideInstallBanner, installPlatform, isIosDevice, offer]);
 
   // ── Service Worker update detection ───────────────────────────────────────
   useEffect(() => {
@@ -149,6 +160,14 @@ export function usePWA(): UsePWAReturn {
   const handleInstall = async () => {
     if (appNativo) return;
     haptic(50);
+    // Android: baixa o APK oficial direto, sem prompt de instalar PWA.
+    if (offer === 'apk') {
+      trackEvent('apk_download_click');
+      snoozeInstall(localStorage, Date.now(), getVisits(localStorage));
+      hideInstallBanner();
+      window.location.href = APK_URL;
+      return;
+    }
     const deferred = deferredPromptRef.current;
     if (deferred) {
       deferredPromptRef.current = null;
@@ -188,6 +207,7 @@ export function usePWA(): UsePWAReturn {
     isInstalled,
     isIosDevice,
     installPlatform,
+    offer,
     handleInstall,
     dismissInstallBanner,
     setShowIosInstructions: (v: boolean) => { if (!appNativo || !v) setShowIosInstructions(v); },
