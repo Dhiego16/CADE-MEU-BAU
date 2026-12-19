@@ -180,6 +180,48 @@ export async function deleteCloudData(uid: string): Promise<void> {
   await b.f.deleteDoc(b.f.doc(b.db, 'users', uid));
 }
 
+/** Reautentica com o Google (o Firebase exige login recente para excluir). */
+async function reautenticar(b: FirebaseBundle): Promise<void> {
+  const atual = b.auth.currentUser;
+  if (!atual) throw new Error('sem_usuario');
+  const nativo = pluginLoginGoogle();
+  if (nativo) {
+    try {
+      const { idToken } = await nativo.entrar();
+      await b.a.reauthenticateWithCredential(atual, b.a.GoogleAuthProvider.credential(idToken));
+      return;
+    } catch (err) {
+      if (loginGoogleCancelado(err)) throw err;
+    }
+  }
+  const provider = new b.a.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  await b.a.reauthenticateWithPopup(atual, provider);
+}
+
+/**
+ * Exclui a conta de verdade: apaga favoritos, trajetos e cofre da nuvem
+ * e o usuário do Firebase Auth. Se o login estiver antigo, pede para
+ * entrar de novo antes de apagar qualquer coisa. Os dados que estão
+ * só neste aparelho não são tocados.
+ */
+export async function deleteAccount(uid: string): Promise<void> {
+  const b = await getBundle();
+  const atual = b.auth.currentUser;
+  if (!atual || atual.uid !== uid) throw new Error('sem_usuario');
+  const ultimoLogin = atual.metadata.lastSignInTime ? Date.parse(atual.metadata.lastSignInTime) : 0;
+  if (!ultimoLogin || Date.now() - ultimoLogin > 5 * 60 * 1000) await reautenticar(b);
+  await deleteCloudData(uid);
+  try {
+    await b.a.deleteUser(atual);
+  } catch (err) {
+    if ((err as { code?: string }).code !== 'auth/requires-recent-login') throw err;
+    await reautenticar(b);
+    await b.a.deleteUser(atual);
+  }
+  await pluginLoginGoogle()?.sair().catch(() => { /* melhor esforço */ });
+}
+
 export async function watchVaultDoc(uid: string, cb: (blob: VaultBlob | null) => void): Promise<() => void> {
   const b = await getBundle();
   return b.f.onSnapshot(vaultRef(b, uid), snap => {
