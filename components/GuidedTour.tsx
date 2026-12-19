@@ -39,7 +39,7 @@ export const TOUR_STEPS: TourStep[] = [
     tab: 'route',
     icon: '/rota.svg',
     title: 'Rota',
-    desc: 'Em manutenção. Voltamos já.',
+    desc: 'Digite origem e destino e veja a rota de ônibus no Google Maps.',
   },
   {
     id: 'map',
