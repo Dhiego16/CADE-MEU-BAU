@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { montarUrlRotaGoogleMaps } from '../utils/rotaGoogleMaps.ts';
+
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+
+test('URL do Google Maps vai no transporte público, com origem e destino', () => {
+  const url = new URL(montarUrlRotaGoogleMaps('-16.7335,-49.0849', 'Terminal Senador Canedo'));
+  assert.equal(url.origin + url.pathname, 'https://www.google.com/maps/dir/');
+  assert.equal(url.searchParams.get('api'), '1');
+  assert.equal(url.searchParams.get('origin'), '-16.7335,-49.0849');
+  assert.equal(url.searchParams.get('destination'), 'Terminal Senador Canedo');
+  assert.equal(url.searchParams.get('travelmode'), 'transit');
+});
+
+test('aba Rota tem origem, destino, inverter e botão do Google Maps', () => {
+  const tab = read('components/tabs/RouteTab.tsx');
+  assert.match(tab, /Minha localização/);
+  assert.match(tab, /Inverter origem e destino/);
+  assert.match(tab, /Ver rotas de ônibus no Google Maps/);
+  assert.doesNotMatch(tab, /Em manutenção/);
+});
+
+test('/sobre e tour falam do planejador via Google Maps', () => {
+  assert.match(read('public/landing.html'), /Planejador de rota[\s\S]*?Google Maps/);
+  assert.match(read('components/GuidedTour.tsx'), /rota de ônibus no Google Maps/);
+});
+
+test('Modo Viagem continua usando o planejador por baixo', () => {
+  assert.match(read('components/TripModeOverlay.tsx'), /from '..\/utils\/planejador'/);
+});
