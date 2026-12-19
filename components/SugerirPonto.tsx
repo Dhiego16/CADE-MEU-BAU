@@ -117,7 +117,7 @@ const SugerirPonto: React.FC<{
       setNumero('');
       setReferencia('');
       await avisar(
-        'Sua sugestão foi enviada e vai passar por uma conferência antes de entrar no app. Obrigado por ajudar a melhorar o Cadê Meu Baú!',
+        'Sugestão enviada. Obrigado!',
         'Ponto sugerido',
       );
     } else {
