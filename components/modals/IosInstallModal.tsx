@@ -34,10 +34,12 @@ const STEPS: Record<InstallPlatform, Array<{ num: number; title: string; desc: R
     { num: 2, title: 'Role para baixo', desc: 'Procure "Adicionar à Tela de Início"' },
     { num: 3, title: 'Toque em "Adicionar"', desc: 'O app aparecerá na sua tela inicial!' },
   ],
+  // Android nao instala PWA: o caminho e o APK oficial (o banner baixa
+  // direto; estes passos sao a reserva se o modal abrir por aqui).
   android: [
-    { num: 1, title: 'Toque no menu do navegador', desc: 'Os três pontinhos no canto superior direito' },
-    { num: 2, title: 'Selecione a opção', desc: '"Instalar app" ou "Adicionar à tela inicial"' },
-    { num: 3, title: 'Confirme a instalação', desc: 'Pronto! O ícone aparece na sua tela inicial!' },
+    { num: 1, title: 'Toque em "Baixar o app"', desc: 'Baixa o aplicativo oficial do Cadê Meu Baú para Android' },
+    { num: 2, title: 'Abra o arquivo baixado', desc: 'O Android pode pedir para permitir a instalação de fonte desconhecida; permita só para concluir' },
+    { num: 3, title: 'Confirme em "Instalar"', desc: 'Pronto! Os alertas chegam mesmo com o app fechado!' },
   ],
   'desktop-chromium': [
     { num: 1, title: 'Clique em instalar', desc: 'O ícone de instalar no canto direito da barra de endereço (ou no menu de três pontinhos)' },
