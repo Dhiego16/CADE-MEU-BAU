@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { ActiveTab, BusLine, LeafletMap, LeafletMarker, PontoDataWithMarker } from './types';
 import { haptic, shareLine, REFRESH_INTERVAL, SPLASH_DURATION } from './utils';
 import { buildTheme } from './utils/theme';
+import { resolverTemaClaro, temEscolhaManual, TEMA_KEY, TEMA_MANUAL_KEY } from './utils/temaPadrao';
 import { useBusSearch } from './hooks/useBusSearch';
 import { useFavorites } from './hooks/useFavorites';
 import { useNotifications } from './hooks/useNotifications';
@@ -84,8 +85,18 @@ const App: React.FC = () => {
   })());
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTabParam.current ?? 'search');
   const [isSplash, setIsSplash] = useState(true);
+  // Tema padrão segue o aparelho; escolha manual no botão sol/lua manda.
+  const temaManualRef = useRef(false);
   const [lightTheme, setLightTheme] = useState(() => {
-    try { return localStorage.getItem('cade_meu_bau_theme') === 'light'; } catch { return false; }
+    try {
+      const salvo = localStorage.getItem(TEMA_KEY);
+      const manual = localStorage.getItem(TEMA_MANUAL_KEY);
+      temaManualRef.current = temEscolhaManual(salvo, manual);
+      const sistemaClaro = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: light)').matches
+        : false;
+      return resolverTemaClaro(salvo, manual, sistemaClaro);
+    } catch { return false; }
   });
 
   // ── Tour guiado (primeira abertura) ──────────────────────────────────────
@@ -237,10 +248,16 @@ const App: React.FC = () => {
   const toggleTheme = useCallback(() => {
     const root = document.documentElement;
     root.classList.add('theme-switching');
-    setLightTheme(p => !p);
+    const novo = !lightTheme;
+    temaManualRef.current = true;
+    try {
+      localStorage.setItem(TEMA_KEY, novo ? 'light' : 'dark');
+      localStorage.setItem(TEMA_MANUAL_KEY, '1');
+    } catch { /* ignore */ }
+    setLightTheme(novo);
     window.setTimeout(() => root.classList.remove('theme-switching'), 200);
     trackEvent('theme_toggle');
-  }, []);
+  }, [lightTheme]);
 
   // ── Sugestão por horário + contagem de abas ────────────────────────────────
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
@@ -580,7 +597,16 @@ const App: React.FC = () => {
     return () => clearTimeout(t);
   }, [isSplash, showTour]);
 
-  useEffect(() => { localStorage.setItem('cade_meu_bau_theme', lightTheme ? 'light' : 'dark'); }, [lightTheme]);
+  // Sem escolha manual, acompanha o tema do aparelho se ele mudar.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const aoMudar = (e: MediaQueryListEvent) => {
+      if (!temaManualRef.current) setLightTheme(e.matches);
+    };
+    mq.addEventListener?.('change', aoMudar);
+    return () => mq.removeEventListener?.('change', aoMudar);
+  }, []);
 
   useEffect(() => {
     if (!editingNickname) return;
@@ -731,7 +757,7 @@ const App: React.FC = () => {
   }, []);
 
   // ── Splash ─────────────────────────────────────────────────────────────────
-  if (isSplash) return <SplashScreen />;
+  if (isSplash) return <SplashScreen lightTheme={lightTheme} />;
 
   // ── Global styles ──────────────────────────────────────────────────────────
   const globalStyles = `
