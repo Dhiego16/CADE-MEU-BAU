@@ -55,5 +55,5 @@ test('outras telas: negado limpa o dado derivado da posição velha', () => {
 test('MiniMap: faixa de ponto não cadastrado não promete centro na sua localização sem GPS', () => {
   const mini = ler('components/MiniMap.tsx');
   assert.ok(mini.includes('userCoords'));
-  assert.ok(mini.includes('não conseguimos sua localização'));
+  assert.ok(!mini.includes('centrado na sua localização'));
 });
