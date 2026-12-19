@@ -53,7 +53,7 @@ export function mensagemSaldoBaixo(
 ): string {
   const passagem = `R$ ${tarifa.toFixed(2).replace('.', ',')}`;
   if (ultimoSaldoConhecido) {
-    return `Pelo último saldo conhecido (${saldoFormatado}), seu cartão não cobre uma passagem de ${passagem}. O portal está fora do ar, então o saldo pode ter mudado. Recarregue antes de embarcar.`;
+    return `Pelo último saldo conhecido (${saldoFormatado}), seu cartão não cobre uma passagem de ${passagem}. Recarregue antes de embarcar.`;
   }
   return `Seu saldo de ${saldoFormatado} não cobre uma passagem de ${passagem}. Recarregue antes de embarcar.`;
 }
