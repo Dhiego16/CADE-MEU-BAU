@@ -74,13 +74,19 @@ const dataLegivel = (iso: string | null): string | null => {
 const AVISO_MUDANCA_KEY = 'cade_sitpass_aviso_mudanca_v1';
 
 // Comprar crédito pelo WhatsApp: vale com ou sem cartão conectado.
+// É <button>, não <a>: segurar um link no iPhone abre o pop-up do link
+// (pedido do Dhiego em 19/12/2026); aqui só o toque funciona. A abertura
+// é síncrona no toque para o iOS não bloquear, com queda para navegação
+// direta se a janela for barrada.
 const BotaoCreditoWhatsApp: React.FC<{ theme: ThemeTokens }> = ({ theme }) => (
-  <a
-    href={URL_WHATSAPP_CREDITO}
-    target="_blank"
-    rel="noopener noreferrer"
-    onClick={() => haptic(20)}
-    className={`${theme.card} border rounded-[2rem] p-5 flex items-center gap-4 btn-active transition-all`}
+  <button
+    type="button"
+    onClick={() => {
+      haptic(20);
+      const janela = window.open(URL_WHATSAPP_CREDITO, '_blank', 'noopener,noreferrer');
+      if (!janela) window.location.href = URL_WHATSAPP_CREDITO;
+    }}
+    className={`${theme.card} border rounded-[2rem] p-5 flex items-center gap-4 btn-active transition-all w-full text-left`}
     style={{ animation: 'slideUp 0.3s ease-out' }}
   >
     <span className="flex items-center justify-center rounded-2xl shrink-0" style={{ width: 48, height: 48, background: '#22c55e' }}>
@@ -91,7 +97,7 @@ const BotaoCreditoWhatsApp: React.FC<{ theme: ThemeTokens }> = ({ theme }) => (
       <span className={`block text-[11px] font-bold ${theme.subtext}`}>Pelo WhatsApp, com Pix</span>
     </span>
     <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={`${theme.subtext} shrink-0`} aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-  </a>
+  </button>
 );
 
 const SitPassTab: React.FC<SitPassTabProps> = ({ sitpass, lightTheme, theme }) => {
