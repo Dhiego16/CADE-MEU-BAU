@@ -42,6 +42,21 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-192x192.png" />
     <link rel="apple-touch-icon" sizes="167x167" href="/icons/icon-192x192.png" />
     
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Tema antes da primeira pintura, sem piscar: escolha manual salva
+      // manda; sem ela, segue o aparelho. Mesma regra de utils/temaPadrao.ts.
+      try {
+        var salvo = localStorage.getItem('cade_meu_bau_theme');
+        var manual = localStorage.getItem('cade_meu_bau_theme_manual') === '1';
+        var claro = manual && (salvo === 'light' || salvo === 'dark')
+          ? salvo === 'light'
+          : salvo === 'light'
+            ? true
+            : window.matchMedia('(prefers-color-scheme: light)').matches;
+        if (claro) document.documentElement.classList.add('tema-claro');
+      } catch (e) { /* sem acesso ao storage: fica o escuro */ }
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
     
     <style>
@@ -105,6 +120,7 @@
         opacity: 0.8;
       }
       ::-webkit-scrollbar { display: none; }
+      html.tema-claro body { background: #f3f4f6; color: #111827; }
     </style>
 
     <script type="application/ld+json">
