@@ -1,23 +1,140 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ThemeTokens } from '../../types';
+import { GpsIcon, PinIcon } from '../icons';
+import { avisar } from '../../utils/popup';
+import { montarUrlRotaGoogleMaps } from '../../utils/rotaGoogleMaps';
 
 interface RouteTabProps {
   theme: ThemeTokens;
   lightTheme: boolean;
 }
 
-// Aba Rota em manutenção (pedido do Dhiego em 19/12/2026): o mapa do
-// planejador estava feio, com a linha sobrepondo as ruas. Tela simples
-// até a melhoria ficar pronta; o planejador volta restaurando este
-// arquivo do histórico. Modo Viagem e as outras abas não mudam.
-const RouteTab: React.FC<RouteTabProps> = ({ theme }) => (
-  <div className="flex flex-col items-center text-center pt-10">
-    <div className={`${theme.card} border rounded-3xl px-8 py-10 flex flex-col items-center gap-3 w-full max-w-sm`}>
-      <img src="/rota.svg" alt="" style={{ width: 56, height: 56, objectFit: 'contain' }} />
-      <h2 className={`font-black text-lg ${theme.text}`}>Rota</h2>
-      <p className={`text-sm font-bold ${theme.subtext}`}>Em manutenção. Voltamos já.</p>
+interface Lado {
+  /** true = usar a localização atual (GPS) neste lado. */
+  gps: boolean;
+  texto: string;
+}
+
+// Aba Rota: origem e destino, e a rota de ônibus abre pronta no
+// Google Maps (transporte público), como no app da RMTC.
+const RouteTab: React.FC<RouteTabProps> = ({ theme }) => {
+  const [origem, setOrigem] = useState<Lado>({ gps: true, texto: '' });
+  const [destino, setDestino] = useState<Lado>({ gps: false, texto: '' });
+  const [buscando, setBuscando] = useState(false);
+
+  const inverter = () => {
+    setOrigem(destino);
+    setDestino(origem);
+  };
+
+  const pegarGps = (): Promise<string> =>
+    new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        reject(new Error('sem gps'));
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => resolve(`${pos.coords.latitude},${pos.coords.longitude}`),
+        reject,
+        { enableHighAccuracy: true, timeout: 10000 },
+      );
+    });
+
+  const verRotas = async () => {
+    if (!origem.gps && !origem.texto.trim()) {
+      await avisar('Digite a origem.');
+      return;
+    }
+    if (!destino.gps && !destino.texto.trim()) {
+      await avisar('Digite o destino.');
+      return;
+    }
+    let origemFinal = origem.texto;
+    let destinoFinal = destino.texto;
+    if (origem.gps || destino.gps) {
+      setBuscando(true);
+      try {
+        const coords = await pegarGps();
+        if (origem.gps) origemFinal = coords;
+        if (destino.gps) destinoFinal = coords;
+      } catch {
+        setBuscando(false);
+        await avisar('Localização negada. Permita a localização ou digite o endereço.');
+        return;
+      }
+      setBuscando(false);
+    }
+    window.open(montarUrlRotaGoogleMaps(origemFinal, destinoFinal), '_blank', 'noopener');
+  };
+
+  const campo = (
+    rotulo: string,
+    lado: Lado,
+    setLado: React.Dispatch<React.SetStateAction<Lado>>,
+    placeholder: string,
+  ) => (
+    <div className="text-left">
+      <label className={`text-xs font-black uppercase tracking-widest ${theme.subtext}`}>{rotulo}</label>
+      <div className="relative mt-1">
+        <input
+          type="text"
+          value={lado.gps ? 'Minha localização' : lado.texto}
+          placeholder={placeholder}
+          onChange={e => setLado({ gps: false, texto: e.target.value })}
+          className={`w-full ${theme.input} border rounded-2xl pl-11 pr-12 py-4 font-bold outline-none focus:border-yellow-400 transition-all`}
+        />
+        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-yellow-400">
+          <PinIcon size={18} />
+        </span>
+        <button
+          type="button"
+          aria-label="Usar minha localização"
+          onClick={() => setLado({ gps: true, texto: '' })}
+          className={`absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center ${lado.gps ? 'text-yellow-400' : theme.subtext}`}
+        >
+          <GpsIcon size={20} />
+        </button>
+      </div>
     </div>
-  </div>
-);
+  );
+
+  return (
+    <div className="flex flex-col items-center text-center pt-6">
+      <div className={`${theme.card} border rounded-3xl px-6 py-8 flex flex-col gap-4 w-full max-w-sm`}>
+        <div className="flex flex-col items-center gap-2">
+          <img src="/rota.svg" alt="" style={{ width: 48, height: 48, objectFit: 'contain' }} />
+          <h2 className={`font-black text-lg ${theme.text}`}>Rota</h2>
+        </div>
+
+        {campo('Origem', origem, setOrigem, 'De onde você sai?')}
+
+        <button
+          type="button"
+          aria-label="Inverter origem e destino"
+          onClick={inverter}
+          className="self-center w-10 h-10 rounded-full bg-yellow-400 text-black flex items-center justify-center btn-active"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M7 4v13" />
+            <path d="m3.5 13.5 3.5 3.5 3.5-3.5" />
+            <path d="M17 20V7" />
+            <path d="m13.5 10.5 3.5-3.5 3.5 3.5" />
+          </svg>
+        </button>
+
+        {campo('Destino', destino, setDestino, 'Para onde você vai?')}
+
+        <button
+          type="button"
+          onClick={verRotas}
+          disabled={buscando}
+          className="w-full bg-yellow-400 text-black py-4 rounded-2xl font-black btn-active uppercase text-sm tracking-[0.15em] shadow-[0_10px_30px_rgba(251,191,36,0.3)] disabled:opacity-50 transition-all"
+        >
+          {buscando ? 'Buscando localização...' : 'Ver rotas de ônibus no Google Maps'}
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export default RouteTab;
