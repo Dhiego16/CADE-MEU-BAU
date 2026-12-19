@@ -63,6 +63,53 @@ test('BottomNav: altura e folga usadas no cálculo não mudaram sem aviso', () =
   );
 });
 
+// Liquid Glass (19/12/2026, reel "Liquid glass navigation, 4 ways"
+// aprovado pelo Dhiego): a barra já era flutuante de vidro, mas o efeito
+// era fraco — o conteúdo não passa por baixo dela (margem acima), então
+// sem brilho de borda/glow o vidro some sobre o fundo sólido. Estes
+// testes travam o essencial sem depender de pixel: backdrop com blur +
+// saturação, lente deslizando com elasticidade, foco visível de teclado,
+// reduced-motion cobrindo a barra inteira e rótulo que cabe em tela
+// estreita sem desalinhar a lente (botões de largura igual).
+test('BottomNav liquid glass: vidro com backdrop, brilho de borda e glow', () => {
+  const nav = readFileSync(join(root, 'components/BottomNav.tsx'), 'utf8');
+  const app = readFileSync(join(root, 'App.tsx'), 'utf8');
+  assert.ok(/backdrop-filter:\s*blur\(\d+px\)\s*saturate\(\d+%\)/.test(nav), 'barra sem backdrop-filter blur+saturate');
+  assert.ok(nav.includes('-webkit-backdrop-filter'), 'barra sem backdrop-filter do Safari (-webkit-)');
+  assert.ok(nav.includes('.lg-nav-bar::after'), 'barra sem brilho especular de borda (::after)');
+  assert.ok(nav.includes('lg-nav-glow'), 'barra sem glow ambiente atrás da cápsula');
+  assert.ok(app.includes('@supports not ((backdrop-filter:'), 'sem fallback opaco onde não há backdrop-filter');
+  assert.ok(nav.includes('prefers-reduced-transparency'), 'barra sem desligar o vidro em reduced-transparency');
+});
+
+test('BottomNav liquid glass: lente desliza entre as abas com elasticidade', () => {
+  const nav = readFileSync(join(root, 'components/BottomNav.tsx'), 'utf8');
+  assert.ok(nav.includes('translateX(${activeIndex * 100}%)'), 'lente não desliza pela aba ativa');
+  assert.ok(/transition:\s*'transform \d+ms cubic-bezier\(0\.34, 1\.\d+, 0\.64, 1\)'/.test(nav), 'lente sem transição elástica');
+  assert.ok(nav.includes("width: 'calc((100% - 12px) / 5)'"), 'lente sem largura de 1/5 da barra');
+  assert.ok(nav.includes('lgLensSettle'), 'lente sem assentamento líquido ao chegar na aba');
+  assert.ok(nav.includes("aria-current={active ? 'page' : undefined}"), 'aba ativa sem aria-current');
+});
+
+test('BottomNav liquid glass: foco visível, toque sutil e reduced-motion completo', () => {
+  const nav = readFileSync(join(root, 'components/BottomNav.tsx'), 'utf8');
+  assert.ok(nav.includes('.lg-nav-btn:focus-visible'), 'botão da barra sem foco visível de teclado');
+  assert.ok(nav.includes('active:scale-95'), 'feedback de toque da barra mudou (esperado scale sutil)');
+  const rm = nav.match(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n  \}/);
+  assert.ok(rm, 'barra sem bloco prefers-reduced-motion');
+  for (const sel of ['.lg-nav-lens', '.lg-nav-btn', '.lg-nav-icon', '.lg-nav-lens-inner']) {
+    assert.ok(rm[1].includes(sel), `reduced-motion não cobre ${sel}`);
+  }
+});
+
+test('BottomNav liquid glass: rótulos cabem em tela estreita sem desalinhar a lente', () => {
+  const nav = readFileSync(join(root, 'components/BottomNav.tsx'), 'utf8');
+  assert.ok(nav.includes('min-w-0 flex-1'), 'botões sem min-w-0: larguras desiguais desalinham a lente de 1/5');
+  assert.ok(nav.includes('whitespace-nowrap'), 'rótulo da aba pode quebrar em duas linhas');
+  assert.ok(nav.includes('text-[8px]'), 'rótulo sem tamanho menor para tela estreita (Favoritos aperta)');
+  assert.ok(nav.includes('min-w-4'), 'contador de favoritos sem largura mínima flexível (9+ aperta)');
+});
+
 test('MapTab: container fixo também termina acima da barra flutuante', () => {
   const map = readFileSync(join(root, 'components/tabs/MapTab.tsx'), 'utf8');
   const m = map.match(/bottom:\s*'calc\(env\(safe-area-inset-bottom, 0px\)\s*\+\s*(\d+)px\)'/);
