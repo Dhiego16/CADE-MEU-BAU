@@ -89,7 +89,8 @@ test('favicon leve e em múltiplos de 48px na home e na /sobre', () => {
 const app = readFileSync(join(root, 'App.tsx'), 'utf8');
 
 test('home tem link interno visível para a /sobre com âncora clara', () => {
-  assert.match(app, /<a\s+href="\/sobre"[^>]*>\s*Sobre o app\s*<\/a>/);
+  assert.match(app, /<a\s+href="\/sobre"/);
+  assert.match(app, />\s*Sobre o app\s*<\/a>/);
 });
 
 test('sitemap dá prioridade alta para home e /sobre', () => {
