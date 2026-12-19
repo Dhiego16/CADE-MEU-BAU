@@ -11,6 +11,9 @@
 //   a partir de agora, então o banner pode reaparecer.
 // Dentro do APK Android nunca convida: quem abriu pelo APK ja instalou o
 // aplicativo, entao banner e modal de instalacao ficam desligados la.
+// Android fora do APK (navegador ou PWA ja instalado pelo Chrome) e
+// direcionado ao APK oficial, nao a instalar o PWA: so o APK garante os
+// alertas com o app fechado. PWA continua sendo o caminho no iPhone e no PC.
 // Só contadores e timestamps neste aparelho, nada que identifique alguém.
 
 export interface PwaStore {
@@ -143,6 +146,17 @@ export function isStandaloneInstalled(
   return displayModeStandalone || navigatorStandalone === true;
 }
 
+/** Link oficial do APK Android (mesmo da /sobre e da atualizacao interna). */
+export const APK_URL =
+  'https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android/cade-meu-bau.apk';
+
+/** O que o convite oferece nesta plataforma: APK no Android, PWA no resto. */
+export type InstallOffer = 'apk' | 'pwa';
+
+export function installOffer(platform: InstallPlatform): InstallOffer {
+  return platform === 'android' ? 'apk' : 'pwa';
+}
+
 export function shouldShowInstallBanner(opts: {
   installed: boolean;
   snoozed: boolean;
@@ -151,4 +165,22 @@ export function shouldShowInstallBanner(opts: {
   appNativo?: boolean;
 }): boolean {
   return !opts.installed && !opts.appNativo && !opts.snoozed && opts.seenValue;
+}
+
+/**
+ * Pode mostrar o convite? Igual ao banner de instalacao, com uma diferenca:
+ * no Android quem ja instalou o PWA pelo Chrome TAMBEM ve o convite, porque
+ * a oferta la e migrar para o APK oficial. Dentro do APK, nunca.
+ */
+export function shouldShowInstallOffer(opts: {
+  platform: InstallPlatform;
+  /** PWA ja instalado/aberto como app (standalone). */
+  installed: boolean;
+  snoozed: boolean;
+  seenValue: boolean;
+  appNativo?: boolean;
+}): boolean {
+  if (opts.appNativo || opts.snoozed || !opts.seenValue) return false;
+  if (installOffer(opts.platform) === 'apk') return true;
+  return !opts.installed;
 }
