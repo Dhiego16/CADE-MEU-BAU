@@ -16,10 +16,15 @@ Roda no CI depois de `npx cap add android` + `npx cap sync android`:
    do repo (se existir) para android/app/ e garante o plugin do Google
    Services nos build.gradle; cria o canal de notificação "alertas" no
    MainActivity e declara ícone/cor padrão das notificações FCM.
-6. Plugin nativo AtualizacaoApk: baixa a casca nova dentro do app (com
+6. Plugin nativo LoginGoogle: seletor de conta do Android (Credential
+   Manager) dentro do app, sem abrir o navegador; devolve o idToken
+   para o site entregar ao Firebase Auth. Exige as impressões digitais
+   SHA-1/SHA-256 da chave de assinatura registradas no app Android do
+   Firebase (projeto cademeubau-login).
+7. Plugin nativo AtualizacaoApk: baixa a casca nova dentro do app (com
    progresso) e abre o instalador do Android, sem navegador; declara a
    permissão de instalar pacotes e o FileProvider do arquivo baixado.
-7. Assinatura de lançamento: se as variáveis ANDROID_KEYSTORE_PATH,
+8. Assinatura de lançamento: se as variáveis ANDROID_KEYSTORE_PATH,
    ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD
    estiverem no ambiente (secrets do GitHub Actions), injeta o
    signingConfig release no build.gradle. A keystore nunca vai no repo.
@@ -44,8 +49,8 @@ BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612186
-VERSAO_NOME = "1.2.5"
+VERSAO_CODIGO = 202612187
+VERSAO_NOME = "1.2.6"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -497,6 +502,176 @@ def preparar_atualizacao() -> list[str]:
     return feitos
 
 
+
+PLUGIN_LOGIN_GOOGLE_JAVA = '''package __PACOTE__;
+
+import android.os.CancellationSignal;
+
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.core.content.ContextCompat;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
+/**
+ * Login Google dentro do proprio app: abre o seletor de conta do
+ * Android (Credential Manager), sem sair para o navegador, e devolve
+ * o idToken para o site entregar ao Firebase Auth. O site
+ * (utils/cloud.ts) chama via ponte do Capacitor.
+ */
+@CapacitorPlugin(name = "LoginGoogle")
+public class LoginGooglePlugin extends Plugin {
+
+    // Cliente OAuth web do projeto Firebase (client_type 3 do
+    // google-services.json). E identificador publico, nao segredo.
+    private static final String CLIENTE_WEB = "__CLIENTE_WEB__";
+
+    @PluginMethod
+    public void entrar(PluginCall call) {
+        GetGoogleIdOption opcao = new GetGoogleIdOption.Builder()
+            .setServerClientId(CLIENTE_WEB)
+            .setFilterByAuthorizedAccounts(false)
+            .setAutoSelectEnabled(false)
+            .build();
+        GetCredentialRequest pedido = new GetCredentialRequest.Builder()
+            .addCredentialOption(opcao)
+            .build();
+        CredentialManager gerente = CredentialManager.create(getContext());
+        gerente.getCredentialAsync(
+            getActivity(),
+            pedido,
+            new CancellationSignal(),
+            ContextCompat.getMainExecutor(getContext()),
+            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override
+                public void onResult(GetCredentialResponse resposta) {
+                    Credential credencial = resposta.getCredential();
+                    if (credencial instanceof CustomCredential
+                            && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                                .equals(credencial.getType())) {
+                        try {
+                            GoogleIdTokenCredential google =
+                                GoogleIdTokenCredential.createFrom(credencial.getData());
+                            JSObject resultado = new JSObject();
+                            resultado.put("idToken", google.getIdToken());
+                            call.resolve(resultado);
+                        } catch (Exception e) {
+                            call.reject("Nao foi possivel ler a conta Google.");
+                        }
+                    } else {
+                        call.reject("Conta Google nao reconhecida.");
+                    }
+                }
+
+                @Override
+                public void onError(GetCredentialException e) {
+                    if (e instanceof GetCredentialCancellationException) {
+                        call.reject("cancelado");
+                    } else {
+                        call.reject("Login Google falhou: " + e.getMessage());
+                    }
+                }
+            });
+    }
+
+    @PluginMethod
+    public void sair(PluginCall call) {
+        CredentialManager gerente = CredentialManager.create(getContext());
+        gerente.clearCredentialStateAsync(
+            new ClearCredentialStateRequest(),
+            new CancellationSignal(),
+            ContextCompat.getMainExecutor(getContext()),
+            new CredentialManagerCallback<Void, ClearCredentialException>() {
+                @Override
+                public void onResult(Void resultado) {
+                    call.resolve();
+                }
+
+                @Override
+                public void onError(ClearCredentialException e) {
+                    call.resolve();
+                }
+            });
+    }
+}
+'''
+
+
+def preparar_login_google() -> list[str]:
+    """Plugin de login Google nativo (Credential Manager)."""
+    import json
+
+    feitos = []
+    java_raiz = ROOT / "android" / "app" / "src" / "main" / "java"
+    main_activities = list(java_raiz.rglob("MainActivity.java"))
+    if not main_activities:
+        return feitos
+    main_activity = main_activities[0]
+    pacote = ".".join(main_activity.parent.relative_to(java_raiz).parts)
+
+    # Cliente OAuth web (client_type 3) do google-services.json da raiz
+    cliente_web = ""
+    gs = ROOT / "google-services.json"
+    if gs.exists():
+        dados = json.loads(gs.read_text(encoding="utf-8"))
+        for cliente in dados.get("client", []):
+            for oauth in cliente.get("oauth_client", []):
+                if oauth.get("client_type") == 3:
+                    cliente_web = oauth.get("client_id", "")
+    if not cliente_web:
+        print("AVISO: cliente OAuth web ausente; login Google nativo "
+              "nao vai funcionar", file=sys.stderr)
+        return feitos
+
+    destino = main_activity.parent / "LoginGooglePlugin.java"
+    destino.write_text(
+        PLUGIN_LOGIN_GOOGLE_JAVA.replace("__PACOTE__", pacote)
+        .replace("__CLIENTE_WEB__", cliente_web),
+        encoding="utf-8",
+    )
+    feitos.append("plugin LoginGoogle")
+
+    texto = main_activity.read_text(encoding="utf-8")
+    if "LoginGooglePlugin" not in texto:
+        texto = texto.replace(
+            "registerPlugin(AtualizacaoApkPlugin.class);",
+            "registerPlugin(AtualizacaoApkPlugin.class);\n"
+            "        registerPlugin(LoginGooglePlugin.class);",
+            1,
+        )
+        main_activity.write_text(texto, encoding="utf-8")
+        feitos.append("plugin registrado no MainActivity")
+
+    # Dependencias do Credential Manager no build.gradle do app
+    app = BUILD_GRADLE.read_text(encoding="utf-8")
+    dependencias = [
+        "androidx.credentials:credentials:1.3.0",
+        "androidx.credentials:credentials-play-services-auth:1.3.0",
+        "com.google.android.libraries.identity.googleid:googleid:1.1.1",
+    ]
+    faltando = [d for d in dependencias if d not in app]
+    if faltando:
+        bloco = "\ndependencies {\n" + "".join(
+            f"    implementation '{d}'\n" for d in faltando
+        ) + "}\n"
+        BUILD_GRADLE.write_text(app + bloco, encoding="utf-8")
+        feitos.append("dependencias Credential Manager")
+    return feitos
+
 def preparar_assinatura() -> bool:
     caminho = os.environ.get("ANDROID_KEYSTORE_PATH")
     if not caminho:
@@ -532,11 +707,13 @@ def main() -> int:
     versao = ajustar_versao()
     fcm = preparar_fcm()
     atualizacao = preparar_atualizacao()
+    login_google = preparar_login_google()
     assinatura = preparar_assinatura()
     print(
         f"Ícones gerados (fundo {fundo}); permissões adicionadas: {adicionadas}; "
         f"versão {versao} ({VERSAO_CODIGO}); FCM: {fcm}; "
         f"atualização no app: {atualizacao}; "
+        f"login Google nativo: {login_google}; "
         f"assinatura release: {assinatura}"
     )
     return 0
