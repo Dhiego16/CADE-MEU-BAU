@@ -27,7 +27,7 @@ export const TERMOS: Record<TermoId, Termo> = {
       ...BASE,
       'Ao entrar com o Google, o app recebe seu nome, e-mail e foto de perfil da conta Google, usados apenas para identificar você dentro do app.',
       'Seus favoritos (pontos e linhas) e trajetos salvos são guardados na nuvem (Firebase, do Google) ligados à sua conta, com a única finalidade de sincronizar entre os seus aparelhos. Nenhum dado é vendido ou usado para publicidade.',
-      'Base legal (LGPD): seu consentimento, dado ao aceitar este termo e entrar com a conta. Você pode revogar a qualquer momento: "Sair" interrompe a sincronização neste aparelho e "Apagar dados da nuvem" exclui favoritos, trajetos e o cofre guardados na nuvem (os dados continuam neste aparelho).',
+      'Base legal (LGPD): seu consentimento, dado ao aceitar este termo e entrar com a conta. Você pode revogar a qualquer momento: "Sair" interrompe a sincronização neste aparelho e "Apagar dados da nuvem" exclui favoritos, trajetos e o cofre guardados na nuvem e "Excluir minha conta" apaga também a conta do app (nos dois casos, os dados continuam neste aparelho).',
       'Seus direitos (LGPD): acessar, corrigir e excluir seus dados — favoritos e trajetos você edita e apaga no próprio app, e a exclusão da nuvem é imediata pelo botão acima.',
     ],
   },
