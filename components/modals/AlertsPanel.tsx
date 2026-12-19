@@ -98,8 +98,8 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
     setLineNumber('');
     setWalkMinutes(0);
     setFormSuccess(walkMinutes > 0
-      ? `Alerta "hora de sair" criado! Ele avisa quando faltar ~${walkMinutes} min — o tempo da sua caminhada.`
-      : 'Alerta todo dia criado! Ele dispara sozinho nos dias escolhidos.');
+      ? `Alerta "hora de sair" criado! Avisa a ~${walkMinutes} min.`
+      : 'Alerta todo dia criado!');
   };
 
   return (
@@ -265,9 +265,7 @@ const AlertsPanel: React.FC<AlertsPanelProps> = ({
             </div>
             {walkMinutes > 0 && (
               <p className={`text-[10px] font-bold ${theme.subtext} mt-2 leading-relaxed`}>
-                Alerta "hora de sair": avisa quando o ônibus estiver a ~{walkMinutes} min
-                do ponto — o tempo da sua caminhada. O "avisar quando faltar" acima
-                fica desligado nesse modo.
+                Hora de sair: avisa a ~{walkMinutes} min do ponto.
               </p>
             )}
           </div>
