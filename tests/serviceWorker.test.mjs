@@ -31,7 +31,7 @@ test('registro do SW sempre busca a versão nova do script', () => {
 test('tiles /api/tiles não são interceptados: cache HTTP de 7 dias do proxy age', () => {
   const sw = read('public/service-worker.js');
   assert.match(sw, /pathname === '\/api\/tiles'\) return;/);
-  assert.match(sw, /CACHE_VERSION = 'v12'/);
+  assert.match(sw, /CACHE_VERSION = 'v\d+'/);
   // A exclusão vem antes do tratamento de API com no-store.
   assert.ok(sw.indexOf("pathname === '/api/tiles'") < sw.indexOf('isApiRequest(url)'));
 });

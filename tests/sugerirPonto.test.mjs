@@ -146,8 +146,8 @@ test('Worker admin: listagem usa metadata da chave, sem KV.get por sugestão', a
   const corpo = await res.json();
   assert.equal(corpo.sugestoes.length, 80);
   assert.equal(corpo.truncado, false);
-  // Só o get do rate limit do PIN; nenhum get por sugestão.
-  assert.equal(gets, 1);
+  // Rate limit do PIN + versão das sugestões; nenhum get por sugestão.
+  assert.equal(gets, 2);
 });
 
 test('Worker admin: PIN confere só exato e nome do ponto aprovado', async () => {

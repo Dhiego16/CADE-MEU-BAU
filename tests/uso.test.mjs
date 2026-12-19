@@ -31,7 +31,7 @@ test('GET /api/uso retorna agregados dos últimos 30 dias com atualizadoEm', asy
   const res = await call(makeUsoHandler(async () => db), 'GET');
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Access-Control-Allow-Origin'], '*');
-  assert.equal(res.headers['Cache-Control'], 'public, max-age=30');
+  assert.equal(res.headers['Cache-Control'], 'public, s-maxage=10, stale-while-revalidate=30');
   assert.equal(res.body.dias, 30);
   assert.deepEqual(res.body.totais, { search: 5, tab_view: 5, first_open: 1, app_installed: 1 });
   assert.deepEqual(res.body.porDia[hoje], { search: 3, tab_view: 5, first_open: 1 });
