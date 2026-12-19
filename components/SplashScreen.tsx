@@ -32,7 +32,7 @@ export function BusIcon({
   );
 }
 
-const SplashScreen: React.FC = () => {
+const SplashScreen: React.FC<{ lightTheme?: boolean }> = ({ lightTheme = false }) => {
   const [logoFailed, setLogoFailed] = useState(false);
   // Dentro do APK, a versão da casca no rodapé da abertura. Fora dele
   // não há versão de casca: não mostrar número nenhum.
@@ -45,7 +45,7 @@ const SplashScreen: React.FC = () => {
   );
 
   return (
-    <div className="fixed inset-0 z-[100] flex w-full flex-col items-center justify-center overflow-hidden bg-black px-8 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center">
+    <div className={`fixed inset-0 z-[100] flex w-full flex-col items-center justify-center overflow-hidden ${lightTheme ? 'bg-gray-100' : 'bg-black'} px-8 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center`}>
       <p className="mb-7 text-[10px] font-bold uppercase tracking-[0.4em] text-slate-500">
         Goiânia • Senador Canedo
       </p>
@@ -71,7 +71,7 @@ const SplashScreen: React.FC = () => {
       </p>
 
       {/* Pista: tracejado amarelo deslizando e um ônibus atravessando. */}
-      <div className="relative h-12 w-64 max-w-[75vw] overflow-hidden rounded-full bg-white/[0.06]">
+      <div className={`relative h-12 w-64 max-w-[75vw] overflow-hidden rounded-full ${lightTheme ? 'bg-black/[0.06]' : 'bg-white/[0.06]'}`}>
         <div className="absolute left-0 right-0 top-1/2 h-[3px] -translate-y-1/2 animate-[road_0.6s_linear_infinite] bg-[linear-gradient(90deg,#fbbf24_55%,transparent_55%)] bg-[length:28px_3px] bg-repeat-x" />
         <div className="absolute top-1/2 -translate-y-1/2 animate-[drive_2.4s_linear_infinite]">
           <BusIcon className="h-9 w-9" />
