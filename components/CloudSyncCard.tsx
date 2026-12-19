@@ -4,7 +4,7 @@ import { CloudSync } from '../hooks/useCloudSync';
 import { haptic } from '../utils';
 import { termoJaAceito, registrarAceite } from '../utils/termos';
 import TermoPrivacidade from './TermoPrivacidade';
-import { confirmar } from '../utils/popup';
+import { confirmar, avisar } from '../utils/popup';
 import { fotoContaUrl } from '../utils/avatar';
 
 interface CloudSyncCardProps {
@@ -153,6 +153,37 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
                 className="w-full border border-red-500/40 text-red-400 py-3.5 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.2em] transition-all disabled:opacity-50"
               >
                 Apagar dados da nuvem
+              </button>
+              <button
+                onClick={async () => {
+                  haptic(30);
+                  setMenuAberto(false);
+                  const ok = await confirmar({
+                    titulo: 'Excluir minha conta',
+                    mensagem: 'Isso apaga sua conta do Cadê Meu Baú e tudo que está na nuvem: favoritos, trajetos e o cofre do SitPass. Não tem como desfazer. Os dados que estão só neste aparelho continuam aqui.',
+                    textoConfirmar: 'Continuar',
+                    perigo: true,
+                  });
+                  if (!ok) return;
+                  const certeza = await confirmar({
+                    titulo: 'Tem certeza?',
+                    mensagem: 'Sua conta e os dados da nuvem serão apagados de vez. Para confirmar, toque em Excluir conta.',
+                    textoConfirmar: 'Excluir conta',
+                    perigo: true,
+                  });
+                  if (!certeza) return;
+                  const excluiu = await cloud.deleteAccount();
+                  await avisar(
+                    excluiu
+                      ? 'Sua conta foi excluída. Os dados deste aparelho continuam aqui.'
+                      : 'Não foi possível excluir a conta agora. Entre de novo e tente outra vez.',
+                    excluiu ? 'Conta excluída' : 'Não deu certo',
+                  );
+                }}
+                disabled={cloud.busy}
+                className="w-full bg-red-500 text-white py-3.5 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.2em] transition-all disabled:opacity-50"
+              >
+                Excluir minha conta
               </button>
               <button
                 onClick={() => setMenuAberto(false)}
