@@ -11,6 +11,8 @@ interface IosInstallModalProps {
   theme: ThemeTokens;
   onClose: () => void;
   onDismiss: () => void;
+  /** Android: baixa o APK oficial a partir do tutorial. */
+  onDownload?: () => void;
 }
 
 // Ícone de compartilhar único do app (components/icons.tsx), amarelo e
@@ -34,12 +36,15 @@ const STEPS: Record<InstallPlatform, Array<{ num: number; title: string; desc: R
     { num: 2, title: 'Role para baixo', desc: 'Procure "Adicionar à Tela de Início"' },
     { num: 3, title: 'Toque em "Adicionar"', desc: 'O app aparecerá na sua tela inicial!' },
   ],
-  // Android nao instala PWA: o caminho e o APK oficial (o banner baixa
-  // direto; estes passos sao a reserva se o modal abrir por aqui).
+  // Android nao instala PWA: o caminho e o APK oficial. O banner abre este
+  // tutorial antes de baixar, para o aviso do Play Protect/fonte
+  // desconhecida nao pegar a pessoa de surpresa.
   android: [
-    { num: 1, title: 'Toque em "Baixar o app"', desc: 'Baixa o aplicativo oficial do Cadê Meu Baú para Android' },
-    { num: 2, title: 'Abra o arquivo baixado', desc: 'O Android pode pedir para permitir a instalação de fonte desconhecida; permita só para concluir' },
-    { num: 3, title: 'Confirme em "Instalar"', desc: 'Pronto! Os alertas chegam mesmo com o app fechado!' },
+    { num: 1, title: 'Toque em "Baixar o app agora"', desc: 'Baixa o aplicativo oficial do Cadê Meu Baú para Android, direto do site oficial' },
+    { num: 2, title: 'Abra o arquivo baixado', desc: 'Toque na notificação do download ou abra o arquivo cade-meu-bau.apk na pasta Downloads' },
+    { num: 3, title: 'O aviso do Android é normal', desc: 'Se aparecer aviso do Play Protect ou de fonte desconhecida, é porque o app é baixado direto do site oficial, e não da loja. Toque em "Mais detalhes" e depois em "Instalar mesmo assim"; se pedir, permita instalar desta fonte só para concluir' },
+    { num: 4, title: 'Instale e abra o app', desc: 'Confirme em "Instalar", abra o Cadê Meu Baú e aceite as notificações para receber os alertas' },
+    { num: 5, title: 'Apague o ícone antigo', desc: 'Quem usava pelo navegador pode apagar o ícone antigo depois de abrir o app novo e conferir que está tudo certo' },
   ],
   'desktop-chromium': [
     { num: 1, title: 'Clique em instalar', desc: 'O ícone de instalar no canto direito da barra de endereço (ou no menu de três pontinhos)' },
@@ -58,8 +63,10 @@ const STEPS: Record<InstallPlatform, Array<{ num: number; title: string; desc: R
   ],
 };
 
-const IosInstallModal: React.FC<IosInstallModalProps> = ({ platform, isIosDevice, theme, onClose, onDismiss }) => {
-  const steps = STEPS[platform ?? (isIosDevice ? 'iphone-safari' : 'android')];
+const IosInstallModal: React.FC<IosInstallModalProps> = ({ platform, isIosDevice, theme, onClose, onDismiss, onDownload }) => {
+  const plat = platform ?? (isIosDevice ? 'iphone-safari' : 'android');
+  const steps = STEPS[plat];
+  const ehAndroid = plat === 'android';
 
   return (
     <div
@@ -67,12 +74,12 @@ const IosInstallModal: React.FC<IosInstallModalProps> = ({ platform, isIosDevice
       onClick={onClose}
     >
       <div
-        className={`${theme.card} border w-full max-w-sm rounded-[2rem] p-6 space-y-5`}
+        className={`${theme.card} border w-full max-w-sm rounded-[2rem] p-6 space-y-5 max-h-[calc(100dvh-2rem)] overflow-y-auto`}
         onClick={e => e.stopPropagation()}
         style={{ animation: 'slideUp 0.3s ease-out' }}
       >
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-black uppercase tracking-widest text-yellow-400">Como instalar</p>
+          <p className="text-[11px] font-black uppercase tracking-widest text-yellow-400">{ehAndroid ? 'Baixar o app oficial' : 'Como instalar'}</p>
           <button onClick={onClose} className="p-1 active:scale-95" aria-label="Fechar">
             <img src="/fechar.png" alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
           </button>
@@ -90,12 +97,29 @@ const IosInstallModal: React.FC<IosInstallModalProps> = ({ platform, isIosDevice
           ))}
         </div>
 
-        <button
-          onClick={() => { onClose(); onDismiss(); }}
-          className="w-full bg-yellow-400 text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest"
-        >
-          Entendi!
-        </button>
+        {ehAndroid && onDownload ? (
+          <>
+            <button
+              onClick={onDownload}
+              className="w-full bg-yellow-400 text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest active:scale-95"
+            >
+              Baixar o app agora
+            </button>
+            <button
+              onClick={() => { onClose(); onDismiss(); }}
+              className={`w-full ${theme.card} border py-3 rounded-2xl font-black text-[11px] uppercase tracking-widest active:scale-95`}
+            >
+              Depois
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={() => { onClose(); onDismiss(); }}
+            className="w-full bg-yellow-400 text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest"
+          >
+            Entendi!
+          </button>
+        )}
       </div>
     </div>
   );
