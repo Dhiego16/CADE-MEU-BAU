@@ -4,6 +4,7 @@ import { haptic } from '../utils';
 import {
   ATUALIZACAO_APK_EVENT,
   ApkPublicado,
+  apkGuardadoServe,
   pluginAtualizacaoApk,
 } from '../utils/apkUpdate';
 
@@ -29,12 +30,14 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
   const [percentual, setPercentual] = useState(0);
   const [baixados, setBaixados] = useState(0);
   const [total, setTotal] = useState(0);
+  const [jaBaixado, setJaBaixado] = useState(false);
   const baixandoRef = useRef(false);
 
   const baixar = async (alvo: ApkPublicado) => {
     const plugin = pluginAtualizacaoApk();
     if (!plugin || baixandoRef.current) return;
     baixandoRef.current = true;
+    setJaBaixado(false);
     setEstado('baixando');
     setPercentual(0);
     setBaixados(0);
@@ -57,12 +60,28 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
     }
   };
 
+  // Se a versão anunciada já foi baixada antes e a pessoa não instalou,
+  // oferece instalar direto do arquivo guardado, sem baixar de novo.
+  const preparar = async (alvo: ApkPublicado) => {
+    const plugin = pluginAtualizacaoApk();
+    try {
+      const guardado = await plugin?.baixado?.();
+      if (guardado && apkGuardadoServe(guardado, alvo)) {
+        setJaBaixado(true);
+        setPercentual(100);
+        setEstado('concluido');
+        return;
+      }
+    } catch { /* arquivo guardado ilegível: baixa de novo */ }
+    void baixar(alvo);
+  };
+
   useEffect(() => {
     const aoPedir = (e: Event) => {
       const alvo = (e as CustomEvent<{ publicado: ApkPublicado }>).detail?.publicado;
       if (!alvo) return;
       setPublicado(alvo);
-      void baixar(alvo);
+      void preparar(alvo);
     };
     window.addEventListener(ATUALIZACAO_APK_EVENT, aoPedir);
     return () => window.removeEventListener(ATUALIZACAO_APK_EVENT, aoPedir);
@@ -148,7 +167,9 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
         {estado === 'concluido' && (
           <>
             <p className={`text-[12px] font-bold leading-relaxed ${theme.subtext}`}>
-              Download concluído. Toque em instalar e confirme no Android: a
+{jaBaixado
+                ? `A versão ${publicado.versionName} já está baixada neste aparelho. Toque em instalar e confirme no Android: ela`
+                : 'Download concluído. Toque em instalar e confirme no Android: a'}
               versão {publicado.versionName} instala por cima, sem desinstalar e
               sem perder favoritos e alertas.
             </p>
