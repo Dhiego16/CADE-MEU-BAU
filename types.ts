@@ -80,6 +80,7 @@ export interface LeafletMap {
   setView: (center: [number, number], zoom: number, options?: object) => void;
   fitBounds: (bounds: [[number, number], [number, number]], options?: object) => void;
   getCenter: () => { lat: number; lng: number };
+  getZoom?: () => number;
   invalidateSize: () => void;
   on: (event: string, handler: () => void) => void;
   off: (event: string, handler: () => void) => void;
