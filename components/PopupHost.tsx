@@ -39,14 +39,14 @@ const PopupHost: React.FC<Props> = ({ theme, lightTheme }) => {
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
       onClick={() => responder(false)}
       role="alertdialog"
       aria-modal="true"
       aria-label={atual.titulo ?? atual.mensagem}
     >
       <div
-        className={`${theme.card} border rounded-[2rem] p-6 w-full max-w-sm space-y-4`}
+        className={`${theme.card} border rounded-[2rem] p-6 w-full max-w-sm space-y-4 text-center`}
         style={{ animation: 'slideUp 0.25s ease-out' }}
         onClick={e => e.stopPropagation()}
       >

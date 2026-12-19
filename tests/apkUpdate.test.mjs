@@ -116,6 +116,30 @@ test('plugin nativo baixa e instala sem navegador; casca antiga cai no navegador
   assert.match(utils, /abrirDownload\(publicado\.url\)/);
 });
 
+test('marcador fica dentro do bloco android da config (fora dele é ignorado)', () => {
+  assert.match(capacitorConfig, /android:\s*\{[\s\S]*?appendUserAgent: 'CadeMeuBauAPK\/\d+'/);
+});
+
+test('versão instalada vem do plugin nativo antes do marcador (sem loop de aviso)', () => {
+  const utils = readFileSync(join(root, 'utils/apkUpdate.ts'), 'utf8');
+  assert.match(utils, /versaoInstaladaReal/);
+  assert.match(utils, /pluginAtualizacaoApk\(\)\?\.info\(\)/);
+  // Checagem automática e botão manual usam a versão real, não só o UA.
+  assert.equal((utils.match(/await versaoInstaladaReal\(\)/g) || []).length, 2);
+  // Na última versão, não avisa nem baixa de novo.
+  const publicado = parseApkPublicado(apkJson);
+  assert.equal(deveAvisarApk({ instalada: publicado.versionCode, publicado, adiado: null, agora: 0 }), false);
+});
+
+test('modais da atualização e do tutorial centralizados na tela', () => {
+  for (const arquivo of ['components/AtualizacaoApkHost.tsx', 'components/PopupHost.tsx', 'components/modals/IosInstallModal.tsx']) {
+    const fonte = readFileSync(join(root, arquivo), 'utf8');
+    assert.match(fonte, /flex items-center justify-center/, arquivo);
+    assert.doesNotMatch(fonte, /items-end/, arquivo);
+    assert.match(fonte, /text-center/, arquivo);
+  }
+});
+
 test('Minha conta tem Verificar atualização e a versão instalada, só no APK', () => {
   const conta = readFileSync(join(root, 'components/AccountPanel.tsx'), 'utf8');
   assert.match(conta, /Verificar atualização/);

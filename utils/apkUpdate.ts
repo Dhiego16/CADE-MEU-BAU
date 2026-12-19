@@ -12,10 +12,14 @@
 //   arquivo junto com VERSAO_CODIGO/VERSAO_NOME em
 //   scripts/android_preparar.py e o marcador em capacitor.config.ts
 //   (o teste tests/apkUpdate.test.mjs garante que os três batem).
-// - A versão instalada vem do marcador CadeMeuBauAPK/<versionCode> que a
-//   casca acrescenta ao user-agent (appendUserAgent no
-//   capacitor.config.ts). A primeira casca oficial (1.2.0) saiu antes do
-//   marcador: dentro do app nativo sem marcador, a instalada é essa base.
+// - A versão instalada vem, nesta ordem: do plugin nativo
+//   AtualizacaoApk.info() (a casca sabe a própria versão), do marcador
+//   CadeMeuBauAPK/<versionCode> no user-agent (android.appendUserAgent
+//   no capacitor.config.ts) e, sem nenhum dos dois, da primeira casca
+//   oficial (1.2.0), anterior ao marcador. O marcador já esteve fora do
+//   bloco android da config e nunca chegou ao user-agent: quem confiava
+//   só nele via sempre a base antiga e o aviso de atualização repetia
+//   mesmo já estando na última versão (18/12/2026).
 // - Fora do APK (site, PWA, iPhone) nada aparece: a checagem só roda com
 //   a ponte nativa do Capacitor presente.
 // - "Depois" adia o aviso por 3 dias para aquela versão; se sair uma
@@ -169,11 +173,23 @@ export function iniciarDownloadAtualizacao(publicado: ApkPublicado): void {
 }
 
 /** Consulta manual (botão em Minha conta): instalada x publicada. */
+/** Versão instalada de verdade: plugin nativo primeiro, marcador depois. */
+export async function versaoInstaladaReal(): Promise<number | null> {
+  if (!ehAppNativo()) return null;
+  try {
+    const info = await pluginAtualizacaoApk()?.info();
+    if (info && Number.isInteger(info.versionCode) && info.versionCode > 0) {
+      return info.versionCode;
+    }
+  } catch { /* cai no marcador/base abaixo */ }
+  return versaoInstaladaApk(navigator.userAgent, true);
+}
+
 export async function consultarAtualizacaoApk(): Promise<{
   instalada: number | null;
   publicado: ApkPublicado | null;
 }> {
-  const instalada = versaoInstaladaApk(navigator.userAgent, ehAppNativo());
+  const instalada = await versaoInstaladaReal();
   const res = await fetch('/apk.json', { cache: 'no-store' });
   if (!res.ok) throw new Error('apk.json indisponível');
   return { instalada, publicado: parseApkPublicado(await res.json()) };
@@ -190,6 +206,9 @@ export function nomeVersaoInstalada(
     202612181: '1.2.0',
     202612182: '1.2.1',
     202612183: '1.2.2',
+    202612184: '1.2.3',
+    202612185: '1.2.4',
+    202612186: '1.2.5',
   };
   return conhecidas[instalada] ?? null;
 }
@@ -201,7 +220,7 @@ export function nomeVersaoInstalada(
  */
 export async function verificarAtualizacaoApk(): Promise<void> {
   try {
-    const instalada = versaoInstaladaApk(navigator.userAgent, ehAppNativo());
+    const instalada = await versaoInstaladaReal();
     if (instalada === null) return;
 
     const res = await fetch('/apk.json', { cache: 'no-store' });
