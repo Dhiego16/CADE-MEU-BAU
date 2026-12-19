@@ -115,6 +115,12 @@ export const MENSAGEM_MANUTENCAO_DADOS_SALVOS =
 
 export const URL_PORTAL_BILHETE_UNICO = 'https://bilheteunico.sitpass.com.br/';
 
+// Comprar crédito do Bilhete Único pelo WhatsApp (link oficial informado
+// pelo Dhiego em 19/12/2026), já com a mensagem pronta.
+export const URL_WHATSAPP_CREDITO =
+  'https://wa.me/556231108938?text=' +
+  encodeURIComponent('Olá, quero comprar crédito para o Bilhete Único.');
+
 // ── Nova consulta via Portal do Bilhete Único ────────────────────────────────
 // O portal pede CPF + senha de conta criada pelo próprio usuário. O app
 // manda as credenciais para o Worker (POST /saldo-portal), que faz login
