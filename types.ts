@@ -74,6 +74,7 @@ export interface LeafletMarker {
   setIcon: (icon: object) => void;
   setPopupContent: (content: string) => void;
   on: (event: string, handler: () => void) => LeafletMarker;
+  getElement?: () => HTMLElement | undefined;
 }
 
 export interface LeafletMap {
