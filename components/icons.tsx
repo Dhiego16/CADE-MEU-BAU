@@ -38,16 +38,16 @@ export const PinIcon = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
-// Mesmo desenho do marcador /onibus.svg (frente do ônibus: para-brisa
-// dividido, retrovisores e faróis), em traço currentColor para os cards.
+// Mesmo desenho do ônibus novo do mapa (frente arredondada, para-brisa
+// único e faróis), em traço currentColor para os cards.
 export const BusIcon = ({ size = 16, className }: IconProps) => (
   <svg {...svgProps(size, className)}>
-    <path d="M5 17V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5V17a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />
-    <path d="M7.5 7h4v4.5h-4zM12.5 7h4v4.5h-4z" />
-    <path d="M5 11H3.8A.8.8 0 0 1 3 10.2V8.8A.8.8 0 0 1 3.8 8H5M19 11h1.2a.8.8 0 0 0 .8-.8V8.8A.8.8 0 0 0 20.2 8H19" />
-    <circle cx="8.2" cy="15.4" r="1" />
-    <circle cx="15.8" cy="15.4" r="1" />
-    <path d="M10.6 15.4h2.8M7.5 19v1.5M16.5 19v1.5" />
+    <rect x="4.5" y="4" width="15" height="14" rx="4" />
+    <rect x="7" y="6.5" width="10" height="5" rx="1.8" />
+    <path d="M7 13.8h10" />
+    <circle cx="8.4" cy="15.8" r="1" />
+    <circle cx="15.6" cy="15.8" r="1" />
+    <path d="M7.5 18v2M16.5 18v2" />
   </svg>
 );
 
