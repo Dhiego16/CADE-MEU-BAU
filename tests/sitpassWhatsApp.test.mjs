@@ -19,6 +19,10 @@ test('aba SitPass mostra o botão nos estados conectado, sem conta e manutençã
   assert.match(aba, /Comprar crédito/);
   assert.match(aba, /Pelo WhatsApp, com Pix/);
   assert.equal((aba.match(/BotaoCreditoWhatsApp/g) || []).length, 3);
+  // Acima de tudo na aba (pedido do Dhiego em 19/12/2026): primeiro
+  // elemento nos dois estados, antes do cartão principal e do aviso.
+  assert.ok(aba.indexOf('<BotaoCreditoWhatsApp') < aba.indexOf('SitPass em manutenção'));
+  assert.ok(aba.lastIndexOf('<BotaoCreditoWhatsApp') < aba.indexOf('A consulta de saldo mudou'));
 });
 
 test('/sobre menciona comprar crédito pelo WhatsApp', () => {
