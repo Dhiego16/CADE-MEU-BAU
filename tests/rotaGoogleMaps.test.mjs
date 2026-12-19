@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { montarUrlRotaGoogleMaps } from '../utils/rotaGoogleMaps.ts';
+import { montarUrlRotaGoogleMaps, montarUrlEsquemaGoogleMaps, ehIosStandalone } from '../utils/rotaGoogleMaps.ts';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
@@ -39,4 +39,18 @@ test('botão abre o Maps no gesto do toque, sem esperar o GPS (iPhone/PWA)', () 
   assert.match(tab, /window\.open\('about:blank', '_blank'\)/);
   assert.doesNotMatch(tab, /await pegarGps/);
   assert.match(tab, /Localização negada\. Permita a localização ou digite o endereço\./);
+});
+
+test('PWA do iPhone abre o app Google Maps, sem prender a volta na folha do Safari', () => {
+  const url = new URL(montarUrlEsquemaGoogleMaps('-16.7335,-49.0849', 'Terminal Senador Canedo'));
+  assert.equal(url.protocol, 'comgooglemaps:');
+  assert.equal(url.searchParams.get('saddr'), '-16.7335,-49.0849');
+  assert.equal(url.searchParams.get('daddr'), 'Terminal Senador Canedo');
+  assert.equal(url.searchParams.get('directionsmode'), 'transit');
+  assert.equal(ehIosStandalone('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', true), true);
+  assert.equal(ehIosStandalone('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', false), false);
+  assert.equal(ehIosStandalone('Mozilla/5.0 (Linux; Android 14)', true), false);
+  const tab = read('components/tabs/RouteTab.tsx');
+  assert.match(tab, /montarUrlEsquemaGoogleMaps/);
+  assert.match(tab, /visibilitychange/);
 });
