@@ -191,7 +191,7 @@ const StopSearchAutocomplete: React.FC<StopSearchAutocompleteProps> = ({
                 className="shrink-0 w-8 h-8 rounded-xl flex items-center justify-center"
                 style={{ background: 'rgba(251,191,36,0.12)', border: '1px solid rgba(251,191,36,0.25)' }}
               >
-                <img src="/ponto.png" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
+                <img src="/ponto.svg" alt="" style={{ width: 16, height: 16, objectFit: 'contain' }} />
               </div>
               <div className="min-w-0 flex-1">
                 <p className={`font-black text-[12px] uppercase truncate ${theme.destText}`}>
