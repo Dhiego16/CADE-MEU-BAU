@@ -44,8 +44,16 @@ test('/sobre Android: botao Usar sem baixar entre baixar e Ver como funciona', (
   assert.ok(landing.indexOf('id="heroSemBaixar"') < landing.indexOf('Ver como funciona'));
 });
 
-test('/sobre: botao Voltar para os horarios no topo, levando pra tela inicial', () => {
-  assert.match(landing, /class="voltar-row"/);
+test('/sobre: Voltar para os horarios so para quem veio do app', () => {
+  // Escondido por padrao: quem entra direto pelo link de divulgacao nao ve.
+  assert.match(landing, /class="voltar-row" id="voltarRow" hidden/);
   assert.match(landing, /href="\/">.*Voltar para os horários/s);
   assert.ok(landing.indexOf('Voltar para os horários') < landing.indexOf('Saiba quando'));
+  // Aparece com a marca ?doapp=1 ou vindo de outra pagina do proprio site.
+  assert.match(landing, /doapp=1/);
+  assert.match(landing, /document\.referrer/);
+  assert.match(landing, /getElementById\('voltarRow'\)\.hidden = false/);
+  // O link dentro do app marca a origem, mantendo o href limpo pro Google.
+  assert.match(app, /href="\/sobre"/);
+  assert.match(app, /window\.location\.href = '\/sobre\?doapp=1'/);
 });
