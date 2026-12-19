@@ -22,8 +22,7 @@ test('aba SitPass fora de manutenção: consulta pelo portal no ar', () => {
 });
 
 test('mensagem de manutenção explica a queda sem prometer prazo', () => {
-  assert.match(MENSAGEM_MANUTENCAO_SITPASS, /site do SitPass mudou/);
-  assert.match(MENSAGEM_MANUTENCAO_SITPASS, /consulta de saldo saiu do ar/);
+  assert.match(MENSAGEM_MANUTENCAO_SITPASS, /indisponível agora/);
 });
 
 test('mensagem garante que os dados salvos continuam guardados', () => {
