@@ -111,10 +111,12 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, favCount, lightTheme =
         className={`lg-nav-glow ${lightTheme ? 'lg-nav-glow-light' : ''} pointer-events-none absolute -inset-x-2 -bottom-2 -top-3 rounded-full`}
       />
       <div className={`${glass} lg-nav-bar relative flex rounded-full p-1.5`}>
-        {/* Lente de vidro que desliza entre as abas */}
+        {/* Lente de vidro que desliza entre as abas. Raio de 20px (não
+            círculo completo): na altura do rótulo, a curva do círculo
+            comia as pontas e o FAVORITOS vazava da lente. */}
         <div
           aria-hidden
-          className={`lg-lens lg-nav-lens ${lightTheme ? 'lg-lens-light lg-nav-lens-light' : 'lg-lens-dark lg-nav-lens-dark'} absolute bottom-1.5 left-1.5 top-1.5 rounded-full`}
+          className={`lg-lens lg-nav-lens ${lightTheme ? 'lg-lens-light lg-nav-lens-light' : 'lg-lens-dark lg-nav-lens-dark'} absolute bottom-1.5 left-1.5 top-1.5 rounded-[20px]`}
           style={{
             width: 'calc((100% - 12px) / 5)',
             transform: `translateX(${activeIndex * 100}%)`,
@@ -122,13 +124,27 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, favCount, lightTheme =
           }}
         >
           {/* key troca a cada aba: reinicia o assentamento líquido */}
-          <span key={activeIndex} className="lg-nav-lens-inner absolute inset-0 rounded-full" />
+          <span key={activeIndex} className="lg-nav-lens-inner absolute inset-0 rounded-[20px]" />
         </div>
         {NAV_ITEMS.map(({ tab, icon, label }) => {
           const active = activeTab === tab;
           const labelColor = active
             ? (lightTheme ? 'text-amber-700' : 'text-yellow-300')
             : (lightTheme ? 'text-gray-600' : 'text-white/60');
+          // Rótulo longo (Favoritos/SitPass): mesma altura de fonte,
+          // condensado na horizontal para caber dentro da lente ativa
+          // sem vazar as pontas, inclusive em tela estreita.
+          const longLabel = label.length >= 7;
+          const labelSize = longLabel
+            ? 'tracking-[0.02em]'
+            : 'tracking-[0.05em] min-[380px]:tracking-[0.1em]';
+          // Ícone do SitPass é azul bem clarinho: no tema claro ele
+          // lavava sobre o vidro branco/lente amarela. Reforça só ele,
+          // só no claro; no escuro o azul claro já contrasta.
+          const sitpassLight = tab === 'sitpass' && lightTheme;
+          const iconFilter = sitpassLight
+            ? `saturate(1.6) contrast(1.25) brightness(0.8)${active ? ' drop-shadow(0 2px 6px rgba(250,204,21,0.45))' : ''}`
+            : (active ? 'drop-shadow(0 2px 6px rgba(250,204,21,0.45))' : 'saturate(0.85)');
           return (
             <button
               key={tab}
@@ -144,8 +160,8 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, favCount, lightTheme =
                   width: 24,
                   height: 24,
                   transform: active ? 'translateY(-1px) scale(1.12)' : 'scale(1)',
-                  opacity: active ? 1 : 0.72,
-                  filter: active ? 'drop-shadow(0 2px 6px rgba(250,204,21,0.45))' : 'saturate(0.85)',
+                  opacity: active || sitpassLight ? 1 : 0.72,
+                  filter: iconFilter,
                 }}
               >
                 <img src={icon} alt="" style={{ width: 24, height: 24, objectFit: 'contain' }} />
@@ -155,7 +171,10 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, favCount, lightTheme =
                   </span>
                 )}
               </span>
-              <span className={`lg-nav-label whitespace-nowrap text-[8px] font-black uppercase tracking-[0.05em] transition-colors duration-300 min-[380px]:text-[9px] min-[380px]:tracking-[0.1em] ${labelColor}`}>
+              <span
+                className={`lg-nav-label whitespace-nowrap text-[8px] font-black uppercase transition-colors duration-300 min-[380px]:text-[9px] ${labelSize} ${labelColor}`}
+                style={longLabel ? { transform: 'scaleX(0.86)' } : undefined}
+              >
                 {label}
               </span>
             </button>
