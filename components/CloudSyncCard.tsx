@@ -40,10 +40,10 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
 
   if (!cloud.user) {
     return (
-      <div className={`${theme.card} border ${border} rounded-2xl p-4 space-y-3`}>
-        <div className="flex items-center gap-3">
+      <div className={`${theme.card} border ${border} rounded-2xl p-4 space-y-3 text-center`}>
+        <div className="flex flex-col items-center gap-2 text-center">
           <span className="text-2xl" aria-hidden>☁️</span>
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0">
             <p className="font-black text-[10px] uppercase tracking-widest">Guarde seus favoritos na nuvem</p>
             <p className={`text-[9px] font-bold mt-1 leading-relaxed ${theme.subtext}`}>
               Entre com o Google para ter favoritos, trajetos e cartões em qualquer aparelho.
@@ -53,7 +53,7 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
             )}
           </div>
         </div>
-        <TermoPrivacidade termoId="conta" aceito={termoAceito} onChange={setTermoAceito} theme={theme} lightTheme={lightTheme} />
+        <TermoPrivacidade termoId="conta" aceito={termoAceito} onChange={setTermoAceito} theme={theme} lightTheme={lightTheme} centralizado />
         <button
           onClick={() => { haptic(30); registrarAceite('conta'); void cloud.signIn(); }}
           disabled={cloud.busy || !termoAceito}
@@ -85,17 +85,17 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
     <>
       <button
         onClick={() => { haptic(20); setMenuAberto(true); }}
-        className={`${theme.card} border ${border} rounded-2xl p-3 w-full flex items-center gap-3 text-left active:scale-[0.99] transition-transform`}
+        className={`${theme.card} border ${border} rounded-2xl p-3 w-full flex flex-col items-center gap-2 text-center active:scale-[0.99] transition-transform`}
         aria-label="Opções da conta"
       >
         {avatar}
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0 max-w-full">
           <p className="font-black text-[10px] uppercase tracking-widest truncate">{first}</p>
           <p className={`text-[9px] font-bold mt-0.5 ${cloud.status === 'error' ? 'text-red-400' : theme.subtext}`}>
             ☁️ {statusText}
           </p>
         </div>
-        <span className={`text-sm font-black ${theme.subtext} shrink-0`} aria-hidden>›</span>
+        
       </button>
 
       {menuAberto && (
@@ -111,9 +111,9 @@ const CloudSyncCard: React.FC<CloudSyncCardProps> = ({ cloud, theme, lightTheme 
             style={{ animation: 'slideUp 0.25s ease-out' }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col items-center gap-2 text-center">
               {avatar}
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 max-w-full">
                 <p className="font-black text-[11px] uppercase tracking-widest truncate">{cloud.user.name || first}</p>
                 <p className={`text-[10px] font-bold truncate ${theme.subtext}`}>{cloud.user.email}</p>
                 <p className={`text-[9px] font-bold mt-0.5 ${cloud.status === 'error' ? 'text-red-400' : theme.subtext}`}>
