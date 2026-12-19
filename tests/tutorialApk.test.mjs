@@ -35,3 +35,11 @@ test('/sobre: tutorial no painel, topo/fim e secao Android', () => {
   assert.match(landing, /Apague o ícone antigo/);
   assert.match(landing, /apagar o ícone antigo/);
 });
+
+test('/sobre Android: botao Usar sem baixar entre baixar e Ver como funciona', () => {
+  assert.match(landing, /id="heroSemBaixar" hidden>Usar sem baixar/);
+  assert.match(landing, /id="finalSemBaixar" hidden>Usar sem baixar/);
+  assert.match(landing, /heroSemBaixar', 'finalSemBaixar'/);
+  assert.ok(landing.indexOf('id="heroCta"') < landing.indexOf('id="heroSemBaixar"'));
+  assert.ok(landing.indexOf('id="heroSemBaixar"') < landing.indexOf('Ver como funciona'));
+});
