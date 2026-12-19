@@ -95,3 +95,31 @@ test('App chama a checagem e a /sobre explica a atualização', () => {
   assert.match(landing, /versão nova do aplicativo, ele avisa dentro do app/);
   assert.match(landing, /instala por cima, sem desinstalar/);
 });
+
+test('download dentro do app: telinha com progresso, erro e instalar', () => {
+  const host = readFileSync(join(root, 'components/AtualizacaoApkHost.tsx'), 'utf8');
+  assert.match(host, /role="progressbar"/);
+  assert.match(host, /Baixando a versão/);
+  assert.match(host, /Tentar de novo/);
+  assert.match(host, /Instalar agora/);
+  assert.match(host, /precisaPermissao/);
+  assert.match(app, /AtualizacaoApkHost/);
+});
+
+test('plugin nativo baixa e instala sem navegador; casca antiga cai no navegador', () => {
+  assert.match(preparar, /class AtualizacaoApkPlugin/);
+  assert.match(preparar, /REQUEST_INSTALL_PACKAGES/);
+  assert.match(preparar, /FileProvider/);
+  assert.match(preparar, /registerPlugin\(AtualizacaoApkPlugin\.class\)/);
+  const utils = readFileSync(join(root, 'utils/apkUpdate.ts'), 'utf8');
+  assert.match(utils, /pluginAtualizacaoApk\(\)/);
+  assert.match(utils, /abrirDownload\(publicado\.url\)/);
+});
+
+test('Minha conta tem Verificar atualização e a versão instalada, só no APK', () => {
+  const conta = readFileSync(join(root, 'components/AccountPanel.tsx'), 'utf8');
+  assert.match(conta, /Verificar atualização/);
+  assert.match(conta, /Versão instalada:/);
+  assert.match(conta, /\{noApk && \(/);
+  assert.match(conta, /iniciarDownloadAtualizacao\(publicado\)/);
+});
