@@ -150,6 +150,7 @@
     .btn-g { color: var(--text); background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16); }
     .btn-g:hover { background: rgba(255,255,255,0.14); transform: translateY(-2px); }
     .btn-sm { padding: 11px 20px; font-size: 13px; }
+    .btn[hidden] { display: none; }
     .btn .btn-logo { width: 26px; height: 26px; border-radius: 7px; flex: none; display: block; }
 
     /* ───────── HERO ───────── */
@@ -382,6 +383,7 @@
         <p class="lead">Previsão ao vivo, mapa com o ônibus se movendo, alerta no celular e até se está lotado. Tudo grátis, sem anúncio e sem precisar criar conta.</p>
         <div class="cta-row">
           <a class="btn btn-y" href="/" id="heroCta"><img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Abrir o app</a>
+          <a class="btn btn-g" href="/" id="heroSemBaixar" hidden>Usar sem baixar</a>
           <a class="btn btn-g" href="#como-funciona">Ver como funciona</a>
         </div>
         <div class="trust">
@@ -627,6 +629,7 @@
       <div class="final-box glass">
         <h2 class="display" id="t-final">Chega de<br><em>perder o baú.</em></h2>
         <a class="btn btn-y" href="/" id="ctaBtn" style="padding:20px 46px;font-size:15px"><img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Abrir o app agora</a>
+        <div style="margin-top:14px"><a class="btn btn-g" href="/" id="finalSemBaixar" hidden>Usar sem baixar</a></div>
         <small>Grátis · Sem cadastro · Funciona no celular</small>
       </div>
     </section>
@@ -772,6 +775,11 @@
           if (!a) return;
           a.href = APK_URL;
           a.innerHTML = '<img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Baixar o app para Android';
+        });
+        // Android tambem pode usar pelo site, sem baixar o APK.
+        ['heroSemBaixar', 'finalSemBaixar'].forEach(function (id) {
+          var a = document.getElementById(id);
+          if (a) a.removeAttribute('hidden');
         });
         var trust = document.querySelectorAll('.trust span');
         if (trust[2]) trust[2].textContent = 'App oficial para Android';
