@@ -53,7 +53,7 @@ const PopupHost: React.FC<Props> = ({ theme, lightTheme }) => {
         {atual.titulo && (
           <p className={`font-black text-sm uppercase tracking-widest ${theme.text}`}>{atual.titulo}</p>
         )}
-        <p className={`text-[12px] font-bold leading-relaxed ${theme.subtext}`}>{atual.mensagem}</p>
+        <p className={`text-[12px] font-bold leading-relaxed whitespace-pre-line ${theme.subtext}`}>{atual.mensagem}</p>
         <div className="flex gap-2">
           {!atual.somenteAviso && (
             <button
