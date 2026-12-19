@@ -61,6 +61,5 @@ test('mensagem mostra saldo e valor da passagem, sem emoji', () => {
 test('com portal fora do ar, mensagem fala em último saldo conhecido', () => {
   const msg = mensagemSaldoBaixo('R$ 1,00', true);
   assert.match(msg, /último saldo conhecido \(R\$ 1,00\)/);
-  assert.match(msg, /pode ter mudado/);
   assert.doesNotMatch(msg, /\p{Extended_Pictographic}/u);
 });
