@@ -43,3 +43,9 @@ test('/sobre Android: botao Usar sem baixar entre baixar e Ver como funciona', (
   assert.ok(landing.indexOf('id="heroCta"') < landing.indexOf('id="heroSemBaixar"'));
   assert.ok(landing.indexOf('id="heroSemBaixar"') < landing.indexOf('Ver como funciona'));
 });
+
+test('/sobre: botao Voltar para os horarios no topo, levando pra tela inicial', () => {
+  assert.match(landing, /class="voltar-row"/);
+  assert.match(landing, /href="\/">.*Voltar para os horários/s);
+  assert.ok(landing.indexOf('Voltar para os horários') < landing.indexOf('Saiba quando'));
+});
