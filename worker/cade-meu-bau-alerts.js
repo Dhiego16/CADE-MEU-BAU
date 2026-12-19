@@ -203,6 +203,13 @@ async function excedeuLimiteSugestoes(request, env) {
   }
 }
 
+// Marcador de versao da fila: muda a cada sugestao nova/decidida. O
+// Admin confere so esta chave (1 leitura) a cada poucos segundos e so
+// lista a fila inteira quando ela muda — list() no KV free e limitado.
+async function marcarVersaoSugestoes(env) {
+  try { await env.ALERTS_KV.put('sugestoes:versao', `${Date.now()}:${crypto.randomUUID().slice(0, 8)}`); } catch {}
+}
+
 async function sugerirPonto(request, env) {
   if (!env.ALERTS_KV) return jsonSugestao({ erro: 'KV não configurado' }, 500, request);
   if (await excedeuLimiteSugestoes(request, env)) {
@@ -228,6 +235,7 @@ async function sugerirPonto(request, env) {
   await env.ALERTS_KV.put(key, JSON.stringify(dados), {
     metadata: metadataSugestao(dados),
   });
+  await marcarVersaoSugestoes(env);
   return jsonSugestao({ ok: true }, 200, request);
 }
 
@@ -329,7 +337,8 @@ async function listarSugestoesAdmin(request, env) {
     }
   }
   pendentes.sort((a, b) => String(a.criadoEm ?? '').localeCompare(String(b.criadoEm ?? '')));
-  return jsonAdmin({ ok: true, sugestoes: pendentes, truncado }, 200, request);
+  const versao = await env.ALERTS_KV.get('sugestoes:versao');
+  return jsonAdmin({ ok: true, sugestoes: pendentes, truncado, versao }, 200, request);
 }
 
 function b64DeTexto(texto) {
@@ -393,6 +402,7 @@ async function decidirSugestaoAdmin(request, env, aprovar) {
 
   if (!aprovar) {
     await env.ALERTS_KV.delete(key);
+    await marcarVersaoSugestoes(env);
     return jsonAdmin({ ok: true, recusada: true }, 200, request);
   }
 
@@ -403,6 +413,7 @@ async function decidirSugestaoAdmin(request, env, aprovar) {
     try {
       const resultado = await publicarPontoNoRepo(env, validacao.dados);
       await env.ALERTS_KV.delete(key);
+      await marcarVersaoSugestoes(env);
       return jsonAdmin(
         { ok: true, publicado: resultado === 'publicado', jaExistia: resultado === 'ja-existia' },
         200, request,
@@ -424,6 +435,7 @@ async function decidirSugestaoAdmin(request, env, aprovar) {
       { metadata: metadataSugestao(dados) });
     await env.ALERTS_KV.delete(key);
   }
+  await marcarVersaoSugestoes(env);
   return jsonAdmin({ ok: true, publicado: false, aguardandoPublicacao: true }, 200, request);
 }
 
@@ -434,6 +446,10 @@ async function adminSugestoes(request, env, url) {
   }
   if (!(await adminAutorizado(request, env))) {
     return jsonAdmin({ erro: 'PIN incorreto.' }, 401, request);
+  }
+  if (url.pathname === '/admin/sugestoes/versao' && request.method === 'GET') {
+    const versao = await env.ALERTS_KV.get('sugestoes:versao');
+    return jsonAdmin({ ok: true, versao }, 200, request);
   }
   if (url.pathname === '/admin/sugestoes' && request.method === 'GET') {
     return listarSugestoesAdmin(request, env);
