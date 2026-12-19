@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  APK_ADIAR_MS,
+  APK_DOWNLOAD_URL,
+  APK_VERSAO_BASE_SEM_MARCADOR,
+  deveAvisarApk,
+  parseApkAdiado,
+  parseApkPublicado,
+  versaoInstaladaApk,
+} from '../utils/apkUpdate.ts';
+
+// Aviso de atualização do APK: a checagem mora no site (que a casca
+// carrega), só roda dentro do APK e compara a casca instalada com a
+// anunciada em public/apk.json.
+const root = fileURLToPath(new URL('../', import.meta.url));
+const apkJson = JSON.parse(readFileSync(join(root, 'public/apk.json'), 'utf8'));
+const capacitorConfig = readFileSync(join(root, 'capacitor.config.ts'), 'utf8');
+const preparar = readFileSync(join(root, 'scripts/android_preparar.py'), 'utf8');
+const app = readFileSync(join(root, 'App.tsx'), 'utf8');
+const landing = readFileSync(join(root, 'public/landing.html'), 'utf8');
+
+test('apk.json anuncia a casca atual com o link oficial', () => {
+  const publicado = parseApkPublicado(apkJson);
+  assert.ok(publicado);
+  assert.equal(publicado.url, APK_DOWNLOAD_URL);
+  assert.ok(publicado.versionCode >= APK_VERSAO_BASE_SEM_MARCADOR);
+});
+
+test('versão bate nos três lugares: apk.json, capacitor.config e android_preparar', () => {
+  const marcador = /CadeMeuBauAPK\/(\d+)/.exec(capacitorConfig);
+  const codigo = /VERSAO_CODIGO = (\d+)/.exec(preparar);
+  const nome = /VERSAO_NOME = "([^"]+)"/.exec(preparar);
+  assert.ok(marcador && codigo && nome);
+  assert.equal(Number(marcador[1]), apkJson.versionCode);
+  assert.equal(Number(codigo[1]), apkJson.versionCode);
+  assert.equal(nome[1], apkJson.versionName);
+});
+
+test('fora do APK não há versão instalada (site/PWA/iPhone nunca veem)', () => {
+  assert.equal(versaoInstaladaApk('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)', false), null);
+  assert.equal(versaoInstaladaApk('Mozilla/5.0 CadeMeuBauAPK/202612181', false), null);
+});
+
+test('casca sem marcador é a primeira oficial; com marcador lê o código', () => {
+  assert.equal(
+    versaoInstaladaApk('Mozilla/5.0 (Linux; Android 13; wv)', true),
+    APK_VERSAO_BASE_SEM_MARCADOR,
+  );
+  assert.equal(
+    versaoInstaladaApk('Mozilla/5.0 (Linux; Android 13; wv) CadeMeuBauAPK/202701011', true),
+    202701011,
+  );
+});
+
+test('avisa só quando a publicada é mais nova que a instalada', () => {
+  const publicado = { versionCode: 202701011, versionName: '1.3.0', url: APK_DOWNLOAD_URL };
+  const base = { publicado, adiado: null, agora: 1_000_000 };
+  assert.equal(deveAvisarApk({ ...base, instalada: 202612181 }), true);
+  assert.equal(deveAvisarApk({ ...base, instalada: 202701011 }), false);
+  assert.equal(deveAvisarApk({ ...base, instalada: 202701021 }), false);
+  assert.equal(deveAvisarApk({ ...base, instalada: null }), false);
+  assert.equal(deveAvisarApk({ ...base, instalada: 202612181, publicado: null }), false);
+});
+
+test('"depois" adia 3 dias para aquela versão; versão ainda mais nova avisa já', () => {
+  const agora = 10 * APK_ADIAR_MS;
+  const adiado = { versionCode: 202701011, em: agora - 1000 };
+  const publicado = { versionCode: 202701011, versionName: '1.3.0', url: APK_DOWNLOAD_URL };
+  assert.equal(deveAvisarApk({ instalada: 202612181, publicado, adiado, agora }), false);
+  assert.equal(
+    deveAvisarApk({ instalada: 202612181, publicado, adiado, agora: agora + APK_ADIAR_MS }),
+    true,
+  );
+  const maisNova = { ...publicado, versionCode: 202701021, versionName: '1.3.1' };
+  assert.equal(deveAvisarApk({ instalada: 202612181, publicado: maisNova, adiado, agora }), true);
+});
+
+test('apk.json inválido ou com link estranho é recusado', () => {
+  assert.equal(parseApkPublicado(null), null);
+  assert.equal(parseApkPublicado({ versionCode: '1', versionName: '1.3.0', url: APK_DOWNLOAD_URL }), null);
+  assert.equal(
+    parseApkPublicado({ versionCode: 2, versionName: '1.3.0', url: 'https://exemplo.com/app.apk' }),
+    null,
+  );
+  assert.equal(parseApkAdiado('lixo'), null);
+  assert.deepEqual(parseApkAdiado('{"versionCode":2,"em":3}'), { versionCode: 2, em: 3 });
+});
+
+test('App chama a checagem e a /sobre explica a atualização', () => {
+  assert.match(app, /verificarAtualizacaoApk/);
+  assert.match(landing, /versão nova do aplicativo, ele avisa dentro do app/);
+  assert.match(landing, /instala por cima, sem desinstalar/);
+});

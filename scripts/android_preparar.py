@@ -37,6 +37,9 @@ FONTE = ROOT / "public" / "icons" / "icon-512x512-maskable.png"
 BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 
 # Versão oficial do APK (link na página /sobre).
+# Ao subir a versão, atualizar junto: appendUserAgent em
+# capacitor.config.ts e public/apk.json (é o que faz o aviso de
+# atualização aparecer dentro do APK já instalado).
 VERSAO_CODIGO = 202612181
 VERSAO_NOME = "1.2.0"
 

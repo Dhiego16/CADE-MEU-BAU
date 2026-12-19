@@ -1,0 +1,160 @@
+// Aviso de atualização do APK Android.
+//
+// O APK é uma casca (Capacitor) que abre cademeubau.com.br: tela, função
+// e correção do site chegam sozinhas, sem baixar nada. Só a casca (ícone,
+// permissão, parte nativa) exige APK novo. Esta checagem mora no site —
+// justamente o que o APK carrega — então alcança também quem já tem a
+// versão atual instalada, sem precisar de uma casca nova para começar.
+//
+// Como funciona:
+// - public/apk.json anuncia a casca mais recente publicada (versionCode,
+//   versionName e link oficial). Ao lançar casca nova, atualizar esse
+//   arquivo junto com VERSAO_CODIGO/VERSAO_NOME em
+//   scripts/android_preparar.py e o marcador em capacitor.config.ts
+//   (o teste tests/apkUpdate.test.mjs garante que os três batem).
+// - A versão instalada vem do marcador CadeMeuBauAPK/<versionCode> que a
+//   casca acrescenta ao user-agent (appendUserAgent no
+//   capacitor.config.ts). A primeira casca oficial (1.2.0) saiu antes do
+//   marcador: dentro do app nativo sem marcador, a instalada é essa base.
+// - Fora do APK (site, PWA, iPhone) nada aparece: a checagem só roda com
+//   a ponte nativa do Capacitor presente.
+// - "Depois" adia o aviso por 3 dias para aquela versão; se sair uma
+//   casca ainda mais nova, avisa de novo sem esperar o prazo.
+
+import { confirmar } from './popup.ts';
+
+export const APK_DOWNLOAD_URL =
+  'https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android/cade-meu-bau.apk';
+
+/** Primeira casca oficial (1.2.0), anterior ao marcador no user-agent. */
+export const APK_VERSAO_BASE_SEM_MARCADOR = 202612181;
+
+export const APK_ADIADO_KEY = 'cade_meu_bau_apk_adiado';
+export const APK_ADIAR_MS = 3 * 24 * 60 * 60 * 1000;
+
+export interface ApkPublicado {
+  versionCode: number;
+  versionName: string;
+  url: string;
+}
+
+export interface ApkAdiado {
+  versionCode: number;
+  em: number;
+}
+
+/** Só dentro do APK (ponte nativa do Capacitor injetada pela casca). */
+export function ehAppNativo(win: Window = window): boolean {
+  const cap = (win as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+  }).Capacitor;
+  return Boolean(cap?.isNativePlatform?.());
+}
+
+/**
+ * versionCode da casca instalada, ou null fora do APK.
+ * Sem marcador no user-agent = primeira casca oficial (base conhecida).
+ */
+export function versaoInstaladaApk(
+  userAgent: string,
+  nativo: boolean,
+): number | null {
+  if (!nativo) return null;
+  const marcador = /CadeMeuBauAPK\/(\d+)/.exec(userAgent);
+  if (marcador) return Number(marcador[1]);
+  return APK_VERSAO_BASE_SEM_MARCADOR;
+}
+
+/** Valida o /apk.json; link só é aceito se for o oficial da release. */
+export function parseApkPublicado(data: unknown): ApkPublicado | null {
+  if (!data || typeof data !== 'object') return null;
+  const { versionCode, versionName, url } = data as Record<string, unknown>;
+  if (typeof versionCode !== 'number' || !Number.isInteger(versionCode) || versionCode <= 0) {
+    return null;
+  }
+  if (typeof versionName !== 'string' || !versionName.trim()) return null;
+  if (url !== APK_DOWNLOAD_URL) return null;
+  return { versionCode, versionName: versionName.trim(), url };
+}
+
+export function parseApkAdiado(raw: string | null): ApkAdiado | null {
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof data.versionCode !== 'number' || typeof data.em !== 'number') return null;
+    return { versionCode: data.versionCode, em: data.em };
+  } catch {
+    return null;
+  }
+}
+
+/** Mostra o aviso só se há casca mais nova e o "depois" não está valendo. */
+export function deveAvisarApk(input: {
+  instalada: number | null;
+  publicado: ApkPublicado | null;
+  adiado: ApkAdiado | null;
+  agora: number;
+}): boolean {
+  const { instalada, publicado, adiado, agora } = input;
+  if (instalada === null || !publicado) return false;
+  if (publicado.versionCode <= instalada) return false;
+  if (
+    adiado &&
+    adiado.versionCode >= publicado.versionCode &&
+    agora - adiado.em < APK_ADIAR_MS
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function abrirDownload(url: string): void {
+  // Link externo: a casca abre no navegador do aparelho, que baixa o APK
+  // e oferece instalar por cima (mesma assinatura, sem desinstalar).
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/**
+ * Checagem completa, chamada uma vez por abertura do app. Silenciosa em
+ * qualquer falha (sem rede, json inválido, fora do APK): atualização de
+ * casca nunca pode atrapalhar o uso.
+ */
+export async function verificarAtualizacaoApk(): Promise<void> {
+  try {
+    const instalada = versaoInstaladaApk(navigator.userAgent, ehAppNativo());
+    if (instalada === null) return;
+
+    const res = await fetch('/apk.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    const publicado = parseApkPublicado(await res.json());
+    const adiado = parseApkAdiado(localStorage.getItem(APK_ADIADO_KEY));
+    if (!deveAvisarApk({ instalada, publicado, adiado, agora: Date.now() })) return;
+    if (!publicado) return;
+
+    const baixar = await confirmar({
+      titulo: 'Nova versão do aplicativo',
+      mensagem:
+        `Saiu a versão ${publicado.versionName} do app para Android. ` +
+        'O conteúdo do app já se atualiza sozinho; esta é a atualização do ' +
+        'aplicativo em si. Baixe e instale por cima, sem desinstalar: ' +
+        'favoritos e alertas continuam como estão.',
+      textoConfirmar: 'Baixar agora',
+      textoCancelar: 'Depois',
+    });
+
+    if (baixar) {
+      abrirDownload(publicado.url);
+    } else {
+      localStorage.setItem(
+        APK_ADIADO_KEY,
+        JSON.stringify({ versionCode: publicado.versionCode, em: Date.now() }),
+      );
+    }
+  } catch { /* silencioso: nunca atrapalha o uso */ }
+}

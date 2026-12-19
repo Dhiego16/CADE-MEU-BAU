@@ -43,6 +43,7 @@ import MapTab from './components/tabs/MapTab';
 import PopupHost from './components/PopupHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
+import { verificarAtualizacaoApk } from './utils/apkUpdate';
 import { camposBuscaVazios } from './utils/limparBusca';
 import { decidirAtualizacaoNaVolta } from './utils/voltaAoApp';
 import {
@@ -563,6 +564,19 @@ const App: React.FC = () => {
     }, SPLASH_DURATION);
     return () => clearTimeout(t);
   }, []); // eslint-disable-line
+
+  // Aviso de casca nova do APK Android: checagem uma vez por abertura,
+  // depois do splash e fora do tour. Fora do APK não faz nada (site/PWA/
+  // iPhone nunca veem). Ver utils/apkUpdate.ts.
+  const apkChecadoRef = useRef(false);
+  useEffect(() => {
+    if (isSplash || showTour || apkChecadoRef.current) return;
+    const t = setTimeout(() => {
+      apkChecadoRef.current = true;
+      void verificarAtualizacaoApk();
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [isSplash, showTour]);
 
   useEffect(() => { localStorage.setItem('cade_meu_bau_theme', lightTheme ? 'light' : 'dark'); }, [lightTheme]);
 
