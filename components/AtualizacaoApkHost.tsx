@@ -129,6 +129,17 @@ const AtualizacaoApkHost: React.FC<Props> = ({ theme, lightTheme }) => {
           Atualização do aplicativo
         </p>
 
+        {publicado.novidades && publicado.novidades.length > 0 && (
+          <div className="space-y-1">
+            <p className={`text-[12px] font-black ${theme.text}`}>O que mudou:</p>
+            {publicado.novidades.map(item => (
+              <p key={item} className={`text-[12px] font-bold leading-relaxed ${theme.subtext}`}>
+                • {item}
+              </p>
+            ))}
+          </div>
+        )}
+
         {estado === 'baixando' && (
           <>
             <div
