@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ThemeTokens } from '../../types';
 import { GpsIcon, PinIcon } from '../icons';
 import { avisar } from '../../utils/popup';
@@ -21,6 +21,10 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme }) => {
   const [origem, setOrigem] = useState<Lado>({ gps: true, texto: '' });
   const [destino, setDestino] = useState<Lado>({ gps: false, texto: '' });
   const [buscando, setBuscando] = useState(false);
+  // Coordenadas já buscadas: com elas na mão, o toque abre o Maps de
+  // forma síncrona. No iPhone (PWA), window.open depois de um await
+  // perde o gesto do usuário e o Safari bloqueia sem mostrar nada.
+  const coordsRef = useRef<{ valor: string; em: number } | null>(null);
 
   const inverter = () => {
     setOrigem(destino);
@@ -40,31 +44,69 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme }) => {
       );
     });
 
-  const verRotas = async () => {
+  // Busca o GPS assim que a aba abre (origem já vem "Minha
+  // localização"), pra o toque no botão não precisar esperar.
+  useEffect(() => {
+    if (!origem.gps && !destino.gps) return;
+    let vivo = true;
+    pegarGps()
+      .then(coords => {
+        if (vivo) coordsRef.current = { valor: coords, em: Date.now() };
+      })
+      .catch(() => {
+        // Sem permissão agora: o aviso aparece ao tocar no botão.
+      });
+    return () => {
+      vivo = false;
+    };
+    // Só na abertura da aba; inverter/trocar lado não refaz a busca.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const abrirMaps = (origemFinal: string, destinoFinal: string) => {
+    const url = montarUrlRotaGoogleMaps(origemFinal, destinoFinal);
+    // Síncrono, dentro do gesto do toque: é o que o iOS exige.
+    const janela = window.open(url, '_blank', 'noopener');
+    if (!janela) window.location.href = url;
+  };
+
+  const verRotas = () => {
     if (!origem.gps && !origem.texto.trim()) {
-      await avisar('Digite a origem.');
+      void avisar('Digite a origem.');
       return;
     }
     if (!destino.gps && !destino.texto.trim()) {
-      await avisar('Digite o destino.');
+      void avisar('Digite o destino.');
       return;
     }
-    let origemFinal = origem.texto;
-    let destinoFinal = destino.texto;
-    if (origem.gps || destino.gps) {
-      setBuscando(true);
-      try {
-        const coords = await pegarGps();
-        if (origem.gps) origemFinal = coords;
-        if (destino.gps) destinoFinal = coords;
-      } catch {
-        setBuscando(false);
-        await avisar('Localização negada. Permita a localização ou digite o endereço.');
-        return;
-      }
-      setBuscando(false);
+    const precisaGps = origem.gps || destino.gps;
+    const cache = coordsRef.current;
+    if (!precisaGps || (cache && Date.now() - cache.em < 120000)) {
+      abrirMaps(
+        origem.gps ? cache!.valor : origem.texto,
+        destino.gps ? cache!.valor : destino.texto,
+      );
+      return;
     }
-    window.open(montarUrlRotaGoogleMaps(origemFinal, destinoFinal), '_blank', 'noopener');
+    // Sem coordenadas ainda: abre a janela já, no toque, e aponta
+    // ela pro Maps quando o GPS responder.
+    const janela = window.open('about:blank', '_blank');
+    setBuscando(true);
+    pegarGps()
+      .then(coords => {
+        coordsRef.current = { valor: coords, em: Date.now() };
+        const url = montarUrlRotaGoogleMaps(
+          origem.gps ? coords : origem.texto,
+          destino.gps ? coords : destino.texto,
+        );
+        if (janela && !janela.closed) janela.location.href = url;
+        else window.location.href = url;
+      })
+      .catch(() => {
+        if (janela && !janela.closed) janela.close();
+        void avisar('Localização negada. Permita a localização ou digite o endereço.');
+      })
+      .finally(() => setBuscando(false));
   };
 
   const campo = (
