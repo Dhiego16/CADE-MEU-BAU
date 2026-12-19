@@ -94,13 +94,13 @@ const AppHeader: React.FC<AppHeaderProps> = ({
         <div className="flex items-center gap-2">
           {/* Botão flutuante: contador (aparece/some com animação) */}
           <div
-            className={`${glass} pointer-events-auto flex items-center gap-1.5 overflow-hidden rounded-full transition-all duration-300 ease-out ${
-              showCountdown ? 'max-w-[90px] px-3 py-2.5 opacity-100' : 'max-w-0 border-transparent px-0 py-2.5 opacity-0'
+            className={`${glass} pointer-events-auto flex shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full transition-all duration-300 ease-out ${
+              showCountdown ? 'w-16 px-3 py-2.5 opacity-100' : 'w-0 border-transparent px-0 py-2.5 opacity-0'
             }`}
             aria-hidden={!showCountdown}
           >
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full animate-pulse ${isOnline ? 'bg-emerald-500' : 'bg-red-500'}`} />
-            <span className={`text-sm font-black tabular-nums leading-none whitespace-nowrap ${lightTheme ? 'text-amber-700' : 'text-yellow-300'}`}>
+            <span className={`w-[3ch] text-center text-sm font-black tabular-nums leading-none whitespace-nowrap ${lightTheme ? 'text-amber-700' : 'text-yellow-300'}`}>
               {countdown}s
             </span>
           </div>
