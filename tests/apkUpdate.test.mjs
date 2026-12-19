@@ -92,14 +92,13 @@ test('apk.json inválido ou com link estranho é recusado', () => {
 
 test('App chama a checagem e a /sobre explica a atualização', () => {
   assert.match(app, /verificarAtualizacaoApk/);
-  assert.match(landing, /versão nova do aplicativo, ele avisa dentro do app/);
-  assert.match(landing, /instala por cima, sem desinstalar/);
+  assert.match(landing, /versão nova, o app avisa e atualiza por dentro/);
 });
 
 test('download dentro do app: telinha com progresso, erro e instalar', () => {
   const host = readFileSync(join(root, 'components/AtualizacaoApkHost.tsx'), 'utf8');
   assert.match(host, /role="progressbar"/);
-  assert.match(host, /Baixando a versão/);
+  assert.match(host, /Baixando\.\.\./);
   assert.match(host, /Tentar de novo/);
   assert.match(host, /Instalar agora/);
   assert.match(host, /precisaPermissao/);
