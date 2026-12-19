@@ -908,6 +908,7 @@ const App: React.FC = () => {
           theme={theme}
           onClose={() => pwa.setShowIosInstructions(false)}
           onDismiss={pwa.dismissInstallBanner}
+          onDownload={pwa.downloadApk}
         />
       )}
 
