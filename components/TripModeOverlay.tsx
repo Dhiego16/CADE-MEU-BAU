@@ -459,7 +459,7 @@ const TripModeOverlay: React.FC<TripModeOverlayProps> = ({
       // Destino destacado combinando com a rota azul: selo azul com anel
       // branco e o ícone do ponto dentro.
       const stopIcon = L.divIcon({
-        html: '<div class="trip-destino"><img src="/ponto.png" alt="" /></div>',
+        html: '<div class="trip-destino"><img src="/ponto.svg" alt="" /></div>',
         className: '',
         iconSize: [40, 40],
         iconAnchor: [20, 20],
