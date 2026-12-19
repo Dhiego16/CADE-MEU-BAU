@@ -82,11 +82,11 @@ const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClos
       style={{ animation: 'slideUp 0.25s ease-out' }}
       onClick={e => e.stopPropagation()}
     >
-      <div className="flex items-center justify-between gap-3">
-        <p className={`font-black text-sm uppercase tracking-widest ${theme.text}`}>Minha conta</p>
+      <div className="relative flex items-center justify-center">
+        <p className={`font-black text-sm uppercase tracking-widest text-center ${theme.text}`}>Minha conta</p>
         <button
           onClick={onClose}
-          className={`w-8 h-8 rounded-full border ${lightTheme ? 'border-gray-200' : 'border-white/10'} ${theme.subtext} font-black active:scale-90 transition-transform`}
+          className={`absolute right-0 w-8 h-8 rounded-full border ${lightTheme ? 'border-gray-200' : 'border-white/10'} ${theme.subtext} font-black active:scale-90 transition-transform`}
           aria-label="Fechar"
         >
           ✕
@@ -97,35 +97,9 @@ const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClos
       {/* Sem login, o card da conta já cobre a entrada; o cofre aparece depois de entrar. */}
       {cloud.user && <SitpassVaultCard vault={vault} cloud={cloud} theme={theme} lightTheme={lightTheme} />}
 
-      {/* Atualização da casca do APK: quem adiou o aviso confere por aqui.
-          Fora do APK não aparece — o site já se atualiza sozinho. */}
-      {noApk && (
-        <div className={`border-t pt-4 space-y-2 ${lightTheme ? 'border-gray-100' : 'border-white/5'}`}>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className={`font-bold text-sm ${theme.text}`}>Aplicativo Android</p>
-              <p className={`text-xs mt-1 ${theme.subtext}`}>
-                {versaoApp ? `Versão instalada: ${versaoApp}` : 'Confira se saiu uma versão nova.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void verificarAtualizacao()}
-              disabled={checando}
-              className="shrink-0 py-2.5 px-4 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.15em] bg-yellow-400 text-black shadow-[0_10px_30px_rgba(251,191,36,0.3)] disabled:opacity-60 transition-all"
-            >
-              {checando ? 'Conferindo...' : 'Verificar atualização'}
-            </button>
-          </div>
-          {recadoAtualizacao && (
-            <p className={`text-xs font-bold ${theme.subtext}`}>{recadoAtualizacao}</p>
-          )}
-        </div>
-      )}
-
       {/* Não contar minhas visitas: no PWA instalado não dá pra abrir ?semcontar=1,
           então o interruptor fica aqui. Vale só neste aparelho. */}
-      <div className={`flex items-start justify-between gap-3 border-t pt-4 ${lightTheme ? 'border-gray-100' : 'border-white/5'}`}>
+      <div className={`flex flex-col items-center text-center gap-3 border-t pt-4 ${lightTheme ? 'border-gray-100' : 'border-white/5'}`}>
         <div>
           <p className={`font-bold text-sm ${theme.text}`}>Não contar minhas visitas neste aparelho</p>
           <p className={`text-xs mt-1 ${theme.subtext}`}>
@@ -143,6 +117,33 @@ const AccountPanel: React.FC<Props> = ({ cloud, vault, theme, lightTheme, onClos
           <span className={`block w-5 h-5 rounded-full bg-white shadow transition-transform ${semContar ? 'translate-x-5' : 'translate-x-0'}`} />
         </button>
       </div>
+
+      {/* Atualização da casca do APK: quem adiou o aviso confere por aqui,
+          abaixo do "não contar visitas". Fora do APK não aparece — o site
+          já se atualiza sozinho. */}
+      {noApk && (
+        <div className={`border-t pt-4 space-y-3 text-center ${lightTheme ? 'border-gray-100' : 'border-white/5'}`}>
+          <p className={`font-bold text-sm ${theme.text}`}>Aplicativo Android</p>
+          <button
+            type="button"
+            onClick={() => void verificarAtualizacao()}
+            disabled={checando}
+            className="mx-auto block py-2.5 px-4 rounded-2xl font-black btn-active uppercase text-[10px] tracking-[0.15em] bg-yellow-400 text-black shadow-[0_10px_30px_rgba(251,191,36,0.3)] disabled:opacity-60 transition-all"
+          >
+            {checando ? 'Conferindo...' : 'Verificar atualização'}
+          </button>
+          {recadoAtualizacao && (
+            <p className={`text-xs font-bold text-center ${theme.subtext}`}>{recadoAtualizacao}</p>
+          )}
+        </div>
+      )}
+
+      {/* Versão instalada: rodapé discreto, bem embaixo e centralizado. */}
+      {noApk && versaoApp && (
+        <p className={`text-[10px] font-bold text-center opacity-60 ${theme.subtext}`}>
+          Versão instalada: {versaoApp}
+        </p>
+      )}
     </div>
   </div>
   );
