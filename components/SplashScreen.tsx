@@ -1,4 +1,9 @@
 import React, { useState } from 'react';
+import {
+  ehAppNativo,
+  nomeVersaoInstalada,
+  versaoInstaladaApk,
+} from '../utils/apkUpdate';
 
 // Ícone de ônibus em SVG (nunca emoji). `body` é a cor da carroceria e
 // `glass` a cor das janelas/rodas — o mesmo ícone serve como fallback do
@@ -29,6 +34,12 @@ export function BusIcon({
 
 const SplashScreen: React.FC = () => {
   const [logoFailed, setLogoFailed] = useState(false);
+  // Dentro do APK, a versão da casca no rodapé da abertura. Fora dele
+  // não há versão de casca: não mostrar número nenhum.
+  const versao = nomeVersaoInstalada(
+    versaoInstaladaApk(navigator.userAgent, ehAppNativo()),
+    null,
+  );
 
   return (
     <div className="fixed inset-0 z-[100] flex w-full flex-col items-center justify-center overflow-hidden bg-black px-8 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center">
@@ -67,6 +78,12 @@ const SplashScreen: React.FC = () => {
       <p className="mt-6 animate-pulse text-[10px] font-black uppercase tracking-[0.5em] text-slate-500">
         Buscando seu baú...
       </p>
+
+      {versao && (
+        <p className="absolute bottom-[calc(env(safe-area-inset-bottom)+1.25rem)] left-0 right-0 text-center text-[10px] font-bold tracking-[0.2em] text-slate-600">
+          {versao}
+        </p>
+      )}
 
       <style>{`
         @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
