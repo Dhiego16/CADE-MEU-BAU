@@ -108,7 +108,7 @@ export function resolverSaldoFavorito(
 export const SITPASS_EM_MANUTENCAO = false;
 
 export const MENSAGEM_MANUTENCAO_SITPASS =
-  'O site do SitPass mudou e a consulta de saldo saiu do ar. Estamos buscando um novo caminho para trazer seu saldo de volta.';
+  'Consulta de saldo indisponível agora. Tente novamente mais tarde.';
 
 export const MENSAGEM_MANUTENCAO_DADOS_SALVOS =
   'Seu cartão favorito e seus dados salvos continuam guardados aqui.';
