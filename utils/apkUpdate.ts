@@ -225,18 +225,13 @@ export function nomeVersaoInstalada(
 ): string | null {
   if (instalada === null) return null;
   if (publicado && publicado.versionCode === instalada) return publicado.versionName;
-  const conhecidas: Record<number, string> = {
-    202612181: '1.2.0',
-    202612182: '1.2.1',
-    202612183: '1.2.2',
-    202612184: '1.2.3',
-    202612185: '1.2.4',
-    202612186: '1.2.5',
-    202612187: '1.2.6',
-    202612188: '1.2.7',
-    202612189: '1.2.8',
-  };
-  return conhecidas[instalada] ?? null;
+  // Os códigos são sequenciais a partir da casca base (1.2.0): derivar o
+  // nome evita o número sumir quando uma casca nova ainda não entrou numa
+  // lista manual (foi o que aconteceu com a 1.2.9 na tela de abertura).
+  if (instalada >= APK_VERSAO_BASE_SEM_MARCADOR) {
+    return `1.2.${instalada - APK_VERSAO_BASE_SEM_MARCADOR}`;
+  }
+  return null;
 }
 
 /**
