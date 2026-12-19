@@ -10,6 +10,7 @@ import {
   deveAvisarApk,
   parseApkAdiado,
   parseApkPublicado,
+  parseNovidadesApk,
   versaoInstaladaApk,
 } from '../utils/apkUpdate.ts';
 
@@ -145,4 +146,38 @@ test('Minha conta tem Verificar atualização e a versão instalada, só no APK'
   assert.match(conta, /Versão instalada:/);
   assert.match(conta, /\{noApk && \(/);
   assert.match(conta, /iniciarDownloadAtualizacao\(publicado\)/);
+});
+
+test('novidades da casca: apk.json traz a lista e o modal/tela exibem', () => {
+  // Regra (19/12/2026): toda casca nova preenche "novidades" no
+  // apk.json junto do bump de versão — o que mudou/adicionou/removeu,
+  // em linguagem simples.
+  const publicado = parseApkPublicado(apkJson);
+  assert.ok(Array.isArray(publicado.novidades) && publicado.novidades.length > 0);
+  for (const item of publicado.novidades) {
+    assert.equal(typeof item, 'string');
+    assert.ok(item.trim().length > 0);
+  }
+  const utils = readFileSync(join(root, 'utils/apkUpdate.ts'), 'utf8');
+  assert.match(utils, /O que mudou:/);
+  const host = readFileSync(join(root, 'components/AtualizacaoApkHost.tsx'), 'utf8');
+  assert.match(host, /publicado\.novidades/);
+  assert.match(host, /O que mudou:/);
+  const popup = readFileSync(join(root, 'components/PopupHost.tsx'), 'utf8');
+  assert.match(popup, /whitespace-pre-line/);
+});
+
+test('novidades inválidas somem sem quebrar o aviso; sem lista, nada muda', () => {
+  assert.equal(parseNovidadesApk(undefined), undefined);
+  assert.equal(parseNovidadesApk('texto'), undefined);
+  assert.equal(parseNovidadesApk([]), undefined);
+  assert.equal(parseNovidadesApk(['', '   ', 42, null]), undefined);
+  assert.deepEqual(parseNovidadesApk(['  Login novo  ', '', 7]), ['Login novo']);
+  assert.equal(parseNovidadesApk(Array.from({ length: 9 }, (_, i) => `item ${i}`)).length, 6);
+  const semLista = parseApkPublicado({ versionCode: 2, versionName: '1.3.0', url: APK_DOWNLOAD_URL });
+  assert.equal('novidades' in semLista, false);
+  const comLista = parseApkPublicado({
+    versionCode: 2, versionName: '1.3.0', url: APK_DOWNLOAD_URL, novidades: ['Mudou X'],
+  });
+  assert.deepEqual(comLista.novidades, ['Mudou X']);
 });
