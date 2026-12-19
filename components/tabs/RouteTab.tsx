@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ThemeTokens } from '../../types';
 import { GpsIcon, PinIcon } from '../icons';
 import { avisar } from '../../utils/popup';
-import { montarUrlRotaGoogleMaps } from '../../utils/rotaGoogleMaps';
+import { montarUrlRotaGoogleMaps, montarUrlEsquemaGoogleMaps, ehIosStandalone } from '../../utils/rotaGoogleMaps';
 
 interface RouteTabProps {
   theme: ThemeTokens;
@@ -65,6 +65,28 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme }) => {
 
   const abrirMaps = (origemFinal: string, destinoFinal: string) => {
     const url = montarUrlRotaGoogleMaps(origemFinal, destinoFinal);
+    const standalone =
+      (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      window.matchMedia('(display-mode: standalone)').matches;
+    if (ehIosStandalone(navigator.userAgent, standalone)) {
+      // App do Google Maps direto: o PWA fica limpo atrás e a volta
+      // não prende na folha interna do Safari. Se o app não estiver
+      // instalado, nada abre e caímos no link web.
+      let saiu = false;
+      const marcar = () => { saiu = true; };
+      document.addEventListener('visibilitychange', marcar, { once: true });
+      window.addEventListener('pagehide', marcar, { once: true });
+      window.location.href = montarUrlEsquemaGoogleMaps(origemFinal, destinoFinal);
+      window.setTimeout(() => {
+        document.removeEventListener('visibilitychange', marcar);
+        window.removeEventListener('pagehide', marcar);
+        if (!saiu && !document.hidden) {
+          const janela = window.open(url, '_blank', 'noopener');
+          if (!janela) window.location.href = url;
+        }
+      }, 1600);
+      return;
+    }
     // Síncrono, dentro do gesto do toque: é o que o iOS exige.
     const janela = window.open(url, '_blank', 'noopener');
     if (!janela) window.location.href = url;
@@ -90,7 +112,12 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme }) => {
     }
     // Sem coordenadas ainda: abre a janela já, no toque, e aponta
     // ela pro Maps quando o GPS responder.
-    const janela = window.open('about:blank', '_blank');
+    const standaloneIos = ehIosStandalone(
+      navigator.userAgent,
+      (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+        window.matchMedia('(display-mode: standalone)').matches,
+    );
+    const janela = standaloneIos ? null : window.open('about:blank', '_blank');
     setBuscando(true);
     pegarGps()
       .then(coords => {
@@ -99,7 +126,8 @@ const RouteTab: React.FC<RouteTabProps> = ({ theme }) => {
           origem.gps ? coords : origem.texto,
           destino.gps ? coords : destino.texto,
         );
-        if (janela && !janela.closed) janela.location.href = url;
+        if (standaloneIos) abrirMaps(origem.gps ? coords : origem.texto, destino.gps ? coords : destino.texto);
+        else if (janela && !janela.closed) janela.location.href = url;
         else window.location.href = url;
       })
       .catch(() => {
