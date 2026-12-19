@@ -27,7 +27,7 @@ test('cabecalho compacto cabe em ~360px sem cortar o icone de conta', () => {
 test('convite de instalacao desligado dentro do APK em todas as vias', () => {
   assert.match(usePWA, /ehAppNativo\(\)/);
   assert.match(usePWA, /appNativo \|\|\s+isStandaloneInstalled/);
-  assert.match(usePWA, /if \(isInstalled \|\| appNativo\) return;/);
+  assert.match(usePWA, /if \(appNativo \|\| \(isInstalled && offer !== 'apk'\)\) return;/);
   assert.match(usePWA, /if \(appNativo \|\| installedRef\.current/);
   assert.match(usePWA, /appNativo,\n        snoozed:/);
   assert.match(usePWA, /const handleInstall = async \(\) => \{\s+if \(appNativo\) return;/);
