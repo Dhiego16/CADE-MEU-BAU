@@ -30,3 +30,14 @@ test('mapa de pontos e mapa da rota têm o botão sem cobrir as camadas', () => 
   const routeMap = read('components/RouteMap.tsx');
   assert.match(routeMap, /<BotaoGpsMapa[\s\S]*?bottom=\{12\}/);
 });
+
+test('ícone do GPS é mira de localização e botão fica longe do zoom', () => {
+  const comp = read('components/BotaoGpsMapa.tsx');
+  assert.match(comp, /<GpsIcon/);
+  assert.doesNotMatch(comp, /TargetIcon/);
+  const m = comp.match(/bottom = (\d+)/);
+  assert.ok(m && Number(m[1]) >= 120, 'respiro claro acima do controle de zoom');
+  const icons = read('components/icons.tsx');
+  assert.match(icons, /export const GpsIcon/);
+  assert.match(icons, /M12 1\.8v3\.4M12 18\.8v3\.4M1\.8 12h3\.4M18\.8 12h3\.4/);
+});
