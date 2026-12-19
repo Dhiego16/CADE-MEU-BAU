@@ -20,7 +20,8 @@ Roda no CI depois de `npx cap add android` + `npx cap sync android`:
    Manager) dentro do app, sem abrir o navegador; devolve o idToken
    para o site entregar ao Firebase Auth. Exige as impressões digitais
    SHA-1/SHA-256 da chave de assinatura registradas no app Android do
-   Firebase (projeto cademeubau-login).
+   Firebase (projeto cademeubau-login); sem isso o seletor abre mas
+   o Google recusa o token.
 7. Plugin nativo AtualizacaoApk: baixa a casca nova dentro do app (com
    progresso) e abre o instalador do Android, sem navegador; declara a
    permissão de instalar pacotes e o FileProvider do arquivo baixado.
