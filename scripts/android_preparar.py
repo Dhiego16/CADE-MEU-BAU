@@ -53,8 +53,8 @@ BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612189
-VERSAO_NOME = "1.2.8"
+VERSAO_CODIGO = 202612190
+VERSAO_NOME = "1.2.9"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
