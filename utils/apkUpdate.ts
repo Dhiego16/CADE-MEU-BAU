@@ -48,7 +48,10 @@ export interface ApkAdiado {
 }
 
 /** Só dentro do APK (ponte nativa do Capacitor injetada pela casca). */
-export function ehAppNativo(win: Window = window): boolean {
+export function ehAppNativo(
+  win: Window | undefined = typeof window !== 'undefined' ? window : undefined,
+): boolean {
+  if (!win) return false;
   const cap = (win as unknown as {
     Capacitor?: { isNativePlatform?: () => boolean };
   }).Capacitor;
@@ -156,8 +159,9 @@ export interface PluginAtualizacaoApk {
  * como era antes — a partir da casca nova, baixa dentro do app.
  */
 export function pluginAtualizacaoApk(
-  win: Window = window,
+  win: Window | undefined = typeof window !== 'undefined' ? window : undefined,
 ): PluginAtualizacaoApk | null {
+  if (!win) return null;
   const cap = (win as unknown as {
     Capacitor?: { Plugins?: Record<string, unknown> };
   }).Capacitor;
