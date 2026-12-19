@@ -7,6 +7,7 @@ import MapSkeleton, { useMapSkeleton } from './MapSkeleton';
 import SugerirPonto from './SugerirPonto';
 import { escolherCentroMapa, chaveAvisoPontoNaoCadastrado, Coordenada } from '../utils/centroMapa';
 import { situacaoVeiculo, cartaoOnibusHtml } from '../utils/situacaoVeiculo';
+import { pinPontoHtml, pinOnibusHtml } from '../utils/pinMapa';
 
 const normDestino = (s: string): string =>
   s.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z0-9]/g, '').trim();
@@ -127,12 +128,12 @@ const MiniMap: React.FC<MiniMapProps> = ({
       setBusFound(true);
       setSituacaoProximo(maisProximo.status ?? null);
 
-      const iconeOnibus = (status?: string, tamanho = 36) => {
+      const iconeOnibus = (status?: string, largura = 34) => {
         const sit = situacaoVeiculo(status);
-        const anel = sit ? `box-shadow:0 0 0 3px ${sit.cor};border-radius:50%;` : '';
+        const altura = Math.round(largura * 44 / 36);
         return L.divIcon({
-          html: `<div style="width:${tamanho}px;height:${tamanho}px;${anel}"><img src="/onibus.svg" alt="" style="width:100%;height:100%;object-fit:contain;" /></div>`,
-          className: '', iconSize: [tamanho, tamanho], iconAnchor: [tamanho / 2, tamanho], popupAnchor: [0, -tamanho],
+          html: `<div style="width:${largura}px;height:${altura}px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));">${pinOnibusHtml(sit?.cor)}</div>`,
+          className: '', iconSize: [largura, altura], iconAnchor: [largura / 2, altura], popupAnchor: [0, -altura],
         });
       };
       const cartao = (bus: BusData) => cartaoOnibusHtml({
@@ -157,7 +158,7 @@ const MiniMap: React.FC<MiniMapProps> = ({
       outrosBusRef.current.forEach(m => m.remove());
       outrosBusRef.current = candidatos
         .filter(bus => bus !== maisProximo)
-        .map(bus => L.marker([bus.lat, bus.lng], { icon: iconeOnibus(bus.status, 28) })
+        .map(bus => L.marker([bus.lat, bus.lng], { icon: iconeOnibus(bus.status, 26) })
           .addTo(map)
           .bindPopup(cartao(bus)));
 
@@ -210,11 +211,9 @@ const MiniMap: React.FC<MiniMapProps> = ({
       ligarTiles(camadaTiles);
       camadaTiles.addTo(map);
 
-      const stopIcon = L.icon({
-        iconUrl: '/ponto.png',
-        iconSize: [32, 32],
-        iconAnchor: [16, 32],
-        popupAnchor: [0, -32],
+      const stopIcon = L.divIcon({
+        html: `<div style="width:30px;height:38px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));">${pinPontoHtml()}</div>`,
+        className: '', iconSize: [30, 38], iconAnchor: [15, 38], popupAnchor: [0, -38],
       });
       if (stopConhecido) {
         stopMarkerRef.current = L.marker([stopLat, stopLng], { icon: stopIcon })
