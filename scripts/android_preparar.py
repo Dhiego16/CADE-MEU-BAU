@@ -2,9 +2,10 @@
 """Prepara o projeto Android gerado pelo Capacitor (pasta android/, não versionada).
 
 Roda no CI depois de `npx cap add android` + `npx cap sync android`:
-1. Gera os ícones do launcher a partir do ícone maskable do PWA
-   (public/icons/icon-512x512-maskable.png) em todas as densidades,
-   incluindo foreground do ícone adaptativo e versão redonda.
+1. Gera os ícones do launcher a partir do ícone do PWA
+   (public/icons/icon-512x512.png) em todas as densidades, incluindo
+   foreground do ícone adaptativo (com respiro na zona segura, para a
+   máscara do launcher não cortar a logo) e versão redonda.
 2. Ajusta a cor de fundo do ícone adaptativo para o fundo do ícone.
 3. Declara no AndroidManifest as permissões de localização (fina e
    aproximada) e de notificações. A geolocalização da WebView funciona
@@ -33,15 +34,15 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 RES = ROOT / "android" / "app" / "src" / "main" / "res"
 MANIFEST = ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
-FONTE = ROOT / "public" / "icons" / "icon-512x512-maskable.png"
+FONTE = ROOT / "public" / "icons" / "icon-512x512.png"
 BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 
 # Versão oficial do APK (link na página /sobre).
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612182
-VERSAO_NOME = "1.2.1"
+VERSAO_CODIGO = 202612183
+VERSAO_NOME = "1.2.2"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -67,6 +68,19 @@ def redondo(img: Image.Image, tamanho: int) -> Image.Image:
     return base
 
 
+# O launcher só mostra o centro do foreground adaptativo (72dp de
+# 108dp) e ainda mascara em círculo/squircle. Sem respiro, a logo
+# sai com zoom e cortada nas bordas na gaveta de aplicativos.
+ESCALA_FOREGROUND = 0.72
+
+
+def com_respiro(fonte: Image.Image, tamanho: int, escala: float) -> Image.Image:
+    arte = fonte.resize((round(tamanho * escala),) * 2, Image.LANCZOS)
+    img = Image.new("RGB", (tamanho, tamanho), fonte.getpixel((2, 2)))
+    img.paste(arte, ((tamanho - arte.width) // 2, (tamanho - arte.height) // 2))
+    return img
+
+
 def gerar_icones() -> str:
     fonte = Image.open(FONTE).convert("RGB")
     fundo = "#%02X%02X%02X" % fonte.getpixel((2, 2))
@@ -75,7 +89,7 @@ def gerar_icones() -> str:
         pasta.mkdir(parents=True, exist_ok=True)
         fonte.resize((legado, legado), Image.LANCZOS).save(pasta / "ic_launcher.png")
         redondo(fonte, legado).save(pasta / "ic_launcher_round.png")
-        fonte.resize((foreground, foreground), Image.LANCZOS).save(
+        com_respiro(fonte, foreground, ESCALA_FOREGROUND).save(
             pasta / "ic_launcher_foreground.png"
         )
     valores = RES / "values" / "ic_launcher_background.xml"

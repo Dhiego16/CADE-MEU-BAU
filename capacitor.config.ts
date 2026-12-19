@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   // instalada para avisar quando sair APK novo (utils/apkUpdate.ts).
   // Ao lançar casca nova, subir junto com VERSAO_CODIGO em
   // scripts/android_preparar.py e public/apk.json.
-  appendUserAgent: 'CadeMeuBauAPK/202612182',
+  appendUserAgent: 'CadeMeuBauAPK/202612183',
   webDir: 'dist',
   // O APK abre o app publicado no domínio oficial,
   // então horários, mapa, SitPass e APIs relativas funcionam como no site
