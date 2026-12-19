@@ -25,7 +25,7 @@ export const ICONS = {
   onboardingFavorito:    '/favorito.png',
 
   // Mapa / Realtime
-  pontoMapa:   '/ponto.png',
+  pontoMapa:   '/ponto.svg',
   onibusLive:  '/onibus.svg',
 
   // Logo / App
