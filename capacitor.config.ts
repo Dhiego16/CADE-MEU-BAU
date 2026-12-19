@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
     // bloco android — fora dele o Capacitor ignora e o marcador nunca
     // chega ao user-agent. Ao lançar casca nova, subir junto com
     // VERSAO_CODIGO em scripts/android_preparar.py e public/apk.json.
-    appendUserAgent: 'CadeMeuBauAPK/202612188',
+    appendUserAgent: 'CadeMeuBauAPK/202612189',
   },
   webDir: 'dist',
   // O APK abre o app publicado no domínio oficial,
