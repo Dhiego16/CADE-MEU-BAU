@@ -41,6 +41,7 @@ import FavsTab from './components/tabs/FavsTab';
 import SitPassTab from './components/tabs/SitPassTab';
 import MapTab from './components/tabs/MapTab';
 import PopupHost from './components/PopupHost';
+import AtualizacaoApkHost from './components/AtualizacaoApkHost';
 import AccountPanel from './components/AccountPanel';
 import { avisar } from './utils/popup';
 import { ehAppNativo } from './utils/permissaoNotificacao';
@@ -801,6 +802,7 @@ const App: React.FC = () => {
     <div className={`h-screen w-full max-w-full ${theme.bg} ${theme.text} flex flex-col relative overflow-hidden transition-colors duration-300`}>
       <style>{globalStyles}</style>
       <PopupHost theme={theme} lightTheme={lightTheme} />
+      <AtualizacaoApkHost theme={theme} lightTheme={lightTheme} />
 
       {/* ── Modo Viagem ─────────────────────────────────────────────────────── */}
       {tripMode.isActive && tripMode.tripTarget && tripMode.secondsRemaining !== null && (
