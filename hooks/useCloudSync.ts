@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { FavoriteItem, RoutineItem } from '../types';
 import {
   isCloudConfigured, CloudUser, CloudData,
-  watchAuth, signInGoogle, signOutCloud, readCloud, writeCloud, watchCloud, mergeData, deleteCloudData,
+  watchAuth, signInGoogle, signOutCloud, readCloud, writeCloud, watchCloud, mergeData, deleteCloudData, deleteAccount,
 } from '../utils/cloud';
 
 const ENABLED_KEY = 'cade_meu_bau_cloud_enabled';
@@ -22,6 +22,8 @@ export interface CloudSync {
   signOut: () => Promise<void>;
   /** Exclusão LGPD: apaga os dados da nuvem e sai da conta. */
   deleteCloudData: () => Promise<boolean>;
+  /** Exclui a conta de verdade (dados da nuvem + usuário). */
+  deleteAccount: () => Promise<boolean>;
   retry: () => void;
 }
 
@@ -171,5 +173,27 @@ export function useCloudSync(
     }
   }, [user, busy, signOut]);
 
-  return { configured: isCloudConfigured, user, status, lastSyncAt, busy, signIn, signOut, deleteCloudData: apagarDadosNuvem, retry };
+  const excluirConta = useCallback(async (): Promise<boolean> => {
+    if (!user || busy) return false;
+    setBusy(true);
+    try {
+      unsubCloud.current?.();
+      unsubCloud.current = null;
+      ready.current = false;
+      if (pushTimer.current) { clearTimeout(pushTimer.current); pushTimer.current = null; }
+      await deleteAccount(user.uid);
+      localStorage.removeItem(ENABLED_KEY);
+      setUser(null);
+      setLastSyncAt(null);
+      setStatus('signed_out');
+      return true;
+    } catch {
+      setStatus('error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [user, busy]);
+
+  return { configured: isCloudConfigured, user, status, lastSyncAt, busy, signIn, signOut, deleteCloudData: apagarDadosNuvem, deleteAccount: excluirConta, retry };
 }
