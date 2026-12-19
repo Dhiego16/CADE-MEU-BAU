@@ -29,6 +29,6 @@ test('nenhum lugar usa mais o PNG antigo do ônibus', () => {
 
 test('Modo Viagem e mini-mapa usam o marcador novo', () => {
   assert.match(ler('components/TripModeOverlay.tsx'), /\/onibus\.svg/);
-  assert.match(ler('components/MiniMap.tsx'), /iconUrl: '\/onibus\.svg'/);
+  assert.match(ler('components/MiniMap.tsx'), /src=\"\/onibus\.svg\"/);
   assert.match(ler('utils/icons.ts'), /onibusLive:\s+'\/onibus\.svg'/);
 });
