@@ -110,6 +110,22 @@ test('BottomNav liquid glass: rótulos cabem em tela estreita sem desalinhar a l
   assert.ok(nav.includes('min-w-4'), 'contador de favoritos sem largura mínima flexível (9+ aperta)');
 });
 
+// Conferência visual de 19/12/2026: o rótulo FAVORITOS vazava das
+// pontas da lente ativa (círculo completo curva bem na altura do
+// rótulo) e o ícone do SitPass, azul bem clarinho, lavava no tema
+// claro. Correção sem mudar o visual aprovado: lente com raio de
+// 20px, rótulo longo condensado na horizontal e reforço de contraste
+// só no ícone do SitPass no claro.
+test('BottomNav liquid glass: FAVORITOS dentro da lente e SitPass legível no claro', () => {
+  const nav = readFileSync(join(root, 'components/BottomNav.tsx'), 'utf8');
+  assert.ok(nav.includes('rounded-[20px]'), 'lente voltou a ser círculo completo: o rótulo longo vaza das pontas');
+  assert.ok(nav.includes('label.length >= 7'), 'rótulo longo (Favoritos/SitPass) sem tratamento próprio');
+  assert.ok(nav.includes("transform: 'scaleX(0.86)'"), 'rótulo longo sem condensação horizontal para caber na lente');
+  assert.ok(nav.includes('tracking-[0.02em]'), 'rótulo longo com espaçamento largo demais para a lente');
+  assert.ok(nav.includes("tab === 'sitpass' && lightTheme"), 'reforço do SitPass não está limitado ao tema claro');
+  assert.ok(nav.includes('saturate(1.6) contrast(1.25) brightness(0.8)'), 'ícone do SitPass sem reforço de contraste no tema claro');
+});
+
 test('MapTab: container fixo também termina acima da barra flutuante', () => {
   const map = readFileSync(join(root, 'components/tabs/MapTab.tsx'), 'utf8');
   const m = map.match(/bottom:\s*'calc\(env\(safe-area-inset-bottom, 0px\)\s*\+\s*(\d+)px\)'/);
