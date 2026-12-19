@@ -5,7 +5,7 @@
 //   GET /api/uso   → agregados dos últimos 30 dias + atualizadoEm
 
 import { getRealDb } from './_db.js';
-import { lerUso } from './_uso.js';
+import { lerUso, lerUsoHoje } from './_uso.js';
 
 export function makeUsoHandler(getDb) {
   return async function handler(req, res) {
@@ -16,8 +16,15 @@ export function makeUsoHandler(getDb) {
 
     try {
       const db = await getDb();
+      const hoje = req.query?.hoje === '1' || /[?&]hoje=1(?:&|$)/.test(req.url || '');
+      if (hoje) {
+        const usoHoje = await lerUsoHoje(db);
+        // CDN segura 2s: varios Admins abertos viram 1 leitura de origem a cada 2s.
+        res.setHeader('Cache-Control', 'public, s-maxage=2, stale-while-revalidate=5');
+        return res.json({ ...usoHoje, atualizadoEm: new Date().toISOString() });
+      }
       const uso = await lerUso(db, 30);
-      res.setHeader('Cache-Control', 'public, max-age=30');
+      res.setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=30');
       return res.json({ ...uso, atualizadoEm: new Date().toISOString() });
     } catch (err) {
       console.error('uso GET:', err?.message);
