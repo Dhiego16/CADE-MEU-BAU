@@ -28,6 +28,8 @@ export interface UsePWAReturn {
   /** Android: 'apk' (baixar o app oficial). iPhone/PC: 'pwa' (instalar). */
   offer: InstallOffer;
   handleInstall: () => Promise<void>;
+  /** Baixa o APK oficial (botao do tutorial Android). */
+  downloadApk: () => void;
   dismissInstallBanner: () => void;
   setShowIosInstructions: (v: boolean) => void;
   applyUpdate: () => void;
@@ -160,12 +162,12 @@ export function usePWA(): UsePWAReturn {
   const handleInstall = async () => {
     if (appNativo) return;
     haptic(50);
-    // Android: baixa o APK oficial direto, sem prompt de instalar PWA.
+    // Android: abre o tutorialzinho de instalacao antes de baixar, para a
+    // pessoa nao travar no aviso do Play Protect/fonte desconhecida. O
+    // download em si sai do botao do tutorial (downloadApk).
     if (offer === 'apk') {
-      trackEvent('apk_download_click');
-      snoozeInstall(localStorage, Date.now(), getVisits(localStorage));
       hideInstallBanner();
-      window.location.href = APK_URL;
+      setShowIosInstructions(true);
       return;
     }
     const deferred = deferredPromptRef.current;
@@ -186,6 +188,16 @@ export function usePWA(): UsePWAReturn {
     } else {
       setShowIosInstructions(true);
     }
+  };
+
+  const downloadApk = () => {
+    if (appNativo) return;
+    haptic(50);
+    trackEvent('apk_download_click');
+    snoozeInstall(localStorage, Date.now(), getVisits(localStorage));
+    hideInstallBanner();
+    setShowIosInstructions(false);
+    window.location.href = APK_URL;
   };
 
   const dismissInstallBanner = () => {
@@ -209,6 +221,7 @@ export function usePWA(): UsePWAReturn {
     installPlatform,
     offer,
     handleInstall,
+    downloadApk,
     dismissInstallBanner,
     setShowIosInstructions: (v: boolean) => { if (!appNativo || !v) setShowIosInstructions(v); },
     applyUpdate,
