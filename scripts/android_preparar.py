@@ -742,14 +742,13 @@ def preparar_atalhos() -> list[str]:
             f'        android:shortcutId="{atalho_id}"\n'
             f'        android:enabled="true"\n'
             f'        android:icon="@drawable/ic_shortcut_{atalho_id}"\n'
-            f'        android:shortcutShortLabel="{nome}"\n'
-            f'        android:shortcutLongLabel="{descricao}">\n'
+            f'        android:shortcutShortLabel="@string/atalho_{atalho_id}_curto"\n'
+            f'        android:shortcutLongLabel="@string/atalho_{atalho_id}_longo">\n'
             f'        <intent\n'
             f'            android:action="android.intent.action.VIEW"\n'
             f'            android:data="https://cademeubau.com.br/?tab={aba}"\n'
             f'            android:targetPackage="{pacote}"\n'
             f'            android:targetClass="{pacote}.MainActivity" />\n'
-            f'        <categories android:name="android.shortcut.conversation" />\n'
             f'    </shortcut>'
         )
     (xml / "shortcuts.xml").write_text(
@@ -759,6 +758,22 @@ def preparar_atalhos() -> list[str]:
         encoding="utf-8",
     )
     feitos.append("shortcuts.xml")
+
+    # Rótulos dos atalhos como recursos de string
+    valores = RES / "values"
+    valores.mkdir(parents=True, exist_ok=True)
+    strings = valores / "atalhos_strings.xml"
+    entradas = "".join(
+        f'    <string name="atalho_{atalho_id}_curto">{nome}</string>\n'
+        f'    <string name="atalho_{atalho_id}_longo">{descricao}</string>\n'
+        for atalho_id, nome, descricao, _icone, _aba in ATALHOS
+    )
+    strings.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+        + entradas + "</resources>\n",
+        encoding="utf-8",
+    )
+    feitos.append("strings dos atalhos")
 
     # meta-data na activity principal do manifest
     manifest = MANIFEST.read_text(encoding="utf-8")
