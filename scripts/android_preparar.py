@@ -25,7 +25,10 @@ Roda no CI depois de `npx cap add android` + `npx cap sync android`:
 7. Plugin nativo AtualizacaoApk: baixa a casca nova dentro do app (com
    progresso) e abre o instalador do Android, sem navegador; declara a
    permissão de instalar pacotes e o FileProvider do arquivo baixado.
-8. Assinatura de lançamento: se as variáveis ANDROID_KEYSTORE_PATH,
+8. Atalhos ao pressionar e segurar o ícone (Buscar, Favoritos,
+   SitPass), equivalentes aos do PWA: shortcuts.xml estático +
+   MainActivity abrindo a aba pedida (?tab=...) no site.
+9. Assinatura de lançamento: se as variáveis ANDROID_KEYSTORE_PATH,
    ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD
    estiverem no ambiente (secrets do GitHub Actions), injeta o
    signingConfig release no build.gradle. A keystore nunca vai no repo.
@@ -50,8 +53,8 @@ BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612188
-VERSAO_NOME = "1.2.7"
+VERSAO_CODIGO = 202612189
+VERSAO_NOME = "1.2.8"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -700,6 +703,122 @@ def preparar_login_google() -> list[str]:
         feitos.append("dependencias Credential Manager")
     return feitos
 
+
+ATALHOS = [
+    ("buscar", "Buscar", "Buscar ônibus por ponto",
+     "shortcut-buscar.png", "search"),
+    ("favoritos", "Favoritos", "Ver suas linhas favoritas",
+     "shortcut-favoritos.png", "favs"),
+    ("sitpass", "SitPass", "Consultar saldo do SitPass",
+     "shortcut-sitpass.png", "sitpass"),
+]
+
+
+def preparar_atalhos() -> list[str]:
+    """Atalhos estáticos do ícone, iguais aos do PWA (manifest)."""
+    feitos = []
+    java_raiz = ROOT / "android" / "app" / "src" / "main" / "java"
+    main_activities = list(java_raiz.rglob("MainActivity.java"))
+    if not main_activities:
+        return feitos
+    main_activity = main_activities[0]
+    pacote = ".".join(main_activity.parent.relative_to(java_raiz).parts)
+
+    # Ícones dos atalhos (mesmos arquivos do PWA)
+    drawable = RES / "drawable-nodpi"
+    drawable.mkdir(parents=True, exist_ok=True)
+    for atalho_id, _nome, _desc, icone, _aba in ATALHOS:
+        origem = ROOT / "public" / "icons" / icone
+        if origem.exists():
+            shutil.copyfile(origem, drawable / f"ic_shortcut_{atalho_id}.png")
+    feitos.append("ícones dos atalhos")
+
+    xml = RES / "xml"
+    xml.mkdir(parents=True, exist_ok=True)
+    itens = []
+    for atalho_id, nome, descricao, _icone, aba in ATALHOS:
+        itens.append(
+            f'    <shortcut\n'
+            f'        android:shortcutId="{atalho_id}"\n'
+            f'        android:enabled="true"\n'
+            f'        android:icon="@drawable/ic_shortcut_{atalho_id}"\n'
+            f'        android:shortcutShortLabel="{nome}"\n'
+            f'        android:shortcutLongLabel="{descricao}">\n'
+            f'        <intent\n'
+            f'            android:action="android.intent.action.VIEW"\n'
+            f'            android:data="https://cademeubau.com.br/?tab={aba}"\n'
+            f'            android:targetPackage="{pacote}"\n'
+            f'            android:targetClass="{pacote}.MainActivity" />\n'
+            f'        <categories android:name="android.shortcut.conversation" />\n'
+            f'    </shortcut>'
+        )
+    (xml / "shortcuts.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<shortcuts '
+        'xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        + "\n".join(itens) + "\n</shortcuts>\n",
+        encoding="utf-8",
+    )
+    feitos.append("shortcuts.xml")
+
+    # meta-data na activity principal do manifest
+    manifest = MANIFEST.read_text(encoding="utf-8")
+    if "android.app.shortcuts" not in manifest:
+        meta = ('            <meta-data android:name="android.app.shortcuts"\n'
+                '                android:resource="@xml/shortcuts" />\n')
+        # entra dentro da <activity ...MainActivity>, antes do fechamento
+        marcador = "</activity>"
+        if marcador in manifest:
+            manifest = manifest.replace(marcador, meta + "        " + marcador, 1)
+            MANIFEST.write_text(manifest, encoding="utf-8")
+            feitos.append("meta-data shortcuts no manifest")
+
+    # MainActivity abre a aba pedida pelo atalho (o site lê ?tab=...)
+    texto = main_activity.read_text(encoding="utf-8")
+    if "abrirAtalho" not in texto:
+        if "import android.content.Intent;" not in texto:
+            texto = texto.replace(
+                "import com.getcapacitor.BridgeActivity;",
+                "import com.getcapacitor.BridgeActivity;\n"
+                "import android.content.Intent;\n"
+                "import android.net.Uri;",
+                1,
+            )
+        metodo = (
+            "\n    @Override\n"
+            "    protected void onNewIntent(Intent intent) {\n"
+            "        super.onNewIntent(intent);\n"
+            "        setIntent(intent);\n"
+            "        abrirAtalho(intent);\n"
+            "    }\n\n"
+            "    private void abrirAtalho(Intent intent) {\n"
+            "        if (intent == null) return;\n"
+            "        Uri dados = intent.getData();\n"
+            "        if (dados == null) return;\n"
+            "        if (!\"cademeubau.com.br\".equals(dados.getHost())) return;\n"
+            "        String aba = dados.getQueryParameter(\"tab\");\n"
+            "        if (aba == null) return;\n"
+            "        if (!aba.equals(\"search\") && !aba.equals(\"favs\")\n"
+            "                && !aba.equals(\"sitpass\") && !aba.equals(\"route\")) return;\n"
+            "        String url = \"https://cademeubau.com.br/?tab=\" + aba;\n"
+            "        if (getBridge() != null && getBridge().getWebView() != null) {\n"
+            "            getBridge().getWebView().post(() ->\n"
+            "                getBridge().getWebView().loadUrl(url));\n"
+            "        }\n"
+            "    }\n"
+        )
+        # fecha a classe: insere o método antes da última chave
+        texto = texto.rstrip()
+        assert texto.endswith("}")
+        texto = texto[: texto.rfind("}")] + metodo + "}\n"
+        texto = texto.replace(
+            "super.onCreate(savedInstanceState);",
+            "super.onCreate(savedInstanceState);\n        abrirAtalho(getIntent());",
+            1,
+        )
+        main_activity.write_text(texto, encoding="utf-8")
+        feitos.append("MainActivity abre a aba do atalho")
+    return feitos
+
 def preparar_assinatura() -> bool:
     caminho = os.environ.get("ANDROID_KEYSTORE_PATH")
     if not caminho:
@@ -736,12 +855,13 @@ def main() -> int:
     fcm = preparar_fcm()
     atualizacao = preparar_atualizacao()
     login_google = preparar_login_google()
+    atalhos = preparar_atalhos()
     assinatura = preparar_assinatura()
     print(
         f"Ícones gerados (fundo {fundo}); permissões adicionadas: {adicionadas}; "
         f"versão {versao} ({VERSAO_CODIGO}); FCM: {fcm}; "
         f"atualização no app: {atualizacao}; "
-        f"login Google nativo: {login_google}; "
+        f"login Google nativo: {login_google}; atalhos: {atalhos}; "
         f"assinatura release: {assinatura}"
     )
     return 0
