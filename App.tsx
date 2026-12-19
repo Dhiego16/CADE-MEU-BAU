@@ -1111,6 +1111,19 @@ const App: React.FC = () => {
         {activeTab === 'route' && (
           <RouteTab theme={theme} lightTheme={lightTheme} />
         )}
+
+        {/* Link interno para a página pública: é o caminho que o Google
+            segue da home até a /sobre para ela poder virar sitelink, e
+            também serve para quem quer conhecer o app. Âncora com o
+            nome da página, sem emoji, nos dois temas. */}
+        <footer className="mt-8 pb-2 text-center">
+          <a
+            href="/sobre"
+            className={`text-xs font-bold underline underline-offset-4 ${theme.subtext}`}
+          >
+            Sobre o app
+          </a>
+        </footer>
       </div>
 
       {/* ── Map tab (fixed, outside scroll container) ────────────────────────── */}

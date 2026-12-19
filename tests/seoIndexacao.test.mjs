@@ -81,3 +81,37 @@ test('favicon leve e em múltiplos de 48px na home e na /sobre', () => {
     assert.ok(png.length < 100_000, `favicon-${size}.png leve`);
   }
 });
+
+// Preparo para a /sobre virar sitelink embaixo do resultado principal:
+// quem decide é o Google, mas o nosso lado precisa estar consistente —
+// link interno visível com âncora clara saindo da home, título próprio
+// de página "Sobre", WebSite na home e AboutPage na /sobre.
+const app = readFileSync(join(root, 'App.tsx'), 'utf8');
+
+test('home tem link interno visível para a /sobre com âncora clara', () => {
+  assert.match(app, /<a\s+href="\/sobre"[^>]*>\s*Sobre o app\s*<\/a>/);
+});
+
+test('sitemap dá prioridade alta para home e /sobre', () => {
+  assert.match(sitemap, /<loc>https:\/\/cademeubau\.com\.br\/<\/loc>[\s\S]*?<priority>1\.0<\/priority>/);
+  assert.match(sitemap, /<loc>https:\/\/cademeubau\.com\.br\/sobre<\/loc>[\s\S]*?<priority>0\.9<\/priority>/);
+});
+
+test('/sobre se apresenta como página Sobre no título', () => {
+  assert.match(landing, /<title>Sobre o app — Cadê meu Baú\?/);
+});
+
+test('WebSite na home e AboutPage na /sobre', () => {
+  const blocos = (html) =>
+    [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) =>
+      JSON.parse(m[1]),
+    );
+  const site = blocos(index).find((d) => d['@type'] === 'WebSite');
+  assert.ok(site, 'WebSite presente na home');
+  assert.equal(site.url, 'https://cademeubau.com.br/');
+  const sobre = blocos(landing).find((d) => d['@type'] === 'AboutPage');
+  assert.ok(sobre, 'AboutPage presente na /sobre');
+  assert.equal(sobre.name, 'Sobre o app');
+  assert.equal(sobre.url, 'https://cademeubau.com.br/sobre');
+  assert.equal(sobre.isPartOf.url, 'https://cademeubau.com.br/');
+});
