@@ -499,7 +499,7 @@
         <article class="card glass c-3 reveal">
           <div class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></div>
           <h3>Instala como app</h3>
-          <p>Sem Play Store nem App Store. Toque em instalar e o ícone vai pra sua tela inicial, com atalhos para Buscar, Favoritos e SitPass.</p>
+          <p>No Android, baixe o app oficial e receba os alertas mesmo com o app fechado. No iPhone e no PC, toque em instalar e o ícone vai pra tela inicial, com atalhos para Buscar, Favoritos e SitPass.</p>
         </article>
 
         <article class="card glass c-3 reveal">
@@ -572,7 +572,7 @@
       <div class="faq">
         <details class="glass reveal">
           <summary>Precisa instalar alguma coisa?</summary>
-          <p>Não. Abra o site e use. Se quiser o ícone na tela inicial, no Android toque em “Instalar”. No iPhone, abra no Safari, toque nos três pontinhos na barra de baixo, depois em “Compartilhar”, em “Adicionar à Tela de Início” e em “Adicionar”.</p>
+          <p>Não. Abra o site e use. No Android, o caminho é baixar o app oficial aqui nesta página: os alertas chegam mesmo com o app fechado e a tela bloqueada. No iPhone, abra no Safari, toque nos três pontinhos na barra de baixo, depois em “Compartilhar”, em “Adicionar à Tela de Início” e em “Adicionar”. No PC, clique em instalar no Chrome ou Edge.</p>
         </details>
         <details class="glass reveal">
           <summary>De onde vêm os horários?</summary>
@@ -606,7 +606,7 @@
       <div class="apk-box glass reveal">
         <span class="tag">Versão oficial</span>
         <h3>Instale o Cadê Meu Baú no seu Android</h3>
-        <p>É o app oficial para Android (cerca de 7,6 MB), com tudo do site e os alertas de ônibus chegando mesmo com o app fechado e a tela bloqueada. Se preferir, continue usando pelo navegador ou instale pela tela inicial.</p>
+        <p>É o app oficial para Android (cerca de 7,6 MB), com tudo do site e os alertas de ônibus chegando mesmo com o app fechado e a tela bloqueada. No Android, este é o caminho oficial: quem instalou pelo navegador pode baixar o app e apagar o ícone antigo depois.</p>
         <ol>
           <li>Toque no botão abaixo e baixe o arquivo <b>cade-meu-bau.apk</b>.</li>
           <li>Abra o arquivo baixado. Como o app ainda não está na loja, o Android vai pedir para <b>permitir a instalação de fonte desconhecida</b> (ou “instalar apps desconhecidos”) para o navegador ou gerenciador de arquivos. Permita só para concluir a instalação.</li>
@@ -642,7 +642,7 @@
   <!-- Instalar o app -->
   <div id="pwaBanner" class="glass hidden" role="dialog" aria-label="Instalar o app">
     <img src="/logo.png" alt="" width="44" height="44" />
-    <div class="t"><b>O baú no seu bolso</b><span>Horário e alerta na tela inicial, sem abrir o navegador</span></div>
+    <div class="t"><b id="pwaBannerTitle">O baú no seu bolso</b><span id="pwaBannerText">Horário e alerta na tela inicial, sem abrir o navegador</span></div>
     <button class="btn btn-y btn-sm" id="pwaInstallBtn" type="button">Instalar grátis</button>
     <button id="pwaDismissBtn" type="button" aria-label="Lembrar depois">×</button>
   </div>
@@ -751,6 +751,26 @@
 
       var isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
       var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+      // Android: o convite e baixar o APK oficial, nao instalar o PWA.
+      // Vale tambem para quem ja instalou o PWA pelo Chrome (standalone).
+      var isAndroid = /android/i.test(navigator.userAgent);
+      var APK_URL = 'https://github.com/Dhiego16/CADE-MEU-BAU/releases/download/android/cade-meu-bau.apk';
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+      if (isAndroid) {
+        document.getElementById('pwaBannerTitle').textContent = 'Baixe o app oficial';
+        document.getElementById('pwaBannerText').textContent = 'Alertas de ônibus chegando mesmo com o app fechado e a tela bloqueada';
+        document.getElementById('pwaInstallBtn').textContent = 'Baixar o app';
+        banner.setAttribute('aria-label', 'Baixar o aplicativo oficial');
+        // Destaque no topo e no fim da pagina: baixar o APK.
+        ['heroCta', 'ctaBtn'].forEach(function (id) {
+          var a = document.getElementById(id);
+          if (!a) return;
+          a.href = APK_URL;
+          a.innerHTML = '<img class="btn-logo" src="/logo.png" alt="" width="26" height="26" /> Baixar o app para Android';
+        });
+        var trust = document.querySelectorAll('.trust span');
+        if (trust[2]) trust[2].textContent = 'App oficial para Android';
+      }
 
       window.addEventListener('beforeinstallprompt', function (e) {
         e.preventDefault();
@@ -765,6 +785,11 @@
       });
 
       if (isIos && isSafari) setTimeout(tryShow, 3500);
+      // Android (inclusive PWA ja instalado, sem beforeinstallprompt):
+      if (isAndroid) setTimeout(tryShow, 3500);
+      // iPhone/PC ja instalado: nao convida. Android instalado pelo Chrome
+      // continua vendo o convite de migrar para o APK.
+      if (isStandalone && !isAndroid) shown = true;
 
       function showSteps() {
         var steps = isIos ? [
@@ -773,9 +798,9 @@
           { t: 'Role para baixo', d: 'Procure "Adicionar à Tela de Início"' },
           { t: 'Toque em "Adicionar"', d: 'O app aparecerá na sua tela inicial!' },
         ] : [
-          { t: 'Toque no menu do navegador', d: 'Os três pontinhos no canto superior direito' },
-          { t: 'Selecione a opção', d: '"Adicionar à tela inicial" ou "Instalar app"' },
-          { t: 'Confirme a instalação', d: 'Pronto! O ícone aparece na sua tela inicial!' },
+          { t: 'Toque em "Baixar o app"', d: 'Baixa o aplicativo oficial do Cadê Meu Baú para Android' },
+          { t: 'Abra o arquivo baixado', d: 'O Android pode pedir para permitir a instalação de fonte desconhecida; permita só para concluir' },
+          { t: 'Confirme em "Instalar"', d: 'Pronto! Os alertas chegam mesmo com o app fechado!' },
         ];
         var html = '';
         steps.forEach(function (s, i) {
@@ -787,6 +812,13 @@
       }
 
       document.getElementById('pwaInstallBtn').addEventListener('click', function () {
+        if (isAndroid) {
+          sendInstallEvent('apk_download_click');
+          snooze();
+          banner.classList.add('hidden');
+          window.location.href = APK_URL;
+          return;
+        }
         if (!deferred) { showSteps(); return; }
         deferred.prompt();
         deferred.userChoice.then(function (r) {
