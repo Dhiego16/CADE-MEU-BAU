@@ -44,8 +44,8 @@ BUILD_GRADLE = ROOT / "android" / "app" / "build.gradle"
 # Ao subir a versão, atualizar junto: appendUserAgent em
 # capacitor.config.ts e public/apk.json (é o que faz o aviso de
 # atualização aparecer dentro do APK já instalado).
-VERSAO_CODIGO = 202612184
-VERSAO_NOME = "1.2.3"
+VERSAO_CODIGO = 202612185
+VERSAO_NOME = "1.2.4"
 
 # densidade -> (launcher legado, foreground adaptativo)
 DENSIDADES = {
@@ -104,9 +104,12 @@ def gerar_icones() -> str:
     return fundo
 
 
-# Ícone pequeno da notificação: silhueta branca de frente de ônibus
-# sobre transparente (o Android tinge com a cor da notificação).
-# Ícone colorido aqui vira círculo genérico na barra de status.
+# Ícone pequeno da notificação: silhueta branca sobre transparente
+# (o Android tinge com a cor da notificação; ícone colorido aqui vira
+# círculo genérico na barra de status). O desenho segue a composição
+# da logo oficial: ônibus de frente com o relógio sobreposto no canto
+# inferior esquerdo, ponteiros às 9h e às 12h como na arte. A versão
+# anterior era só um ônibus genérico e não lembrava a logo.
 DENSIDADES_NOTIFICACAO = {"mdpi": 24, "hdpi": 36, "xhdpi": 48,
                           "xxhdpi": 72, "xxxhdpi": 96}
 
@@ -119,29 +122,31 @@ def gerar_icone_notificacao() -> None:
         d = ImageDraw.Draw(img)
         branco = (255, 255, 255, 255)
         transparente = (0, 0, 0, 0)
-        # Espelhos
-        d.rounded_rectangle([t * 0.04, t * 0.30, t * 0.16, t * 0.46],
-                            radius=t * 0.04, fill=branco)
-        d.rounded_rectangle([t * 0.84, t * 0.30, t * 0.96, t * 0.46],
-                            radius=t * 0.04, fill=branco)
-        # Carroceria
-        d.rounded_rectangle([t * 0.14, t * 0.10, t * 0.86, t * 0.82],
-                            radius=t * 0.14, fill=branco)
+        # Carroceria do ônibus (deslocada para a direita, como na logo,
+        # para o relógio caber sobreposto à esquerda)
+        d.rounded_rectangle([t * 0.20, t * 0.06, t * 0.94, t * 0.78],
+                            radius=t * 0.13, fill=branco)
         # Para-brisa (recorte)
-        d.rounded_rectangle([t * 0.24, t * 0.22, t * 0.76, t * 0.44],
-                            radius=t * 0.06, fill=transparente)
-        # Faixa da grade (recorte)
-        d.rounded_rectangle([t * 0.34, t * 0.56, t * 0.66, t * 0.64],
+        d.rounded_rectangle([t * 0.30, t * 0.17, t * 0.84, t * 0.40],
+                            radius=t * 0.05, fill=transparente)
+        # Grade (recorte)
+        d.rounded_rectangle([t * 0.46, t * 0.50, t * 0.68, t * 0.58],
                             radius=t * 0.03, fill=transparente)
-        # Faróis (recortes)
-        for x in (0.27, 0.73):
-            d.ellipse([t * (x - 0.055), t * 0.645, t * (x + 0.055), t * 0.755],
+        # Faróis (recortes; o esquerdo fica atrás do relógio)
+        for x in (0.36, 0.78):
+            d.ellipse([t * (x - 0.045), t * 0.55, t * (x + 0.045), t * 0.64],
                       fill=transparente)
-        # Rodas
-        d.rounded_rectangle([t * 0.20, t * 0.80, t * 0.34, t * 0.94],
-                            radius=t * 0.04, fill=branco)
-        d.rounded_rectangle([t * 0.66, t * 0.80, t * 0.80, t * 0.94],
-                            radius=t * 0.04, fill=branco)
+        # Relógio sobreposto: anel transparente separa do ônibus
+        cx, cy, r = t * 0.30, t * 0.68, t * 0.27
+        d.ellipse([cx - r - t * 0.035, cy - r - t * 0.035,
+                   cx + r + t * 0.035, cy + r + t * 0.035], fill=transparente)
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=branco)
+        # Ponteiros recortados às 9h e às 12h, como na logo
+        largura = max(2, round(t * 0.055))
+        d.line([cx, cy, cx, cy - r * 0.62], fill=transparente, width=largura)
+        d.line([cx, cy, cx - r * 0.62, cy], fill=transparente, width=largura)
+        d.ellipse([cx - largura * 0.8, cy - largura * 0.8,
+                   cx + largura * 0.8, cy + largura * 0.8], fill=transparente)
         pasta = RES / f"drawable-{densidade}"
         pasta.mkdir(parents=True, exist_ok=True)
         img.resize((tamanho, tamanho), Image.LANCZOS).save(
