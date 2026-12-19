@@ -71,6 +71,8 @@ export interface LeafletMarker {
   remove: () => void;
   addTo: (map: LeafletMap) => LeafletMarker;
   bindPopup: (content: string) => LeafletMarker;
+  setIcon: (icon: object) => void;
+  setPopupContent: (content: string) => void;
   on: (event: string, handler: () => void) => LeafletMarker;
 }
 
