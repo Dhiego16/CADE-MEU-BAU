@@ -9,6 +9,8 @@
 //   nunca duas vezes na mesma visita).
 // - Quem dispensou na regra antiga (flag permanente) é migrado: vira snooze
 //   a partir de agora, então o banner pode reaparecer.
+// Dentro do APK Android nunca convida: quem abriu pelo APK ja instalou o
+// aplicativo, entao banner e modal de instalacao ficam desligados la.
 // Só contadores e timestamps neste aparelho, nada que identifique alguém.
 
 export interface PwaStore {
@@ -145,6 +147,8 @@ export function shouldShowInstallBanner(opts: {
   installed: boolean;
   snoozed: boolean;
   seenValue: boolean;
+  /** Dentro do APK Android: ja e o aplicativo instalado, nunca convidar. */
+  appNativo?: boolean;
 }): boolean {
-  return !opts.installed && !opts.snoozed && opts.seenValue;
+  return !opts.installed && !opts.appNativo && !opts.snoozed && opts.seenValue;
 }

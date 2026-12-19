@@ -75,38 +75,38 @@ const AppHeader: React.FC<AppHeaderProps> = ({
 
   return (
     <header
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 px-4"
+      className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3"
       style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 8px)' }}
     >
-      <div className="mx-auto flex w-full max-w-md items-center justify-between gap-2">
+      <div className="mx-auto flex w-full max-w-md items-center justify-between gap-1.5">
         {/* Botão flutuante: logo (volta para a tela inicial) */}
         <button
           type="button"
           onClick={() => { onGoHome?.(); haptic(30); }}
-          className={`${glass} pointer-events-auto rounded-full px-4 py-2.5 transition-transform active:scale-95`}
+          className={`${glass} pointer-events-auto min-w-0 rounded-full px-3 py-2 transition-transform active:scale-95`}
           aria-label="Voltar para a tela inicial"
         >
-          <span className={`block font-black italic ${logoColor} text-base tracking-tighter skew-x-[-10deg] whitespace-nowrap`}>
+          <span className={`block font-black italic ${logoColor} truncate text-sm tracking-tighter skew-x-[-10deg] whitespace-nowrap`}>
             CADÊ MEU BAÚ?
           </span>
         </button>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           {/* Botão flutuante: contador (aparece/some com animação) */}
           <div
             className={`${glass} pointer-events-auto flex shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-full transition-all duration-300 ease-out ${
-              showCountdown ? 'w-16 px-3 py-2.5 opacity-100' : 'w-0 border-transparent px-0 py-2.5 opacity-0'
+              showCountdown ? 'w-14 px-2 py-2 opacity-100' : 'w-0 border-transparent px-0 py-2 opacity-0'
             }`}
             aria-hidden={!showCountdown}
           >
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full animate-pulse ${isOnline ? 'bg-emerald-500' : 'bg-red-500'}`} />
-            <span className={`w-[3ch] text-center text-sm font-black tabular-nums leading-none whitespace-nowrap ${lightTheme ? 'text-amber-700' : 'text-yellow-300'}`}>
+            <span className={`w-[3ch] text-center text-[13px] font-black tabular-nums leading-none whitespace-nowrap ${lightTheme ? 'text-amber-700' : 'text-yellow-300'}`}>
               {countdown}s
             </span>
           </div>
 
-          {(isLoading || isFavoritesLoading) && (
-            <div className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full`}>
+          {(isLoading || isFavoritesLoading) && !showCountdown && (
+            <div className={`${glass} pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full`}>
               <div className="h-5 w-5 rounded-full border-2 border-yellow-400 border-t-transparent animate-spin" />
             </div>
           )}
@@ -115,7 +115,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <button
             data-tour="alerts-bell"
             onClick={() => { onOpenAlerts(); haptic(30); }}
-            className={`${glass} pointer-events-auto relative flex h-10 w-10 items-center justify-center rounded-full transition-transform active:scale-90`}
+            className={`${glass} pointer-events-auto relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90`}
             aria-label="Meus alertas"
           >
             <img src={alertCount > 0 ? '/alert_on.png' : '/alert_off.png'} alt="" style={{ width: 20, height: 20, objectFit: 'contain' }} />
@@ -129,7 +129,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           {/* Botão flutuante: tema */}
           <button
             onClick={() => { onToggleTheme(); haptic(30); }}
-            className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full text-lg transition-transform active:scale-90 ${textColor}`}
+            className={`${glass} pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg transition-transform active:scale-90 ${textColor}`}
             aria-label="Alternar tema"
           >
             {lightTheme ? '🌙' : '☀️'}
@@ -139,7 +139,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({
           <button
             data-tour="account-button"
             onClick={() => { onOpenAccount(); haptic(30); }}
-            className={`${glass} pointer-events-auto flex h-10 w-10 items-center justify-center overflow-hidden rounded-full transition-transform active:scale-90`}
+            className={`${glass} pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full transition-transform active:scale-90`}
             aria-label="Minha conta"
           >
             {fotoUrl && !fotoFalhou ? (

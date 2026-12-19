@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { haptic } from '../utils';
 import { trackEvent } from '../utils/analytics';
+import { ehAppNativo } from '../utils/apkUpdate';
 import {
   BUSCA_OK_EVENT,
   InstallPlatform,
@@ -35,7 +36,11 @@ interface DeferredPrompt {
 export function usePWA(): UsePWAReturn {
   const [showInstallBanner, setShowInstallBanner] = useState(false);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
+  // Dentro do APK ja e o aplicativo instalado: convite de instalacao
+  // (banner e modal) nunca aparece la, em nenhuma via.
+  const appNativo = ehAppNativo();
   const [isInstalled, setIsInstalled] = useState(() =>
+    appNativo ||
     isStandaloneInstalled(
       window.matchMedia('(display-mode: standalone)').matches,
       (navigator as Navigator & { standalone?: boolean }).standalone,
@@ -61,17 +66,18 @@ export function usePWA(): UsePWAReturn {
 
   // ── Banner de instalação: desde a 1ª visita; fechar é "depois" ───────────
   useEffect(() => {
-    if (isInstalled) return;
+    if (isInstalled || appNativo) return;
 
     recordVisit(localStorage);
 
     const tryShow = () => {
-      if (installedRef.current || bannerVisibleRef.current) return;
+      if (appNativo || installedRef.current || bannerVisibleRef.current) return;
       // Firefox de PC não instala PWA: não prometer o que não dá.
       if (installPlatform === 'desktop-outro') return;
       const visits = getVisits(localStorage);
       const ok = shouldShowInstallBanner({
         installed: false,
+        appNativo,
         snoozed: isSnoozed(localStorage, Date.now(), visits),
         seenValue: hasSeenValue(localStorage),
       });
@@ -114,7 +120,7 @@ export function usePWA(): UsePWAReturn {
       window.removeEventListener('appinstalled', onInstalled);
       window.removeEventListener(BUSCA_OK_EVENT, onBuscaOk);
     };
-  }, [isInstalled, hideInstallBanner, installPlatform, isIosDevice]);
+  }, [isInstalled, appNativo, hideInstallBanner, installPlatform, isIosDevice]);
 
   // ── Service Worker update detection ───────────────────────────────────────
   useEffect(() => {
@@ -141,6 +147,7 @@ export function usePWA(): UsePWAReturn {
   }, []);
 
   const handleInstall = async () => {
+    if (appNativo) return;
     haptic(50);
     const deferred = deferredPromptRef.current;
     if (deferred) {
@@ -183,7 +190,7 @@ export function usePWA(): UsePWAReturn {
     installPlatform,
     handleInstall,
     dismissInstallBanner,
-    setShowIosInstructions,
+    setShowIosInstructions: (v: boolean) => { if (!appNativo || !v) setShowIosInstructions(v); },
     applyUpdate,
   };
 }

@@ -93,6 +93,9 @@ test('shouldShowInstallBanner: só com valor visto, sem snooze e sem instalar', 
   assert.equal(shouldShowInstallBanner({ ...base, seenValue: false }), false);
   assert.equal(shouldShowInstallBanner({ ...base, snoozed: true }), false);
   assert.equal(shouldShowInstallBanner({ ...base, installed: true }), false);
+  // Dentro do APK ja e o aplicativo instalado: nunca convidar.
+  assert.equal(shouldShowInstallBanner({ ...base, appNativo: true }), false);
+  assert.equal(shouldShowInstallBanner({ ...base, appNativo: false }), true);
 });
 
 test('o nome do evento de busca com resultado é estável', () => {
