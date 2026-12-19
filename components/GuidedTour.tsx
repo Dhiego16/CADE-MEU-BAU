@@ -39,7 +39,7 @@ export const TOUR_STEPS: TourStep[] = [
     tab: 'route',
     icon: '/rota.svg',
     title: 'Rota',
-    desc: 'Diga de onde você sai e para onde vai: o app monta o trajeto com até uma baldeação e mostra no mapa.',
+    desc: 'Em manutenção. Voltamos já.',
   },
   {
     id: 'map',
