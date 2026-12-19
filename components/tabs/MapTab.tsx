@@ -11,6 +11,7 @@ import { MAP_TILE_URL, MAP_TILE_OPTIONS } from '../../utils/mapTiles';
 import { BulbIcon, PinIcon, SearchIcon, ShareIcon, SignalIcon, WalkingIcon } from '../icons';
 import { limitesDasParadas, paradasDaLinha } from '../../utils/paradasLinha';
 import { situacaoVeiculo, cartaoOnibusHtml } from '../../utils/situacaoVeiculo';
+import { pinPontoHtml, pinOnibusHtml } from '../../utils/pinMapa';
 
 interface MiniMapConfig {
   key: string;
@@ -117,7 +118,10 @@ const MapTab: React.FC<MapTabProps> = ({
       camadaTiles.addTo(map);
       L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-      const pontoIcon = L.icon({ iconUrl: '/ponto.png', iconSize: [36, 36], iconAnchor: [18, 36], popupAnchor: [0, -36] });
+      const pontoIcon = L.divIcon({
+        html: `<div style="width:34px;height:42px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));">${pinPontoHtml()}</div>`,
+        className: '', iconSize: [34, 42], iconAnchor: [17, 42], popupAnchor: [0, -42],
+      });
 
       const calcDist = (lat1: number, lng1: number, lat2: number, lng2: number) => {
         const R = 6371000;
@@ -212,8 +216,8 @@ const MapTab: React.FC<MapTabProps> = ({
     const map = leafletMapRef.current;
     const paradas = paradasDaLinha(linhaNoMapa.numero);
     const paradaIcon = L.divIcon({
-      html: `<div style="width:30px;height:30px;background:#facc15;border:3px solid #111827;border-radius:50% 50% 50% 0;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.45);"><img src="/ponto.png" alt="" style="width:16px;height:16px;object-fit:contain;transform:rotate(45deg);" /></div>`,
-      className: '', iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30],
+      html: `<div style="width:32px;height:40px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));">${pinPontoHtml('#facc15', '#111827')}</div>`,
+      className: '', iconSize: [32, 40], iconAnchor: [16, 40], popupAnchor: [0, -40],
     });
     paradas.forEach(parada => {
       const marker = L.marker([parada.lat, parada.lng], { icon: paradaIcon, zIndexOffset: 1000 })
@@ -259,10 +263,9 @@ const MapTab: React.FC<MapTabProps> = ({
           .filter((b: { lat?: number; lng?: number }) => b.lat && b.lng)
           .map((b: { lat: number; lng: number; linha?: string; destino?: string; numero?: number; status?: string; acessivel?: boolean }) => {
             const sit = situacaoVeiculo(b.status);
-            const anel = sit ? `box-shadow:0 0 0 3px ${sit.cor};border-radius:50%;` : '';
             const icon = L.divIcon({
-              html: `<div style="width:30px;height:30px;${anel}"><img src="/onibus.svg" alt="" style="width:100%;height:100%;object-fit:contain;" /></div>`,
-              className: '', iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -30],
+              html: `<div style="width:32px;height:40px;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));">${pinOnibusHtml(sit?.cor)}</div>`,
+              className: '', iconSize: [32, 40], iconAnchor: [16, 40], popupAnchor: [0, -40],
             });
             return L.marker([b.lat, b.lng], { icon, zIndexOffset: 500 })
               .addTo(map)
